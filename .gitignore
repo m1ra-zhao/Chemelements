@@ -1,0 +1,7 @@
+.DS_Store
+.build/
+.swiftpm/
+Elements.app/
+Elements-macOS.zip
+*.xcodeproj
+*.xcworkspace
