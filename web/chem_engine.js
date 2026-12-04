@@ -1278,6 +1278,60 @@
         }
       }
 
+      // 1b. Essential Oxide + Acid/Base/Water, Peroxide, Sulfite/Sulfide + Acid, & Organic Additions
+      if (reactants.length === 2) {
+        const findByCounts = c => reactants.find(r => countsEqual(r.elementCounts, c));
+        const hasWater = findByCounts({ 1: 2, 8: 1 });
+        const hasHCl = findByCounts({ 1: 1, 17: 1 });
+        const hasNaOH = findByCounts({ 11: 1, 8: 1, 1: 1 });
+        const hasCO2 = findByCounts({ 6: 1, 8: 2 });
+        const hasSO2 = findByCounts({ 16: 1, 8: 2 });
+        const mkOut = (eq, type, cond, notes, rCoeffs, prods) => ({
+          equation: eq, reactionType: type, conditions: cond, notes,
+          reactantCoefficients: rCoeffs,
+          products: prods.map(([sp, coeff]) => ({ species: typeof sp === "string" ? (byID.get(sp) || resolve(sp)) : sp, coefficient: coeff }))
+        });
+        const al2o3 = findByCounts({ 13: 2, 8: 3 });
+        if (al2o3 && hasHCl) return mkOut(`${al2o3.formula} + 6 ${hasHCl.formula} → 2 AlCl₃ + 3 H₂O`, "Amphoteric Oxide + Acid", "Aqueous", "Aluminium oxide reacts with hydrochloric acid to form aluminium chloride and water.", { [al2o3.id]: 1, [hasHCl.id]: 6 }, [["AlCl3", 2], ["H2O", 3]]);
+        if (al2o3 && hasNaOH) {
+          const naalo2 = resolve("NaAlO2");
+          return mkOut(`${al2o3.formula} + 2 ${hasNaOH.formula} → 2 NaAlO₂ + H₂O`, "Amphoteric Oxide + Strong Base", "Concentrated NaOH, Heat", "Amphoteric aluminium oxide dissolves in strong base to form sodium aluminate and water.", { [al2o3.id]: 1, [hasNaOH.id]: 2 }, [[naalo2, 2], ["H2O", 1]]);
+        }
+        const zno = findByCounts({ 30: 1, 8: 1 });
+        if (zno && hasHCl) return mkOut(`${zno.formula} + 2 ${hasHCl.formula} → ZnCl₂ + H₂O`, "Acid–Base (Oxide + Acid)", "Aqueous", "Zinc oxide reacts with hydrochloric acid to yield zinc chloride and water.", { [zno.id]: 1, [hasHCl.id]: 2 }, [["ZnCl2", 1], ["H2O", 1]]);
+        if (hasCO2 && hasNaOH) return mkOut(`${hasCO2.formula} + 2 ${hasNaOH.formula} → Na₂CO₃ + H₂O`, "Acidic Oxide + Base", "Aqueous", "Carbon dioxide is absorbed by sodium hydroxide solution to form sodium carbonate.", { [hasCO2.id]: 1, [hasNaOH.id]: 2 }, [["Na2CO3", 1], ["H2O", 1]]);
+        if (hasSO2 && hasNaOH) {
+          const na2so3 = resolve("Na2SO3");
+          return mkOut(`${hasSO2.formula} + 2 ${hasNaOH.formula} → Na₂SO₃ + H₂O`, "Acidic Oxide + Base", "Aqueous", "Sulfur dioxide reacts with sodium hydroxide to form sodium sulfite and water.", { [hasSO2.id]: 1, [hasNaOH.id]: 2 }, [[na2so3, 1], ["H2O", 1]]);
+        }
+        const no2 = findByCounts({ 7: 1, 8: 2 });
+        if (no2 && hasWater) return mkOut(`3 ${no2.formula} + ${hasWater.formula} → 2 HNO₃ + NO`, "Disproportionation (Redox)", "Room Temperature", "Nitrogen dioxide disproportionates in water to form nitric acid and nitric oxide.", { [no2.id]: 3, [hasWater.id]: 1 }, [["HNO3", 2], ["NO", 1]]);
+        const na2o = findByCounts({ 11: 2, 8: 1 });
+        if (na2o && hasWater) return mkOut(`${na2o.formula} + ${hasWater.formula} → 2 NaOH`, "Basic Oxide + Water", "Exothermic", "Sodium oxide reacts vigorously with water to form sodium hydroxide.", { [na2o.id]: 1, [hasWater.id]: 1 }, [["NaOH", 2]]);
+        const na2o2 = findByCounts({ 11: 2, 8: 2 });
+        if (na2o2 && hasWater) return mkOut(`2 ${na2o2.formula} + 2 ${hasWater.formula} → 4 NaOH + O₂↑`, "Peroxide + Water (Redox)", "Room Temperature", "Sodium peroxide reacts with water to produce sodium hydroxide and oxygen gas.", { [na2o2.id]: 2, [hasWater.id]: 2 }, [["NaOH", 4], ["O2", 1]]);
+        if (na2o2 && hasCO2) return mkOut(`2 ${na2o2.formula} + 2 ${hasCO2.formula} → 2 Na₂CO₃ + O₂↑`, "Peroxide + CO₂ (Redox)", "Room Temperature", "Sodium peroxide absorbs CO₂ and releases O₂ (used in breathing apparatus).", { [na2o2.id]: 2, [hasCO2.id]: 2 }, [["Na2CO3", 2], ["O2", 1]]);
+        const fes = findByCounts({ 26: 1, 16: 1 });
+        if (fes && hasHCl) {
+          const h2s = resolve("H2S");
+          return mkOut(`${fes.formula} + 2 ${hasHCl.formula} → FeCl₂ + H₂S↑`, "Double Displacement / Gas Evolution", "Aqueous", "Iron(II) sulfide reacts with hydrochloric acid to evolve hydrogen sulfide gas.", { [fes.id]: 1, [hasHCl.id]: 2 }, [["FeCl2", 1], [h2s, 1]]);
+        }
+        const na2so3 = findByCounts({ 11: 2, 16: 1, 8: 3 });
+        if (na2so3 && hasHCl) return mkOut(`${na2so3.formula} + 2 ${hasHCl.formula} → 2 NaCl + H₂O + SO₂↑`, "Double Displacement / Gas Evolution", "Aqueous", "Sodium sulfite reacts with hydrochloric acid to evolve sulfur dioxide gas.", { [na2so3.id]: 1, [hasHCl.id]: 2 }, [["NaCl", 2], ["H2O", 1], ["SO2", 1]]);
+        const etoh = findByCounts({ 6: 2, 1: 6, 8: 1 });
+        const naElem = findByCounts({ 11: 1 });
+        if (etoh && naElem) {
+          const etona = materializeSpecies({ id: "C2H5ONa", formula: "C₂H₅ONa", name: "Sodium Ethoxide", sub: "", aliases: [], elementCounts: { 6: 2, 1: 5, 8: 1, 11: 1 } });
+          return mkOut(`2 ${etoh.formula} + 2 ${naElem.formula} → 2 C₂H₅ONa + H₂↑`, "Alcohol + Alkali Metal (Redox)", "Room Temperature", "Sodium reacts with ethanol to form sodium ethoxide and hydrogen gas.", { [etoh.id]: 2, [naElem.id]: 2 }, [[etona, 2], ["H2", 1]]);
+        }
+        const c2h2 = findByCounts({ 6: 2, 1: 2 });
+        const br2 = findByCounts({ 35: 2 });
+        if (c2h2 && br2) {
+          const prod = resolve("1,1,2,2-tetrabromoethane");
+          return mkOut(`${c2h2.formula} + 2 ${br2.formula} → C₂H₂Br₄`, "Electrophilic Addition (Alkyne Bromination)", "Room Temperature", "Ethyne adds two equivalents of bromine across its triple bond to form 1,1,2,2-tetrabromoethane.", { [c2h2.id]: 1, [br2.id]: 2 }, [[prod, 1]]);
+        }
+      }
+
       // 2. General Hydrocarbon / Alcohol Combustion
       if (reactants.length === 2 && idSet.has("O2")) {
         const fuel = reactants.find(r => r.id !== "O2");

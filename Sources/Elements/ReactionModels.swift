@@ -2028,6 +2028,60 @@ enum ReactionEngine {
             return esterOutcome
         }
 
+        // Essential Oxide + Acid/Base/Water, Peroxide, Sulfide/Sulfite + Acid, & Organic Additions
+        if reactants.count == 2 {
+            func findC(_ c: [Int: Int]) -> ChemicalSpecies? { reactants.first(where: { $0.elementCounts == c }) }
+            let hasWater = findC([1: 2, 8: 1])
+            let hasHCl = findC([1: 1, 17: 1])
+            let hasNaOH = findC([11: 1, 8: 1, 1: 1])
+            let hasCO2 = findC([6: 1, 8: 2])
+            let hasSO2 = findC([16: 1, 8: 2])
+            if let al2o3 = findC([13: 2, 8: 3]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(al2o3.formula) + 6 \(hcl.formula) → 2 AlCl₃ + 3 H₂O", reactionType: "Amphoteric Oxide + Acid", conditions: "Aqueous", notes: "Aluminium oxide reacts with hydrochloric acid to form aluminium chloride and water.", reactantCoefficients: [al2o3.id: 1, hcl.id: 6], products: [(s("AlCl3"), 2), (s("H2O"), 3)])
+            }
+            if let al2o3 = findC([13: 2, 8: 3]), let naoh = hasNaOH {
+                let naalo2 = ChemicalSpeciesCatalog.resolve("NaAlO2") ?? ChemicalSpecies(id: "NaAlO2", formula: "NaAlO₂", name: "Sodium Aluminate", chineseName: "偏铝酸钠", aliases: [], elementCounts: [11: 1, 13: 1, 8: 2])
+                return ReactionOutcome(equation: "\(al2o3.formula) + 2 \(naoh.formula) → 2 NaAlO₂ + H₂O", reactionType: "Amphoteric Oxide + Strong Base", conditions: "Concentrated NaOH, Heat", notes: "Amphoteric aluminium oxide dissolves in strong base to form sodium aluminate and water.", reactantCoefficients: [al2o3.id: 1, naoh.id: 2], products: [(naalo2, 2), (s("H2O"), 1)])
+            }
+            if let zno = findC([30: 1, 8: 1]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(zno.formula) + 2 \(hcl.formula) → ZnCl₂ + H₂O", reactionType: "Acid–Base (Oxide + Acid)", conditions: "Aqueous", notes: "Zinc oxide reacts with hydrochloric acid to yield zinc chloride and water.", reactantCoefficients: [zno.id: 1, hcl.id: 2], products: [(s("ZnCl2"), 1), (s("H2O"), 1)])
+            }
+            if let co2 = hasCO2, let naoh = hasNaOH {
+                return ReactionOutcome(equation: "\(co2.formula) + 2 \(naoh.formula) → Na₂CO₃ + H₂O", reactionType: "Acidic Oxide + Base", conditions: "Aqueous", notes: "Carbon dioxide is absorbed by sodium hydroxide solution to form sodium carbonate.", reactantCoefficients: [co2.id: 1, naoh.id: 2], products: [(s("Na2CO3"), 1), (s("H2O"), 1)])
+            }
+            if let so2 = hasSO2, let naoh = hasNaOH {
+                let na2so3 = ChemicalSpeciesCatalog.resolve("Na2SO3") ?? ChemicalSpecies(id: "Na2SO3", formula: "Na₂SO₃", name: "Sodium Sulfite", chineseName: "亚硫酸钠", aliases: [], elementCounts: [11: 2, 16: 1, 8: 3])
+                return ReactionOutcome(equation: "\(so2.formula) + 2 \(naoh.formula) → Na₂SO₃ + H₂O", reactionType: "Acidic Oxide + Base", conditions: "Aqueous", notes: "Sulfur dioxide reacts with sodium hydroxide to form sodium sulfite and water.", reactantCoefficients: [so2.id: 1, naoh.id: 2], products: [(na2so3, 1), (s("H2O"), 1)])
+            }
+            if let no2 = findC([7: 1, 8: 2]), let w = hasWater {
+                return ReactionOutcome(equation: "3 \(no2.formula) + \(w.formula) → 2 HNO₃ + NO", reactionType: "Disproportionation (Redox)", conditions: "Room Temperature", notes: "Nitrogen dioxide disproportionates in water to form nitric acid and nitric oxide.", reactantCoefficients: [no2.id: 3, w.id: 1], products: [(s("HNO3"), 2), (s("NO"), 1)])
+            }
+            if let na2o = findC([11: 2, 8: 1]), let w = hasWater {
+                return ReactionOutcome(equation: "\(na2o.formula) + \(w.formula) → 2 NaOH", reactionType: "Basic Oxide + Water", conditions: "Exothermic", notes: "Sodium oxide reacts vigorously with water to form sodium hydroxide.", reactantCoefficients: [na2o.id: 1, w.id: 1], products: [(s("NaOH"), 2)])
+            }
+            if let na2o2 = findC([11: 2, 8: 2]), let w = hasWater {
+                return ReactionOutcome(equation: "2 \(na2o2.formula) + 2 \(w.formula) → 4 NaOH + O₂↑", reactionType: "Peroxide + Water (Redox)", conditions: "Room Temperature", notes: "Sodium peroxide reacts with water to produce sodium hydroxide and oxygen gas.", reactantCoefficients: [na2o2.id: 2, w.id: 2], products: [(s("NaOH"), 4), (s("O2"), 1)])
+            }
+            if let na2o2 = findC([11: 2, 8: 2]), let co2 = hasCO2 {
+                return ReactionOutcome(equation: "2 \(na2o2.formula) + 2 \(co2.formula) → 2 Na₂CO₃ + O₂↑", reactionType: "Peroxide + CO₂ (Redox)", conditions: "Room Temperature", notes: "Sodium peroxide absorbs CO₂ and releases O₂.", reactantCoefficients: [na2o2.id: 2, co2.id: 2], products: [(s("Na2CO3"), 2), (s("O2"), 1)])
+            }
+            if let fes = findC([26: 1, 16: 1]), let hcl = hasHCl {
+                let h2s = ChemicalSpeciesCatalog.resolve("H2S") ?? ChemicalSpecies(id: "H2S", formula: "H₂S", name: "Hydrogen Sulfide", chineseName: "硫化氢", aliases: [], elementCounts: [1: 2, 16: 1])
+                return ReactionOutcome(equation: "\(fes.formula) + 2 \(hcl.formula) → FeCl₂ + H₂S↑", reactionType: "Double Displacement / Gas Evolution", conditions: "Aqueous", notes: "Iron(II) sulfide reacts with hydrochloric acid to evolve hydrogen sulfide gas.", reactantCoefficients: [fes.id: 1, hcl.id: 2], products: [(s("FeCl2"), 1), (h2s, 1)])
+            }
+            if let na2so3 = findC([11: 2, 16: 1, 8: 3]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(na2so3.formula) + 2 \(hcl.formula) → 2 NaCl + H₂O + SO₂↑", reactionType: "Double Displacement / Gas Evolution", conditions: "Aqueous", notes: "Sodium sulfite reacts with hydrochloric acid to evolve sulfur dioxide gas.", reactantCoefficients: [na2so3.id: 1, hcl.id: 2], products: [(s("NaCl"), 2), (s("H2O"), 1), (s("SO2"), 1)])
+            }
+            if let etoh = findC([6: 2, 1: 6, 8: 1]), let na = findC([11: 1]) {
+                let etona = ChemicalSpecies(id: "C2H5ONa", formula: "C₂H₅ONa", name: "Sodium Ethoxide", chineseName: "乙醇钠", aliases: [], elementCounts: [6: 2, 1: 5, 8: 1, 11: 1])
+                return ReactionOutcome(equation: "2 \(etoh.formula) + 2 \(na.formula) → 2 C₂H₅ONa + H₂↑", reactionType: "Alcohol + Alkali Metal (Redox)", conditions: "Room Temperature", notes: "Sodium reacts with ethanol to form sodium ethoxide and hydrogen gas.", reactantCoefficients: [etoh.id: 2, na.id: 2], products: [(etona, 2), (s("H2"), 1)])
+            }
+            if let c2h2 = findC([6: 2, 1: 2]), let br2 = findC([35: 2]) {
+                let prod = ChemicalSpeciesCatalog.resolve("1,1,2,2-tetrabromoethane") ?? ChemicalSpecies(id: "C2H2Br4", formula: "C₂H₂Br₄", name: "1,1,2,2-Tetrabromoethane", chineseName: "1,1,2,2-四溴乙烷", aliases: [], elementCounts: [6: 2, 1: 2, 35: 4])
+                return ReactionOutcome(equation: "\(c2h2.formula) + 2 \(br2.formula) → C₂H₂Br₄", reactionType: "Electrophilic Addition (Alkyne Bromination)", conditions: "Room Temperature", notes: "Ethyne adds two equivalents of bromine across its triple bond.", reactantCoefficients: [c2h2.id: 1, br2.id: 2], products: [(prod, 1)])
+            }
+        }
+
         // General Double Displacement (Metathesis): C1A1 + C2A2 -> C1A2 + C2A1
         if reactants.count == 2, let metathesisOutcome = tryDoubleDisplacement(reactants[0], reactants[1]) {
             return metathesisOutcome
