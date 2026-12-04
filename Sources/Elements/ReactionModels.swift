@@ -1980,7 +1980,9 @@ enum ReactionEngine {
     ]
 
     private static func s(_ id: String) -> ChemicalSpecies {
-        ChemicalSpeciesCatalog.byID[id]!
+        if let found = ChemicalSpeciesCatalog.byID[id] { return found }
+        if let resolved = ChemicalSpeciesCatalog.resolve(id) { return resolved }
+        return ChemicalSpecies(id: id, formula: id, name: id, chineseName: id, aliases: [], elementCounts: [:])
     }
 
     static func predict(reactants: [ChemicalSpecies]) -> ReactionOutcome? {
@@ -2079,6 +2081,30 @@ enum ReactionEngine {
             if let c2h2 = findC([6: 2, 1: 2]), let br2 = findC([35: 2]) {
                 let prod = ChemicalSpeciesCatalog.resolve("1,1,2,2-tetrabromoethane") ?? ChemicalSpecies(id: "C2H2Br4", formula: "C₂H₂Br₄", name: "1,1,2,2-Tetrabromoethane", chineseName: "1,1,2,2-四溴乙烷", aliases: [], elementCounts: [6: 2, 1: 2, 35: 4])
                 return ReactionOutcome(equation: "\(c2h2.formula) + 2 \(br2.formula) → C₂H₂Br₄", reactionType: "Electrophilic Addition (Alkyne Bromination)", conditions: "Room Temperature", notes: "Ethyne adds two equivalents of bromine across its triple bond.", reactantCoefficients: [c2h2.id: 1, br2.id: 2], products: [(prod, 1)])
+            }
+            if let zno = findC([30: 1, 8: 1]), let naoh = hasNaOH {
+                let na2zno2 = ChemicalSpecies(id: "Na2ZnO2", formula: "Na₂ZnO₂", name: "Sodium Zincate", chineseName: "锌酸钠", aliases: [], elementCounts: [11: 2, 30: 1, 8: 2])
+                return ReactionOutcome(equation: "\(zno.formula) + 2 \(naoh.formula) → Na₂ZnO₂ + H₂O", reactionType: "Amphoteric Oxide + Strong Base", conditions: "Concentrated NaOH, Heat", notes: "Amphoteric zinc oxide dissolves in strong base to form sodium zincate and water.", reactantCoefficients: [zno.id: 1, naoh.id: 2], products: [(na2zno2, 1), (s("H2O"), 1)])
+            }
+            if let fe = findC([26: 1]), let fecl3 = findC([26: 1, 17: 3]) {
+                return ReactionOutcome(equation: "\(fe.formula) + 2 \(fecl3.formula) → 3 FeCl₂", reactionType: "Redox (Comproportionation)", conditions: "Aqueous", notes: "Iron reduces iron(III) chloride to iron(II) chloride.", reactantCoefficients: [fe.id: 1, fecl3.id: 2], products: [(s("FeCl2"), 3)])
+            }
+            if let cu = findC([29: 1]), let fecl3 = findC([26: 1, 17: 3]) {
+                let cucl2 = ChemicalSpeciesCatalog.resolve("CuCl2") ?? ChemicalSpecies(id: "CuCl2", formula: "CuCl₂", name: "Copper(II) Chloride", chineseName: "氯化铜", aliases: [], elementCounts: [29: 1, 17: 2])
+                return ReactionOutcome(equation: "\(cu.formula) + 2 \(fecl3.formula) → CuCl₂ + 2 FeCl₂", reactionType: "Redox (Copper Etching)", conditions: "Aqueous", notes: "Iron(III) chloride oxidizes metallic copper to copper(II) chloride.", reactantCoefficients: [cu.id: 1, fecl3.id: 2], products: [(cucl2, 1), (s("FeCl2"), 2)])
+            }
+            if let fecl2 = findC([26: 1, 17: 2]), let cl2 = findC([17: 2]) {
+                let fecl3Prod = ChemicalSpeciesCatalog.resolve("FeCl3") ?? ChemicalSpecies(id: "FeCl3", formula: "FeCl₃", name: "Iron(III) Chloride", chineseName: "氯化铁", aliases: [], elementCounts: [26: 1, 17: 3])
+                return ReactionOutcome(equation: "2 \(fecl2.formula) + \(cl2.formula) → 2 FeCl₃", reactionType: "Redox (Oxidation)", conditions: "Aqueous / Gas Bubbling", notes: "Chlorine gas oxidizes iron(II) chloride to iron(III) chloride.", reactantCoefficients: [fecl2.id: 2, cl2.id: 1], products: [(fecl3Prod, 2)])
+            }
+            if let nahco3 = findC([11: 1, 1: 1, 6: 1, 8: 3]), let naoh = hasNaOH {
+                return ReactionOutcome(equation: "\(nahco3.formula) + \(naoh.formula) → Na₂CO₃ + H₂O", reactionType: "Acid–Base Neutralization", conditions: "Aqueous", notes: "Sodium hydrogen carbonate reacts with sodium hydroxide to form sodium carbonate and water.", reactantCoefficients: [nahco3.id: 1, naoh.id: 1], products: [(s("Na2CO3"), 1), (s("H2O"), 1)])
+            }
+            if let nah = findC([11: 1, 1: 1]), let w = hasWater {
+                return ReactionOutcome(equation: "\(nah.formula) + \(w.formula) → NaOH + H₂↑", reactionType: "Hydride Hydrolysis (Redox)", conditions: "Room Temperature", notes: "Sodium hydride reacts vigorously with water to produce sodium hydroxide and hydrogen gas.", reactantCoefficients: [nah.id: 1, w.id: 1], products: [(s("NaOH"), 1), (s("H2"), 1)])
+            }
+            if let cah2 = findC([20: 1, 1: 2]), let w = hasWater {
+                return ReactionOutcome(equation: "\(cah2.formula) + 2 \(w.formula) → Ca(OH)₂ + 2 H₂↑", reactionType: "Hydride Hydrolysis (Redox)", conditions: "Room Temperature", notes: "Calcium hydride reacts with water to produce calcium hydroxide and hydrogen gas.", reactantCoefficients: [cah2.id: 1, w.id: 2], products: [(s("Ca(OH)2"), 1), (s("H2"), 2)])
             }
         }
 

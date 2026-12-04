@@ -1330,6 +1330,27 @@
           const prod = resolve("1,1,2,2-tetrabromoethane");
           return mkOut(`${c2h2.formula} + 2 ${br2.formula} → C₂H₂Br₄`, "Electrophilic Addition (Alkyne Bromination)", "Room Temperature", "Ethyne adds two equivalents of bromine across its triple bond to form 1,1,2,2-tetrabromoethane.", { [c2h2.id]: 1, [br2.id]: 2 }, [[prod, 1]]);
         }
+        if (zno && hasNaOH) {
+          const na2zno2 = materializeSpecies({ id: "Na2ZnO2", formula: "Na₂ZnO₂", name: "Sodium Zincate", sub: "", aliases: [], elementCounts: { 11: 2, 30: 1, 8: 2 } });
+          return mkOut(`${zno.formula} + 2 ${hasNaOH.formula} → Na₂ZnO₂ + H₂O`, "Amphoteric Oxide + Strong Base", "Concentrated NaOH, Heat", "Amphoteric zinc oxide dissolves in strong base to form sodium zincate and water.", { [zno.id]: 1, [hasNaOH.id]: 2 }, [[na2zno2, 1], ["H2O", 1]]);
+        }
+        const fecl3 = findByCounts({ 26: 1, 17: 3 });
+        const feElem = findByCounts({ 26: 1 });
+        if (feElem && fecl3) return mkOut(`${feElem.formula} + 2 ${fecl3.formula} → 3 FeCl₂`, "Redox (Comproportionation)", "Aqueous", "Iron reduces iron(III) chloride to iron(II) chloride.", { [feElem.id]: 1, [fecl3.id]: 2 }, [["FeCl2", 3]]);
+        const cuElem = findByCounts({ 29: 1 });
+        if (cuElem && fecl3) return mkOut(`${cuElem.formula} + 2 ${fecl3.formula} → CuCl₂ + 2 FeCl₂`, "Redox (Copper Etching)", "Aqueous", "Iron(III) chloride oxidizes metallic copper to copper(II) chloride.", { [cuElem.id]: 1, [fecl3.id]: 2 }, [["CuCl2", 1], ["FeCl2", 2]]);
+        const fecl2 = findByCounts({ 26: 1, 17: 2 });
+        const cl2 = findByCounts({ 17: 2 });
+        if (fecl2 && cl2) {
+          const fecl3Prod = resolve("FeCl3");
+          return mkOut(`2 ${fecl2.formula} + ${cl2.formula} → 2 FeCl₃`, "Redox (Oxidation)", "Aqueous / Gas Bubbling", "Chlorine gas oxidizes iron(II) chloride to iron(III) chloride.", { [fecl2.id]: 2, [cl2.id]: 1 }, [[fecl3Prod, 2]]);
+        }
+        const nahco3 = findByCounts({ 11: 1, 1: 1, 6: 1, 8: 3 });
+        if (nahco3 && hasNaOH) return mkOut(`${nahco3.formula} + ${hasNaOH.formula} → Na₂CO₃ + H₂O`, "Acid–Base Neutralization", "Aqueous", "Sodium hydrogen carbonate reacts with sodium hydroxide to form sodium carbonate and water.", { [nahco3.id]: 1, [hasNaOH.id]: 1 }, [["Na2CO3", 1], ["H2O", 1]]);
+        const nah = findByCounts({ 11: 1, 1: 1 });
+        if (nah && hasWater) return mkOut(`${nah.formula} + ${hasWater.formula} → NaOH + H₂↑`, "Hydride Hydrolysis (Redox)", "Room Temperature", "Sodium hydride reacts vigorously with water to produce sodium hydroxide and hydrogen gas.", { [nah.id]: 1, [hasWater.id]: 1 }, [["NaOH", 1], ["H2", 1]]);
+        const cah2 = findByCounts({ 20: 1, 1: 2 });
+        if (cah2 && hasWater) return mkOut(`${cah2.formula} + 2 ${hasWater.formula} → Ca(OH)₂ + 2 H₂↑`, "Hydride Hydrolysis (Redox)", "Room Temperature", "Calcium hydride reacts with water to produce calcium hydroxide and hydrogen gas.", { [cah2.id]: 1, [hasWater.id]: 2 }, [["Ca(OH)2", 1], ["H2", 2]]);
       }
 
       // 2. General Hydrocarbon / Alcohol Combustion
