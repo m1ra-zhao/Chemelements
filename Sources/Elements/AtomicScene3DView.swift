@@ -271,32 +271,27 @@ struct AtomicScene3DView: NSViewRepresentable {
         let subs = store.subshells
         guard !subs.isEmpty else { return }
 
-        // Show either the selected subshell or the highest-n subshell of each orbital type (s, p, d, f)
+        // Show either the selected subshell or ALL occupied subshells in nested 3D shells
+        let isSingleHighlight = store.highlightedSubshell != nil
         let visibleSubs: [SubshellOccupancy]
         if let hl = store.highlightedSubshell, let found = subs.first(where: { $0.label == hl }) {
             visibleSubs = [found]
         } else {
-            var byL: [Int: SubshellOccupancy] = [:]
-            for sub in subs {
-                if let prev = byL[sub.l] {
-                    if sub.n >= prev.n { byL[sub.l] = sub }
-                } else {
-                    byL[sub.l] = sub
-                }
-            }
-            visibleSubs = [0, 1, 2, 3].compactMap { byL[$0] }
+            visibleSubs = subs
         }
 
         let orbitalContainer = SCNNode()
         for sub in visibleSubs {
-            let baseR: CGFloat = 1.05 + CGFloat(sub.n - 1) * 0.42
-            let scaleR: CGFloat = sub.l == 0 ? baseR : max(baseR, 1.55) * 1.08
+            let baseR: CGFloat = 0.90 + CGFloat(sub.n - 1) * 0.45
+            let scaleR: CGFloat = sub.l == 0 ? baseR : baseR * 1.08
             let nsCol = NSColor(sub.color)
 
+            let lobeAlpha: CGFloat = sub.l == 0 ? (isSingleHighlight ? 0.14 : 0.06) : (isSingleHighlight ? 0.54 : 0.30)
+            let emitAlpha: CGFloat = sub.l == 0 ? (isSingleHighlight ? 0.05 : 0.02) : (isSingleHighlight ? 0.24 : 0.12)
             let lobeMat = SCNMaterial()
             lobeMat.lightingModel = .physicallyBased
-            lobeMat.diffuse.contents = nsCol.withAlphaComponent(sub.l == 0 ? 0.10 : 0.52)
-            lobeMat.emission.contents = nsCol.withAlphaComponent(sub.l == 0 ? 0.03 : 0.24)
+            lobeMat.diffuse.contents = nsCol.withAlphaComponent(lobeAlpha)
+            lobeMat.emission.contents = nsCol.withAlphaComponent(emitAlpha)
             lobeMat.isDoubleSided = true
             lobeMat.transparencyMode = .aOne
             lobeMat.writesToDepthBuffer = false
