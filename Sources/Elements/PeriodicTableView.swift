@@ -2,7 +2,7 @@ import Combine
 import SwiftUI
 
 private func graphik(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-    Font.custom("Graphik", size: size).weight(weight)
+    Font.system(size: size, weight: weight)
 }
 
 final class PeriodicTableStore: ObservableObject {
@@ -166,8 +166,9 @@ struct PeriodicTableView: View {
         .transition(.opacity)
     }
 
+    @ViewBuilder
     private var categoryLegendBar: some View {
-        HStack(spacing: 8) {
+        let pills = HStack(spacing: 8) {
             ForEach(ElementCategory.allCases) { category in
                 HStack(spacing: 5) {
                     Circle()
@@ -179,11 +180,15 @@ struct PeriodicTableView: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(Capsule().fill(category.color.opacity(0.08)))
-                .overlay {
-                    Capsule().strokeBorder(category.color.opacity(0.28), lineWidth: 0.7)
-                }
+                .modifier(LiquidGlassTileModifier(tint: category.color.opacity(0.08), shape: Capsule(), interactive: false))
             }
+        }
+        if #available(iOS 26.0, macOS 26.0, *) {
+            GlassEffectContainer(spacing: 8) {
+                pills
+            }
+        } else {
+            pills
         }
     }
 
@@ -228,10 +233,7 @@ struct PeriodicTableView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
-        .background(Capsule().fill(Color.black.opacity(0.035)))
-        .overlay {
-            Capsule().strokeBorder(Color.black.opacity(0.10), lineWidth: 0.7)
-        }
+        .modifier(LiquidGlassTileModifier(tint: Color.black.opacity(0.03), shape: Capsule(), interactive: false))
     }
 
     private func tileKeyBar(items: [(String, String)]) -> some View {
@@ -249,10 +251,7 @@ struct PeriodicTableView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
-        .background(Capsule().fill(Color.black.opacity(0.035)))
-        .overlay {
-            Capsule().strokeBorder(Color.black.opacity(0.10), lineWidth: 0.7)
-        }
+        .modifier(LiquidGlassTileModifier(tint: Color.black.opacity(0.03), shape: Capsule(), interactive: false))
     }
 
     @ViewBuilder
@@ -284,9 +283,110 @@ struct PeriodicTableView: View {
             GlassEffectContainer(spacing: 0) {
                 grid
             }
+            .overlay(alignment: .top) {
+                tableKeyBox
+                    .offset(x: -62, y: 4)
+            }
         } else {
             grid
+                .overlay(alignment: .top) {
+                    tableKeyBox
+                        .offset(x: -62, y: 4)
+                }
         }
+    }
+
+    private var tableKeyBox: some View {
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        return VStack(spacing: 2) {
+            switch store.selectedMode {
+            case .periodic:
+                Text("Atomic number")
+                    .font(graphik(10.5, weight: .medium))
+                    .foregroundStyle(Color.black.opacity(0.72))
+                Spacer(minLength: 2)
+                Text("Element")
+                    .font(graphik(16, weight: .bold))
+                    .foregroundStyle(Color.black.opacity(0.90))
+                Spacer(minLength: 2)
+                Text("Relative atomic mass")
+                    .font(graphik(10, weight: .medium))
+                    .foregroundStyle(Color.black.opacity(0.65))
+                    .multilineTextAlignment(.center)
+
+            case .electronegativity:
+                HStack {
+                    Text("Atomic number")
+                        .font(graphik(9.5, weight: .medium))
+                        .foregroundStyle(Color.black.opacity(0.65))
+                    Spacer()
+                }
+                Spacer(minLength: 1)
+                Text("Element")
+                    .font(graphik(15.5, weight: .bold))
+                    .foregroundStyle(Color.black.opacity(0.90))
+                Text("Name")
+                    .font(graphik(9.5, weight: .medium))
+                    .foregroundStyle(Color.black.opacity(0.65))
+                Spacer(minLength: 1)
+                Text("Electronegativity")
+                    .font(graphik(10.5, weight: .semibold))
+                    .foregroundStyle(Color.black.opacity(0.85))
+
+            case .meltingBoiling:
+                Text("Melting point / °C")
+                    .font(graphik(10.5, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.0, green: 0.45, blue: 0.72))
+                Spacer(minLength: 2)
+                Text("Element")
+                    .font(graphik(16, weight: .bold))
+                    .foregroundStyle(Color.black.opacity(0.90))
+                Spacer(minLength: 2)
+                Text("Boiling point / °C")
+                    .font(graphik(10.5, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.78, green: 0.36, blue: 0.05))
+
+            case .ionizationAffinityEN:
+                HStack(alignment: .top, spacing: 4) {
+                    Text("1st IE /\nkJ mol⁻¹")
+                        .font(graphik(8.5, weight: .medium))
+                        .foregroundStyle(Color.black.opacity(0.78))
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 2)
+                    Text("EA / kJ mol⁻¹\n(2nd EA)")
+                        .font(graphik(8.5, weight: .medium))
+                        .foregroundStyle(Color(red: 0.06, green: 0.50, blue: 0.34))
+                        .multilineTextAlignment(.trailing)
+                }
+                Spacer(minLength: 1)
+                Text("Element")
+                    .font(graphik(15.5, weight: .bold))
+                    .foregroundStyle(Color.black.opacity(0.90))
+                Spacer(minLength: 1)
+                Text("Electronegativity")
+                    .font(graphik(10, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.68, green: 0.44, blue: 0.0))
+
+            case .radii:
+                Text("Atomic radius / 10⁻¹² m")
+                    .font(graphik(9.5, weight: .semibold))
+                    .foregroundStyle(Color.black.opacity(0.78))
+                    .multilineTextAlignment(.center)
+                Spacer(minLength: 1)
+                Text("Element")
+                    .font(graphik(15.5, weight: .bold))
+                    .foregroundStyle(Color.black.opacity(0.90))
+                Spacer(minLength: 1)
+                Text("Ionic radius /\n10⁻¹² m (charge)")
+                    .font(graphik(9.5, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.0, green: 0.45, blue: 0.72))
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(width: 174, height: 108)
+        .modifier(LiquidGlassTileModifier(tint: Color.black.opacity(0.03), shape: shape, interactive: false))
     }
 
     @ViewBuilder

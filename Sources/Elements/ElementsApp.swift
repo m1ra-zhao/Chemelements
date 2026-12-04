@@ -17,14 +17,22 @@ struct ElementsApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     private let navStore = AppNavigationStore()
     private let tableStore = PeriodicTableStore()
+    private let formulasConstantsStore = FormulasConstantsStore()
+    private let atomicStructureStore = AtomicStructureStore()
     private let moleculeStore = MoleculeBuilderStore()
+    private let reactionStore = ReactionStore()
+    private let spectrumStore = SpectrumStore()
 
     var body: some Scene {
         WindowGroup("Elements") {
             MainContentView(
                 navStore: navStore,
                 tableStore: tableStore,
-                moleculeStore: moleculeStore
+                formulasConstantsStore: formulasConstantsStore,
+                atomicStructureStore: atomicStructureStore,
+                moleculeStore: moleculeStore,
+                reactionStore: reactionStore,
+                spectrumStore: spectrumStore
             )
         }
         .windowStyle(.hiddenTitleBar)

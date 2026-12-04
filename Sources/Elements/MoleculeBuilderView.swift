@@ -1,7 +1,7 @@
 import SwiftUI
 
 private func graphik(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-    Font.custom("Graphik", size: size).weight(weight)
+    Font.system(size: size, weight: weight)
 }
 
 struct MoleculeBuilderView: View {
@@ -12,10 +12,10 @@ struct MoleculeBuilderView: View {
     var body: some View {
         HStack(spacing: 14) {
             periodicPalettePanel
-                .frame(minWidth: 520, idealWidth: 580, maxWidth: 610, maxHeight: .infinity)
+                .frame(minWidth: 590, idealWidth: 592, maxWidth: 596, maxHeight: .infinity)
 
             moleculeWindowPanel
-                .frame(minWidth: 480, maxWidth: .infinity, maxHeight: .infinity)
+                .frame(minWidth: 460, maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(.horizontal, 16)
         .padding(.top, 6)
@@ -44,23 +44,94 @@ struct MoleculeBuilderView: View {
                 )
                 .padding(10)
             }
-            .background {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color.black.opacity(0.025))
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color.black.opacity(0.08), lineWidth: 1)
-            }
+            .modifier(LiquidGlassTileModifier(tint: Color.black.opacity(0.025), shape: RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: false))
         }
     }
 
     // MARK: - Right Pane: 3D Molecule Construction Window
 
+    private var searchSuggestions: [ChemicalSpecies] {
+        ChemicalSpeciesCatalog.suggestions(for: store.searchQuery)
+    }
+
     private var moleculeWindowPanel: some View {
         VStack(spacing: 8) {
+            compoundSearchBar
             moleculeToolbar
             moleculeCanvasArea
+        }
+    }
+
+    private var compoundSearchBar: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.0, green: 0.45, blue: 0.72))
+
+                    TextField("Search IUPAC name, common name, or formula (e.g. glucose, H2SO4)...", text: $store.searchQuery)
+                        .textFieldStyle(.plain)
+                        .font(graphik(12))
+                        .onSubmit {
+                            store.loadFromSearch(store.searchQuery)
+                        }
+
+                    if !store.searchQuery.isEmpty {
+                        Button {
+                            store.searchQuery = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(Color.black.opacity(0.35))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Capsule().fill(Color.black.opacity(0.045)))
+                .overlay(Capsule().strokeBorder(Color.black.opacity(0.09), lineWidth: 0.8))
+
+                Button {
+                    store.loadFromSearch(store.searchQuery)
+                } label: {
+                    Label("Load", systemImage: "arrow.down.circle")
+                        .font(graphik(11.5, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.0, green: 0.42, blue: 0.68))
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .contentShape(Capsule())
+                        .modifier(LiquidGlassTileModifier(tint: Color.cyan.opacity(0.16), shape: Capsule(), interactive: true))
+                }
+                .buttonStyle(.plain)
+                .disabled(store.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+
+            if !searchSuggestions.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(searchSuggestions) { suggestion in
+                            Button {
+                                store.loadSpecies(suggestion)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    formattedFormulaText(suggestion.formula, size: 11, weight: .bold)
+                                        .padding(.bottom, 1)
+                                    Text("(\(suggestion.name))")
+                                        .font(graphik(10.5))
+                                        .foregroundStyle(Color.black.opacity(0.60))
+                                }
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .contentShape(Capsule())
+                                .modifier(LiquidGlassTileModifier(tint: Color.cyan.opacity(0.10), shape: Capsule(), interactive: true))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -73,14 +144,21 @@ struct MoleculeBuilderView: View {
             }
 
             VStack {
+                if let selectedID = store.selectedAtomID,
+                   let selectedAtom = store.atoms.first(where: { $0.id == selectedID }) {
+                    HStack {
+                        selectedAtomEditBar(for: selectedAtom)
+                        Spacer()
+                    }
+                }
                 Spacer()
                 HStack {
                     canvasStatusPill
+                        .allowsHitTesting(false)
                     Spacer()
                 }
             }
             .padding(12)
-            .allowsHitTesting(false)
         }
         .background {
             GeometryReader { proxy in
@@ -107,10 +185,10 @@ struct MoleculeBuilderView: View {
             // Row 1: Formula + Action Controls (never wraps vertically in non-fullscreen)
             let actionRow = HStack(spacing: 6) {
                 HStack(spacing: 6) {
-                    Text(store.molecularFormula)
-                        .font(graphik(13.5, weight: .bold))
+                    formattedFormulaText(store.molecularFormula, size: 13.5, weight: .bold)
                         .foregroundStyle(Color.black.opacity(0.88))
                         .lineLimit(1)
+                        .padding(.bottom, 1.5)
                     Text("• \(store.atoms.count)A / \(store.bonds.count)B")
                         .font(graphik(11, weight: .medium).monospacedDigit())
                         .foregroundStyle(Color.black.opacity(0.55))
@@ -162,9 +240,9 @@ struct MoleculeBuilderView: View {
                 .buttonStyle(.plain)
                 .help("Toggle 3D Auto-Rotation")
 
-                // Auto-Arrange 3D VSEPR Geometry
+                // Auto-Arrange 3D VSEPR Geometry (preserves valid user-edited bonds)
                 Button {
-                    store.arrangeVSEPR()
+                    store.arrangeVSEPR(preserveExistingBonds: true)
                 } label: {
                     Image(systemName: "wand.and.stars")
                         .font(.system(size: 12, weight: .medium))
@@ -291,11 +369,105 @@ struct MoleculeBuilderView: View {
                 actionRow
             }
 
-            HStack {
+            HStack(spacing: 8) {
                 modeRow
                 Spacer()
+
+                if !store.availableIsomers.isEmpty {
+                    Menu {
+                        ForEach(store.availableIsomers) { isomer in
+                            Button {
+                                store.applyIsomer(isomer)
+                            } label: {
+                                if store.activeIsomerName == isomer.name {
+                                    Label(isomer.name, systemImage: "checkmark")
+                                } else {
+                                    Text(isomer.name)
+                                }
+                            }
+                        }
+                    } label: {
+                        Label(store.activeIsomerName ?? "Isomers", systemImage: "arrow.triangle.branch")
+                            .font(graphik(11, weight: .medium))
+                            .lineLimit(1)
+                            .foregroundStyle(Color(red: 0.0, green: 0.42, blue: 0.68))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .contentShape(Capsule())
+                            .modifier(LiquidGlassTileModifier(tint: Color.cyan.opacity(0.14), shape: Capsule(), interactive: true))
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("Switch between real-world constitutional isomers for \(store.molecularFormula)")
+                }
+
+                if !store.atoms.isEmpty && store.unsatisfiedValenceTotal > 0 {
+                    Button {
+                        store.saturateWithHydrogen()
+                    } label: {
+                        Label("+H Saturate", systemImage: "plus.circle")
+                            .font(graphik(11, weight: .medium))
+                            .lineLimit(1)
+                            .foregroundStyle(Color(red: 0.0, green: 0.50, blue: 0.32))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .contentShape(Capsule())
+                            .modifier(LiquidGlassTileModifier(tint: Color.green.opacity(0.12), shape: Capsule(), interactive: true))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Automatically add Hydrogen atoms to satisfy open valences")
+                }
             }
         }
+    }
+
+    @ViewBuilder
+    private func selectedAtomEditBar(for atom: MoleculeAtom) -> some View {
+        let symbol = atom.element?.symbol ?? "?"
+        let used = store.bondOrderSum(for: atom.id)
+        let maxV = store.maxRealValence(for: atom)
+        let canBond = maxV >= 1
+        let quickAddElements: [(Int, String)] = [(1, "H"), (6, "C"), (8, "O"), (7, "N")]
+
+        HStack(spacing: 6) {
+            Text("\(symbol) • \(used)/\(maxV) bonds")
+                .font(graphik(11, weight: .semibold).monospacedDigit())
+                .foregroundStyle(used > maxV ? Color.red : Color.black.opacity(0.82))
+
+            Divider()
+                .frame(height: 12)
+
+            ForEach(quickAddElements, id: \.0) { z, label in
+                Button {
+                    store.addBondedAtom(z, to: atom.id)
+                } label: {
+                    Text("+\(label)")
+                        .font(graphik(10.5, weight: .semibold))
+                        .foregroundStyle(canBond ? Color(red: 0.0, green: 0.42, blue: 0.68) : Color.black.opacity(0.30))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .contentShape(Capsule())
+                        .modifier(LiquidGlassTileModifier(tint: canBond ? Color.cyan.opacity(0.14) : Color.black.opacity(0.04), shape: Capsule(), interactive: canBond))
+                }
+                .buttonStyle(.plain)
+                .disabled(!canBond)
+                .help(used >= maxV ? "Bond a new \(label) atom to \(symbol) (automatically reduces 1 existing bond)" : "Bond a new \(label) atom to selected \(symbol)")
+            }
+
+            Button {
+                store.removeAtom(atom.id)
+            } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(Color.red.opacity(0.80))
+                    .padding(4)
+            }
+            .buttonStyle(.plain)
+            .help("Remove selected \(symbol)")
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .modifier(LiquidGlassTileModifier(tint: Color.white.opacity(0.35), shape: Capsule(), interactive: false))
     }
 
     private var emptyCanvasPrompt: some View {
@@ -316,15 +488,22 @@ struct MoleculeBuilderView: View {
     }
 
     private var canvasStatusPill: some View {
+        let isWarning = store.validationMessage != nil
         let message: String = {
+            if let warning = store.validationMessage {
+                return warning
+            }
             if store.isBondingMode {
                 return store.bondSourceAtomID == nil
                     ? "Bond mode: Click first 3D atom"
                     : "Bond mode: Click second 3D atom to connect/cycle"
             }
+            if let isomerName = store.activeIsomerName {
+                return "\(isomerName) • Drag atom onto another atom to move • Click bond to cycle"
+            }
             switch store.displayMode {
             case .ballAndStick:
-                return "Drag 3D view to orbit • Scroll to zoom • Click bond to cycle 1× / 2× / 3×"
+                return "Drag atom onto another atom to re-bond • Drag empty space to orbit • Click bond to cycle"
             case .orbitals:
                 return "3D valence orbitals (s sphere, p lobes, d/f shells) • Drag to orbit"
             case .electronCloud:
@@ -333,15 +512,12 @@ struct MoleculeBuilderView: View {
         }()
 
         return Text(message)
-            .font(graphik(11, weight: .medium))
+            .font(graphik(11, weight: isWarning ? .semibold : .medium))
             .lineLimit(1)
-            .foregroundStyle(Color.black.opacity(0.68))
+            .foregroundStyle(isWarning ? Color.red.opacity(0.88) : Color.black.opacity(0.68))
             .padding(.horizontal, 12)
             .padding(.vertical, 5)
-            .background(Capsule().fill(Color.white.opacity(0.85)))
-            .overlay {
-                Capsule().strokeBorder(Color.black.opacity(0.10), lineWidth: 0.7)
-            }
+            .modifier(LiquidGlassTileModifier(tint: isWarning ? Color.red.opacity(0.10) : Color.black.opacity(0.03), shape: Capsule(), interactive: false))
     }
 }
 

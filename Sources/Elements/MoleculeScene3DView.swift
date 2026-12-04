@@ -6,6 +6,13 @@ import UniformTypeIdentifiers
 final class DroppableSCNView: SCNView {
     var onDropAtomicNumber: ((Int, CGPoint) -> Void)?
     var onDragTargetingChanged: ((Bool) -> Void)?
+    var onAtomClicked: ((UUID) -> Void)?
+    var onAtomDragHover: ((UUID?) -> Void)?
+    var onAtomDroppedOnAtom: ((UUID, UUID) -> Void)?
+
+    private var draggingAtomID: UUID?
+    private var hoveredTargetAtomID: UUID?
+    private var dragStartLocation: NSPoint = .zero
 
     override init(frame frameRect: NSRect, options: [String: Any]? = nil) {
         super.init(frame: frameRect, options: options)
@@ -23,6 +30,68 @@ final class DroppableSCNView: SCNView {
             NSPasteboard.PasteboardType(UTType.utf8PlainText.identifier),
             NSPasteboard.PasteboardType(UTType.plainText.identifier)
         ])
+    }
+
+    private func hitAtomID(at viewPoint: NSPoint, excluding excludedID: UUID? = nil) -> UUID? {
+        let hits = hitTest(viewPoint, options: [SCNHitTestOption.searchMode: SCNHitTestSearchMode.all.rawValue])
+        for hit in hits {
+            var current: SCNNode? = hit.node
+            while let node = current {
+                if let name = node.name, name.hasPrefix("atom:"),
+                   let uuid = UUID(uuidString: String(name.dropFirst(5))),
+                   uuid != excludedID {
+                    return uuid
+                }
+                current = node.parent
+            }
+        }
+        return nil
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let loc = convert(event.locationInWindow, from: nil)
+        if let atomID = hitAtomID(at: loc) {
+            draggingAtomID = atomID
+            hoveredTargetAtomID = nil
+            dragStartLocation = loc
+            return
+        }
+        super.mouseDown(with: event)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        if let sourceID = draggingAtomID {
+            let loc = convert(event.locationInWindow, from: nil)
+            let targetID = hitAtomID(at: loc, excluding: sourceID)
+            if targetID != hoveredTargetAtomID {
+                hoveredTargetAtomID = targetID
+                onAtomDragHover?(targetID)
+            }
+            return
+        }
+        super.mouseDragged(with: event)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if let sourceID = draggingAtomID {
+            let loc = convert(event.locationInWindow, from: nil)
+            let dx = loc.x - dragStartLocation.x
+            let dy = loc.y - dragStartLocation.y
+            let movedDist = sqrt(dx * dx + dy * dy)
+            let targetID = hitAtomID(at: loc, excluding: sourceID) ?? hoveredTargetAtomID
+
+            draggingAtomID = nil
+            hoveredTargetAtomID = nil
+            onAtomDragHover?(nil)
+
+            if movedDist >= 5, let targetID {
+                onAtomDroppedOnAtom?(sourceID, targetID)
+            } else if movedDist < 5 {
+                onAtomClicked?(sourceID)
+            }
+            return
+        }
+        super.mouseUp(with: event)
     }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
@@ -87,6 +156,27 @@ struct MoleculeScene3DView: NSViewRepresentable {
         scnView.onDragTargetingChanged = { targeted in
             DispatchQueue.main.async {
                 context.coordinator.store.isDropTargeted = targeted
+            }
+        }
+        scnView.onAtomClicked = { atomID in
+            DispatchQueue.main.async {
+                let s = context.coordinator.store
+                if let atom = s.atoms.first(where: { $0.id == atomID }) {
+                    s.handleAtomTap(atom)
+                }
+            }
+        }
+        scnView.onAtomDragHover = { targetID in
+            DispatchQueue.main.async {
+                let s = context.coordinator.store
+                if !s.isBondingMode {
+                    s.bondSourceAtomID = targetID
+                }
+            }
+        }
+        scnView.onAtomDroppedOnAtom = { sourceID, targetID in
+            DispatchQueue.main.async {
+                context.coordinator.store.reattachAtom(sourceID, to: targetID)
             }
         }
         scnView.onDropAtomicNumber = { atomicNumber, point in
@@ -348,7 +438,7 @@ struct MoleculeScene3DView: NSViewRepresentable {
 
         if simd_length(crossProd) < 0.0001 {
             if dotProd < 0 {
-                container.orientation = SCNQuaternion(1, 0, 0, Float.pi)
+                container.rotation = SCNVector4(1, 0, 0, Float.pi)
             }
         } else {
             let axis = simd_normalize(crossProd)
@@ -455,7 +545,7 @@ struct MoleculeScene3DView: NSViewRepresentable {
 
         if simd_length(crossProd) < 0.0001 {
             if dotProd < 0 {
-                pair.orientation = SCNQuaternion(1, 0, 0, Float.pi)
+                pair.rotation = SCNVector4(1, 0, 0, Float.pi)
             }
         } else {
             let axis = simd_normalize(crossProd)
@@ -540,7 +630,7 @@ struct MoleculeScene3DView: NSViewRepresentable {
 
         if simd_length(crossProd) < 0.0001 {
             if dotProd < 0 {
-                node.orientation = SCNQuaternion(1, 0, 0, Float.pi)
+                node.rotation = SCNVector4(1, 0, 0, Float.pi)
             }
         } else {
             let axis = simd_normalize(crossProd)

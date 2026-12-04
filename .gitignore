@@ -3,5 +3,6 @@
 .swiftpm/
 Elements.app/
 Elements-macOS.zip
+Elements.dmg
 *.xcodeproj
 *.xcworkspace

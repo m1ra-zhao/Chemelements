@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Elements — Chemistry Reference & 3D Lab</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Section Switcher -->
+    <header class="top-nav-wrap">
+      <nav class="pill-bar" id="mainNav">
+        <button class="nav-tab active" data-section="dataTables"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M1.5 6.2h13M1.5 9.8h13M5.8 2.5v11M10.2 2.5v11"/></svg> Data Tables</button>
+        <button class="nav-tab" data-section="formulasConstants"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5c0-1.1-.9-1.8-1.9-1.5-.8.2-1.2 1-1.4 2.1L2.9 12.2c-.2 1-.7 1.6-1.4 1.8"/><path d="M2.5 7.2h3.6M9.5 6.2l3.8 5.2M13.3 6.2l-3.8 5.2"/></svg> Formulas &amp; Constants</button>
+        <button class="nav-tab" data-section="atomicStructure"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="1.8" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="4.3" stroke-dasharray="1.8 1.8"/><circle cx="8" cy="8" r="6.7"/><circle cx="12.7" cy="3.3" r="1.1" fill="currentColor" stroke="none"/></svg> Atomic Structure</button>
+        <button class="nav-tab" data-section="moleculeBuilder"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"><circle cx="8" cy="8" r="1.3" fill="currentColor" stroke="none"/><ellipse cx="8" cy="8" rx="6.6" ry="2.7" transform="rotate(30 8 8)"/><ellipse cx="8" cy="8" rx="6.6" ry="2.7" transform="rotate(-30 8 8)"/><ellipse cx="8" cy="8" rx="6.6" ry="2.7" transform="rotate(90 8 8)"/></svg> Molecule Builder</button>
+        <button class="nav-tab" data-section="reactions"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.2h4M6.8 2.2v3.7L3.1 12.2a1.4 1.4 0 0 0 1.2 2.1h7.4a1.4 1.4 0 0 0 1.2-2.1L9.2 5.9V2.2"/><path d="M4.5 10.5h7"/></svg> Reactions</button>
+        <button class="nav-tab" data-section="spectrum"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 12a6 6 0 0 1 12 0"/><path d="M4.2 12a3.8 3.8 0 0 1 7.6 0"/><path d="M6.4 12a1.6 1.6 0 0 1 3.2 0"/></svg> Spectrum</button>
+      </nav>
+    </header>
+
+    <!-- 1. Data Tables -->
+    <section id="sec-dataTables" class="section-view active">
+      <div class="pt-header">
+        <h1 class="pt-title" id="ptTitle">Periodic Table of Elements</h1>
+        <p class="pt-subtitle" id="ptSubtitle">Atomic number, symbol, name, and relative atomic mass</p>
+        <div class="pill-bar" id="ptModeBar">
+          <button class="nav-tab active" data-mode="periodic">Periodic Table</button>
+          <button class="nav-tab" data-mode="electronegativity">Electronegativity</button>
+          <button class="nav-tab" data-mode="meltingBoiling">Melting &amp; Boiling</button>
+          <button class="nav-tab" data-mode="ionizationAffinityEN">IE, EA &amp; EN</button>
+          <button class="nav-tab" data-mode="radii">Atomic &amp; Ionic Radii</button>
+        </div>
+      </div>
+      <div class="pt-scroll">
+        <div class="legend-bar" id="ptLegendBar"></div>
+        <div class="pt-grid-wrap">
+          <div class="pt-grid" id="ptGrid"></div>
+          <div class="pt-key-box" id="ptKeyBox"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Formulas & Constants -->
+    <section id="sec-formulasConstants" class="section-view">
+      <div class="fc-wrap">
+        <div class="glass-panel fc-header">
+          <div>
+            <div style="font:700 20px var(--font-sans);">Formulas &amp; Constants</div>
+            <div style="font:400 12px var(--font-sans);color:rgba(0,0,0,0.52);">IB Chemistry Data Booklet (First assessment 2025, Version 1.1)</div>
+          </div>
+          <div class="search-box" style="width:380px;">
+            <span>🔍</span>
+            <input id="fcSearch" type="text" placeholder="Filter equations or constants (e.g. Gibbs, Planck, pH)..." />
+          </div>
+        </div>
+        <div class="split-2">
+          <div class="glass-panel panel-col">
+            <div class="panel-head">
+              <h2 class="panel-title">𝑓(x) Formulas</h2>
+              <span class="badge-cyan" id="fcFormulaCount">22 equations</span>
+            </div>
+            <div class="scroll-list" id="fcFormulasList"></div>
+          </div>
+          <div class="glass-panel panel-col">
+            <div class="panel-head">
+              <h2 class="panel-title">Constants</h2>
+              <span class="badge-cyan" id="fcConstCount">12 physical constants</span>
+            </div>
+            <div class="scroll-list" id="fcConstantsList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Atomic Structure -->
+    <section id="sec-atomicStructure" class="section-view">
+      <div class="as-wrap">
+        <div class="glass-panel as-left">
+          <div>
+            <div style="font:700 16px var(--font-sans);">Atomic Structure</div>
+            <div style="font:400 11px var(--font-sans);color:rgba(0,0,0,0.55);margin-top:2px;">Select any element (1–118) to simulate nucleus &amp; orbitals</div>
+          </div>
+          <div class="search-box">
+            <span>🔍</span>
+            <input id="asSearch" type="text" placeholder="Search symbol, name, or Z..." autocomplete="off" />
+          </div>
+          <div class="toolbar-row" id="asQuickBar" style="gap:5px;"></div>
+          <div class="as-grid" id="asElementGrid"></div>
+        </div>
+        <div class="as-right">
+          <div class="toolbar-row" style="justify-content:space-between;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap;">
+              <span class="badge-cyan" id="asTitlePill" style="font-size:13px;padding:6px 12px;">¹²C • Carbon</span>
+              <div class="pill-bar" id="asModeBar">
+                <button class="nav-tab active" data-asmode="bohr">Bohr Shells</button>
+                <button class="nav-tab" data-asmode="subshells">s/p/d/f Orbitals</button>
+                <button class="nav-tab" data-asmode="cloud">Electron Cloud</button>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button class="glass-btn cyan" id="asAnimBtn">⏸ Orbiting</button>
+              <button class="glass-btn" id="asResetViewBtn">↺ Reset View</button>
+            </div>
+          </div>
+          <div class="viewport-3d">
+            <canvas id="asCanvas"></canvas>
+            <div class="as-float-card" id="asNucleusCard" style="top:12px;left:12px;width:236px;"></div>
+            <div class="as-float-card" id="asSpeedCard" style="top:12px;right:12px;width:196px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font:700 11px var(--font-sans);">
+                <span>Orbit Speed</span>
+                <span id="asSpeedVal" style="color:var(--accent);">1.0×</span>
+              </div>
+              <input id="asSpeedSlider" type="range" min="0.3" max="2.5" step="0.1" value="1.0" style="width:100%;accent-color:var(--accent);" />
+              <div id="asMassChargeLine" style="font:500 10px var(--font-sans);color:rgba(0,0,0,0.62);">Mass: 12 u • Charge: Neutral</div>
+            </div>
+            <div class="as-float-card" id="asConfigCard" style="bottom:46px;left:12px;max-width:650px;"></div>
+            <div class="viewport-hint">Drag to orbit 3D • Scroll to zoom • Click a subshell to highlight</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Molecule Builder -->
+    <section id="sec-moleculeBuilder" class="section-view">
+      <div class="mb-wrap">
+        <div class="mb-left">
+          <div style="padding:0 4px;">
+            <div style="font:700 15px var(--font-sans);">Periodic Table Palette</div>
+            <div style="font:400 11px var(--font-sans);color:rgba(0,0,0,0.55);">Drag any element into the 3D Molecule Window, or click to add</div>
+          </div>
+          <div class="glass-panel mb-mini-pt" id="mbMiniPT"></div>
+        </div>
+        <div class="mb-right">
+          <div style="display:flex;align-items:center;gap:8px;position:relative;">
+            <div class="search-box" style="flex:1;">
+              <span>🔍</span>
+              <input id="mbSearch" type="text" placeholder="Search IUPAC, common name, or formula (e.g. glucose, H2SO4, 1,2-difluoroethane)..." autocomplete="off" />
+            </div>
+            <button class="glass-btn cyan" id="mbLoadBtn">⬇ Load</button>
+            <div class="suggestions-pop" id="mbSuggestions" style="display:none;"></div>
+          </div>
+          <div class="toolbar-row" style="justify-content:space-between;">
+            <span class="badge-cyan" id="mbFormulaPill" style="font-size:12.5px;padding:6px 12px;">CH₄ • 5A / 4B</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button class="glass-btn cyan" id="mbRotateBtn">↻ Auto-Rotate</button>
+              <select class="glass-btn" id="mbPresetSelect">
+                <option value="">✨ Presets ▾</option>
+                <option value="H2O">Water (H₂O)</option>
+                <option value="CH4">Methane (CH₄)</option>
+                <option value="CO2">Carbon Dioxide (CO₂)</option>
+                <option value="NH3">Ammonia (NH₃)</option>
+                <option value="C2H5OH">Ethanol (C₂H₅OH)</option>
+                <option value="C6H6">Benzene (C₆H₆)</option>
+                <option value="C6H12O6">Glucose (C₆H₁₂O₆)</option>
+                <option value="Al2O3">Aluminum Oxide (Al₂O₃)</option>
+                <option value="1,2-difluoroethane">1,2-Difluoroethane</option>
+                <option value="2-methylpropane">2-Methylpropane</option>
+                <option value="ethyl propanoate">Ethyl Propanoate</option>
+              </select>
+              <button class="glass-btn danger" id="mbClearBtn">🗑</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;">
+            <div class="pill-bar" id="mbModeBar">
+              <button class="nav-tab active" data-mbmode="ball">Bonds &amp; Radii</button>
+              <button class="nav-tab" data-mbmode="orbital">Orbitals</button>
+              <button class="nav-tab" data-mbmode="cloud">Electron Cloud</button>
+            </div>
+          </div>
+          <div class="viewport-3d">
+            <canvas id="mbCanvas"></canvas>
+            <div id="mbAtomEditBar" class="mb-atom-edit-bar" style="display:none;"></div>
+            <div class="viewport-hint">Drag to orbit 3D • Scroll to zoom</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Reactions -->
+    <section id="sec-reactions" class="section-view">
+      <div class="rx-wrap">
+        <div class="rx-palette" id="rxPaletteCol">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;padding:0 4px;">
+            <div>
+              <div style="font:700 15px var(--font-sans);">Structure Palette</div>
+              <div style="font:400 11px var(--font-sans);color:rgba(0,0,0,0.55);">Click to add reactant</div>
+            </div>
+            <button class="glass-btn" id="rxCollapseBtn" style="padding:5px 9px;" title="Collapse Structure Palette">◧</button>
+          </div>
+          <div class="search-box">
+            <span>🔍</span>
+            <input id="rxPaletteFilter" type="text" placeholder="Filter name or formula..." />
+          </div>
+          <div class="glass-panel scroll-list" id="rxPaletteList" style="padding:8px;"></div>
+        </div>
+
+        <div class="rx-center">
+          <div class="toolbar-row">
+            <button class="glass-btn cyan" id="rxExpandBtn" style="display:none;">◧ Palette</button>
+            <div class="search-box" style="flex:1;min-width:220px;">
+              <span>⚗</span>
+              <input id="rxInput" type="text" placeholder="Enter name or formula (e.g. Mg + CO2, Cu + HCl, Pb(NO3)2 + KI)..." />
+            </div>
+            <button class="glass-btn cyan" id="rxAddBtn">+ Add</button>
+            <button class="glass-btn primary" id="rxReactBtn">✨ React</button>
+            <select class="glass-btn" id="rxPresetSelect">
+              <option value="">📖 Examples...</option>
+              <option value="CH4+O2">CH₄ + O₂ (Combustion)</option>
+              <option value="Mg+CO2">Mg + CO₂ (Redox)</option>
+              <option value="Fe2O3+Al">Fe₂O₃ + Al (Thermite)</option>
+              <option value="Pb(NO3)2+KI">Pb(NO₃)₂ + KI (Golden Rain)</option>
+              <option value="HCl+NaOH">HCl + NaOH (Neutralization)</option>
+              <option value="Na+H2O">Na + H₂O (Alkali + Water)</option>
+              <option value="Cu+AgNO3">Cu + AgNO₃ (Displacement)</option>
+              <option value="Cu+HCl">Cu + HCl (No Reaction)</option>
+            </select>
+            <button class="glass-btn danger" id="rxClearBtn">🗑</button>
+          </div>
+
+          <div class="rx-scroll">
+            <div class="glass-panel rx-box">
+              <div class="panel-head">
+                <strong style="font-size:13.5px;">Reactants</strong>
+                <span style="font-size:11px;color:rgba(0,0,0,0.48);">Click palette items or type above</span>
+              </div>
+              <div class="mol-grid" id="rxReactantsGrid"></div>
+            </div>
+
+            <div class="eq-banner" id="rxBanner" style="display:none;"></div>
+
+            <div class="glass-panel rx-box" id="rxProductsBox" style="display:none;">
+              <div class="panel-head">
+                <strong style="font-size:13.5px;">Products</strong>
+                <span style="font-size:11px;color:rgba(0,0,0,0.48);">3D Structures</span>
+              </div>
+              <div id="rxProductsBody"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rx-beaker">
+          <div style="padding:0 4px;">
+            <div style="font:700 15px var(--font-sans);">Beaker Simulation</div>
+            <div style="font:400 11px var(--font-sans);color:rgba(0,0,0,0.52);">Phase, color, precipitate &amp; gas preview</div>
+          </div>
+          <div class="glass-panel" style="flex:1;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:0;">
+            <canvas id="beakerCanvas" width="240" height="260" style="width:100%;height:260px;"></canvas>
+            <div id="beakerTags" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"></div>
+            <div id="beakerSummary" style="font:400 11px var(--font-sans);color:rgba(0,0,0,0.62);"></div>
+            <button class="glass-btn cyan" id="beakerReplayBtn" style="justify-content:center;width:100%;">↻ Replay Reaction</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Spectrum -->
+    <section id="sec-spectrum" class="section-view">
+      <div class="sp-wrap">
+        <div class="glass-panel sp-top">
+          <div class="sp-elem-box" id="spElemBox"></div>
+          <div style="flex:1;display:flex;flex-direction:column;gap:10px;">
+            <div class="search-box">
+              <span>🔍</span>
+              <input id="spSearch" type="text" placeholder="Search element by name, symbol, or atomic number (e.g. Sodium, Na, 11)..." />
+              <button class="glass-btn cyan" id="spSelectBtn" style="padding:5px 12px;">Select</button>
+            </div>
+            <div id="spQuickPills" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;"></div>
+          </div>
+        </div>
+
+        <div class="split-2">
+          <div class="glass-panel panel-col">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Atomic Line Spectra</h2>
+                <div style="font:400 11.5px var(--font-sans);color:rgba(0,0,0,0.5);">Visible range 380 – 750 nm • Click any spectral line</div>
+              </div>
+              <span class="badge-cyan" id="spLineCount">4 lines</span>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font:600 12px var(--font-sans);margin-bottom:5px;">
+                <span>✨ Emission Spectrum (Light Released)</span>
+                <span style="color:rgba(0,0,0,0.45);font-size:10.5px;">Excited → Ground State</span>
+              </div>
+              <div class="sp-bar" id="spEmissionBar" style="background:#0a0d14;"></div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font:600 12px var(--font-sans);margin-bottom:5px;">
+                <span>Absorption Spectrum</span>
+                <span style="color:rgba(0,0,0,0.45);font-size:10.5px;">Ground → Excited State</span>
+              </div>
+              <div class="sp-bar" id="spAbsorptionBar"></div>
+            </div>
+            <div class="sp-ruler" id="spRuler"></div>
+            <div id="spActiveSummary" style="font:600 13px var(--font-sans);"></div>
+            <div id="spLinePills" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+          </div>
+
+          <div class="glass-panel panel-col">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Electron Transition &amp; Photon Release</h2>
+                <div style="font:400 11.5px var(--font-sans);color:rgba(0,0,0,0.5);">Quantum jump between Ground State and Excited State</div>
+              </div>
+              <button class="glass-btn" id="spPlayBtn">⏸ Pause</button>
+            </div>
+            <div id="spPhasePill" style="padding:8px 12px;border-radius:10px;font:600 12px var(--font-sans);"></div>
+            <div style="flex:1;min-height:0;border-radius:14px;overflow:hidden;background:#0d121c;">
+              <canvas id="spCanvas" style="width:100%;height:100%;display:block;"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Element Detail Modal -->
+  <div class="modal-backdrop" id="elemModal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span id="mNum" style="font:600 14px var(--font-sans);color:rgba(0,0,0,0.5);"></span>
+        <span id="mCat" class="badge-cyan"></span>
+      </div>
+      <div id="mSym" style="font:700 46px var(--font-sans);"></div>
+      <div id="mName" style="font:600 20px var(--font-sans);margin-bottom:2px;"></div>
+      <div id="mMass" style="font:400 12.5px var(--font-sans);color:rgba(0,0,0,0.55);margin-bottom:14px;"></div>
+      <div id="mProps" style="text-align:left;margin-bottom:16px;"></div>
+      <button class="glass-btn primary" id="mCloseBtn">Close</button>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="chem_engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1631 @@
+(() => {
+  const ELEMENTS = window.ELEMENTS_DATA || [];
+  const SPECIES = window.SPECIES_DATA || [];
+  const PALETTE_IDS = window.PALETTE_IDS || [];
+  const CURATED = window.CURATED_REACTIONS || [];
+  const Chem = window.createChemEngine(ELEMENTS, SPECIES, CURATED);
+
+  const BY_Z = new Map(ELEMENTS.map(e => [e.z, e]));
+  const BY_ID = new Map(SPECIES.map(s => [s.id, s]));
+
+  const CAT_COLORS = {
+    "Alkali Metal": "#e65959",
+    "Alkaline Earth": "#eb8f40",
+    "Transition Metal": "#e0b83d",
+    "Post-Transition": "#59b88f",
+    "Metalloid": "#3db3b8",
+    "Nonmetal": "#478ce0",
+    "Noble Gas": "#9e70db",
+    "Lanthanide": "#d973ad",
+    "Actinide": "#c2668a"
+  };
+
+  function hexToRgba(hex, alpha) {
+    const h = hex.replace("#", "");
+    const r = parseInt(h.slice(0, 2), 16);
+    const g = parseInt(h.slice(2, 4), 16);
+    const b = parseInt(h.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  const CPK = {
+    1: "#f0f2f7", 2: "#d9ffff", 3: "#cc80ff", 4: "#c2ff00", 5: "#ffb5b5",
+    6: "#3d454f", 7: "#304ff7", 8: "#e62929", 9: "#73d161", 10: "#b3e3f5",
+    11: "#ab5cf2", 12: "#8aff00", 13: "#bfa6a6", 14: "#d9b380", 15: "#ff8000",
+    16: "#fad62e", 17: "#1fc740", 18: "#80d1e3", 19: "#8f40d4", 20: "#3dff00",
+    24: "#8a99c7", 25: "#9c7ac7", 26: "#e06633", 29: "#c78033", 30: "#7d80b0",
+    35: "#a62929", 47: "#c0c0c0", 53: "#941fc7", 54: "#429eb0", 56: "#00c900",
+    80: "#b8b8d0", 82: "#575961"
+  };
+
+  // ---------- 1. Navigation ----------
+  document.querySelectorAll("#mainNav .nav-tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#mainNav .nav-tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const sec = btn.dataset.section;
+      document.querySelectorAll(".section-view").forEach(s => s.classList.remove("active"));
+      document.getElementById("sec-" + sec).classList.add("active");
+    });
+  });
+
+  // ---------- 2. Data Tables ----------
+  const TABLE_META = {
+    periodic: ["Periodic Table of Elements", "Atomic number, symbol, name, and relative atomic mass"],
+    electronegativity: ["Electronegativity of the Elements", "Pauling electronegativity values — click any element for full data"],
+    meltingBoiling: ["Melting & Boiling Points at 101.325 kPa", "Melting point (top) and boiling point (bottom) in °C at 101.325 kPa"],
+    ionizationAffinityEN: ["First Ionization Energy, Electron Affinity & Electronegativity", "First ionization energy (kJ mol⁻¹), electron affinity (kJ mol⁻¹), and electronegativity"],
+    radii: ["Atomic and Ionic Radii of the Elements", "Covalent atomic radius (top) and ionic radii with charge (bottom) in 10⁻¹² m"]
+  };
+  let currentTableMode = "periodic";
+
+  function enColor(v, alpha = 1) {
+    const t = Math.min(Math.max((v - 0.7) / 3.3, 0), 1);
+    const hue = Math.round(209 * (1 - t));
+    return `hsla(${hue}, 74%, 52%, ${alpha})`;
+  }
+
+  function renderPeriodicTable() {
+    const [title, sub] = TABLE_META[currentTableMode];
+    document.getElementById("ptTitle").textContent = title;
+    document.getElementById("ptSubtitle").textContent = sub;
+
+    // Legend
+    const leg = document.getElementById("ptLegendBar");
+    if (currentTableMode === "periodic") {
+      leg.innerHTML = Object.entries(CAT_COLORS).map(([cat, col]) =>
+        `<span class="legend-pill"><span class="legend-dot" style="background:${col}"></span>${cat}</span>`
+      ).join("");
+    } else if (currentTableMode === "electronegativity") {
+      leg.innerHTML = `<span class="legend-pill">Low (0.7) <span style="display:inline-block;width:200px;height:9px;border-radius:99px;background:linear-gradient(90deg,${enColor(0.7, 0.9)},${enColor(1.5, 0.9)},${enColor(2.4, 0.9)},${enColor(3.2, 0.9)},${enColor(4.0, 0.9)});border:1px solid rgba(0,0,0,0.12);"></span> High (4.0) <span style="opacity:0.35;margin:0 4px;">|</span> <span class="legend-dot" style="background:rgba(128,128,128,0.4)"></span> No value</span>`;
+    } else if (currentTableMode === "meltingBoiling") {
+      leg.innerHTML = `<span class="legend-pill"><b style="color:var(--accent)">Top:</b> Melting point / °C • <b style="color:var(--accent)">Center:</b> Symbol • <b style="color:var(--accent)">Bottom:</b> Boiling point / °C</span>`;
+    } else if (currentTableMode === "ionizationAffinityEN") {
+      leg.innerHTML = `<span class="legend-pill"><b style="color:var(--accent)">Top-Left:</b> 1st IE / kJ mol⁻¹ • <b style="color:var(--accent)">Top-Right:</b> EA (2nd EA) • <b style="color:var(--accent)">Bottom:</b> Electronegativity</span>`;
+    } else {
+      leg.innerHTML = `<span class="legend-pill"><b style="color:var(--accent)">Top:</b> Atomic radius / 10⁻¹² m • <b style="color:var(--accent)">Bottom:</b> Ionic radius (charge)</span>`;
+    }
+
+    // Key Box
+    const keyBox = document.getElementById("ptKeyBox");
+    if (currentTableMode === "periodic") {
+      keyBox.innerHTML = `<span style="font:500 10.5px var(--font-sans);color:rgba(0,0,0,0.72)">Atomic number</span><strong style="font:700 16px var(--font-sans)">Element</strong><span style="font:500 10px var(--font-sans);color:rgba(0,0,0,0.65)">Relative atomic mass</span>`;
+    } else if (currentTableMode === "electronegativity") {
+      keyBox.innerHTML = `<span style="align-self:flex-start;font:500 9.5px var(--font-sans);color:rgba(0,0,0,0.65)">Atomic number</span><div><strong style="font:700 15.5px var(--font-sans)">Element</strong><div style="font:500 9.5px var(--font-sans);color:rgba(0,0,0,0.6)">Name</div></div><span style="font:600 10.5px var(--font-sans)">Electronegativity</span>`;
+    } else if (currentTableMode === "meltingBoiling") {
+      keyBox.innerHTML = `<span style="font:600 10.5px var(--font-sans);color:#0073b8">Melting point / °C</span><strong style="font:700 16px var(--font-sans)">Element</strong><span style="font:600 10.5px var(--font-sans);color:#c75c0d">Boiling point / °C</span>`;
+    } else if (currentTableMode === "ionizationAffinityEN") {
+      keyBox.innerHTML = `<div style="width:100%;display:flex;justify-content:space-between;font:500 8.5px var(--font-sans);text-align:left"><span>1st IE /<br>kJ mol⁻¹</span><span style="text-align:right;color:#0f8057">EA / kJ mol⁻¹<br>(2nd EA)</span></div><strong style="font:700 15.5px var(--font-sans)">Element</strong><span style="font:600 10px var(--font-sans);color:#ad7000">Electronegativity</span>`;
+    } else {
+      keyBox.innerHTML = `<span style="font:600 9.5px var(--font-sans)">Atomic radius / 10⁻¹² m</span><strong style="font:700 15.5px var(--font-sans)">Element</strong><span style="font:600 9.5px var(--font-sans);color:#0073b8">Ionic radius /<br>10⁻¹² m (charge)</span>`;
+    }
+
+    // Grid (row 8 is 10px spacer; rows 9,10 map to gridRow 9,10)
+    const grid = document.getElementById("ptGrid");
+    grid.innerHTML = "";
+    const posMap = new Map(ELEMENTS.map(e => [`${e.r},${e.c}`, e]));
+    for (const r of [1, 2, 3, 4, 5, 6, 7, 9, 10]) {
+      for (let c = 1; c <= 18; c++) {
+        const el = posMap.get(`${r},${c}`);
+        const gridRow = r;
+        if (el) {
+          const btn = document.createElement("button");
+          btn.className = "pt-tile";
+          btn.style.gridRow = gridRow;
+          btn.style.gridColumn = c;
+          const catCol = CAT_COLORS[el.cat] || "#888888";
+
+          const hasEN = el.en !== undefined && el.en !== null;
+          if (currentTableMode === "electronegativity") {
+            btn.style.background = hasEN
+              ? enColor(el.en, 0.18)
+              : "rgba(128, 128, 128, 0.05)";
+          } else {
+            btn.style.background = hexToRgba(catCol, 0.11);
+          }
+
+          let top = `<span>${el.z}</span><span></span>`;
+          let midSub = el.name;
+          let bot = el.mass;
+
+          if (currentTableMode === "electronegativity") {
+            bot = hasEN ? el.en.toFixed(1) : "—";
+          } else if (currentTableMode === "meltingBoiling") {
+            top = `<span style="width:100%;text-align:center;color:#0073b8">${el.mp ?? "—"}</span>`;
+            midSub = "";
+            bot = `<span style="color:#c75c0d">${el.bp ?? "—"}</span>`;
+          } else if (currentTableMode === "ionizationAffinityEN") {
+            top = `<span>${el.ie ?? ""}</span><span style="color:#0f8057">${el.ea ?? ""}</span>`;
+            midSub = "";
+            bot = `<span style="color:#ad7000">${hasEN ? el.en.toFixed(1) : ""}</span>`;
+          } else if (currentTableMode === "radii") {
+            top = `<span style="width:100%;text-align:center">${el.rad ?? "—"}</span>`;
+            midSub = "";
+            bot = `<span style="color:#0073b8">${(el.ir && el.ir[0]) ? el.ir[0] : ""}</span>`;
+          }
+
+          btn.innerHTML = `
+            <div class="pt-tile-top">${top}</div>
+            <div class="pt-tile-sym" style="${currentTableMode === "electronegativity" && !hasEN ? "color:rgba(0,0,0,0.35)" : ""}">${el.sym}</div>
+            ${midSub ? `<div class="pt-tile-name">${midSub}</div>` : ""}
+            <div class="pt-tile-bot">${bot}</div>
+          `;
+          btn.addEventListener("click", () => openElementModal(el));
+          grid.appendChild(btn);
+        } else if ((r === 6 || r === 7) && c === 3) {
+          const marker = document.createElement("div");
+          marker.className = "pt-tile";
+          marker.style.gridRow = gridRow;
+          marker.style.gridColumn = c;
+          marker.style.cursor = "default";
+          marker.style.justifyContent = "center";
+          const col = r === 6 ? CAT_COLORS.Lanthanide : CAT_COLORS.Actinide;
+          marker.style.background = `linear-gradient(160deg, ${hexToRgba(col, 0.14)} 0%, ${hexToRgba(col, 0.06)} 100%)`;
+          marker.style.color = col;
+          marker.innerHTML = `<div style="font:600 9.5px var(--font-sans)">${r === 6 ? "57–71" : "89–103"}</div><div style="font:500 8px var(--font-sans)">${r === 6 ? "Lanthanides" : "Actinides"}</div>`;
+          grid.appendChild(marker);
+        } else if ((r === 9 || r === 10) && c === 3) {
+          const lbl = document.createElement("div");
+          lbl.style.gridRow = gridRow;
+          lbl.style.gridColumn = c;
+          lbl.style.display = "flex";
+          lbl.style.alignItems = "center";
+          lbl.style.justifyContent = "flex-end";
+          lbl.style.paddingRight = "4px";
+          lbl.style.font = "600 10px var(--font-sans)";
+          lbl.style.color = "rgba(0,0,0,0.5)";
+          lbl.textContent = r === 9 ? "57–71" : "89–103";
+          grid.appendChild(lbl);
+        }
+      }
+    }
+  }
+
+  document.querySelectorAll("#ptModeBar .nav-tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#ptModeBar .nav-tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentTableMode = btn.dataset.mode;
+      renderPeriodicTable();
+    });
+  });
+
+  function openElementModal(el) {
+    document.getElementById("mNum").textContent = `#${el.z}`;
+    document.getElementById("mCat").textContent = el.cat;
+    document.getElementById("mSym").textContent = el.sym;
+    document.getElementById("mSym").style.color = CAT_COLORS[el.cat] || "#006bae";
+    document.getElementById("mName").textContent = el.name;
+    document.getElementById("mMass").textContent = `Relative Atomic Mass: ${el.mass}`;
+    const hasEN = el.en !== undefined && el.en !== null;
+    const rows = [
+      ["Melting Point (101.325 kPa)", el.mp ? `${el.mp} °C` : "—"],
+      ["Boiling Point (101.325 kPa)", el.bp ? `${el.bp} °C` : "—"],
+      ["First Ionization Energy", el.ie ? `${el.ie} kJ mol⁻¹` : "—"],
+      ["Electron Affinity", el.ea ? `${el.ea} kJ mol⁻¹${el.ea2 ? ` (2nd: ${el.ea2})` : ""}` : "—"],
+      ["Electronegativity", hasEN ? el.en.toFixed(1) : "—"],
+      ["Atomic (Covalent) Radius", el.rad ? `${el.rad} × 10⁻¹² m` : "—"],
+      ["Ionic Radii", (el.ir && el.ir.length) ? el.ir.map(x => `${x} × 10⁻¹² m`).join(", ") : "—"]
+    ];
+    document.getElementById("mProps").innerHTML = rows.map(([k, v]) =>
+      `<div class="prop-row"><span style="color:rgba(0,0,0,0.58)">${k}</span><strong>${v}</strong></div>`
+    ).join("");
+    document.getElementById("elemModal").classList.add("open");
+  }
+  document.getElementById("mCloseBtn").addEventListener("click", () => document.getElementById("elemModal").classList.remove("open"));
+  document.getElementById("elemModal").addEventListener("click", e => {
+    if (e.target.id === "elemModal") e.target.classList.remove("open");
+  });
+
+  // ---------- 3. Formulas & Constants ----------
+  const FORMULAS = [
+    { cat: "Waves & Photons", title: "Wave Equation", html: "c = fλ", copy: "c = fλ" },
+    { cat: "Waves & Photons", title: "Photon Energy", html: "E = hf", copy: "E = hf" },
+    { cat: "Stoichiometry", title: "Moles from Mass", html: `n = <span class="frac"><span class="frac-num">m</span><span class="frac-den">M</span></span>`, copy: "n = m / M" },
+    { cat: "Stoichiometry", title: "Moles from Concentration", html: "n = CV", copy: "n = CV" },
+    { cat: "Gases", title: "Ideal Gas Law", html: "PV = nRT", copy: "PV = nRT" },
+    { cat: "Gases", title: "Combined Gas Law", html: `<span class="frac"><span class="frac-num">P<sub>1</sub>V<sub>1</sub></span><span class="frac-den">T<sub>1</sub></span></span> = <span class="frac"><span class="frac-num">P<sub>2</sub>V<sub>2</sub></span><span class="frac-den">T<sub>2</sub></span></span>`, copy: "(P1V1)/T1 = (P2V2)/T2" },
+    { cat: "Thermochemistry", title: "Heat Energy (Calorimetry)", html: "Q = mcΔT", copy: "Q = mcΔT" },
+    { cat: "Green Chemistry", title: "Percentage Atom Economy", html: `<span style="font-size:12px;white-space:nowrap;">% atom economy =</span><span class="frac" style="font-size:11px;"><span class="frac-num">molar mass of desired product</span><span class="frac-den">molar mass of all reactants</span></span><span style="font-size:12px;white-space:nowrap;">× 100</span>`, copy: "% atom economy = (molar mass of desired product / molar mass of all reactants) × 100" },
+    { cat: "Thermochemistry", title: "Enthalpy from Formation", html: "ΔH<sup>⊖</sup> = ∑(ΔH<sub>f</sub><sup>⊖</sup> products) − ∑(ΔH<sub>f</sub><sup>⊖</sup> reactants)", copy: "ΔH⊖ = ∑(ΔHf⊖ products) − ∑(ΔHf⊖ reactants)" },
+    { cat: "Thermochemistry", title: "Enthalpy from Combustion", html: "ΔH<sup>⊖</sup> = ∑(ΔH<sub>c</sub><sup>⊖</sup> reactants) − ∑(ΔH<sub>c</sub><sup>⊖</sup> products)", copy: "ΔH⊖ = ∑(ΔHc⊖ reactants) − ∑(ΔHc⊖ products)" },
+    { cat: "Thermodynamics", title: "Gibbs Free Energy", html: "ΔG<sup>⊖</sup> = ΔH<sup>⊖</sup> − TΔS<sup>⊖</sup>", copy: "ΔG⊖ = ΔH⊖ − TΔS⊖" },
+    { cat: "Thermodynamics", title: "Non-Standard Gibbs Energy", html: "ΔG = ΔG<sup>⊖</sup> + RT ln Q", copy: "ΔG = ΔG⊖ + RT ln Q" },
+    { cat: "Thermodynamics", title: "Gibbs Energy & Equilibrium", html: "ΔG<sup>⊖</sup> = −RT ln K", copy: "ΔG⊖ = −RT ln K" },
+    { cat: "Electrochemistry", title: "Gibbs Energy & Cell Potential", html: "ΔG<sup>⊖</sup> = −nFE<sup>⊖</sup>", copy: "ΔG⊖ = −nFE⊖" },
+    { cat: "Kinetics", title: "Arrhenius Equation", html: `k = Ae<sup style="font-size:10px;">(−E<sub>a</sub> / RT)</sup>`, copy: "k = A e^(-Ea / RT)" },
+    { cat: "Kinetics", title: "Arrhenius Equation (Linear)", html: `ln k = <span class="frac"><span class="frac-num">−E<sub>a</sub></span><span class="frac-den">RT</span></span> + ln A`, copy: "ln k = (−Ea / RT) + ln A" },
+    { cat: "Acids & Bases", title: "pH Definition", html: `<div>pH = −log<sub>10</sub>[H<sub>3</sub>O<sup>+</sup>]<div style="font-size:12px;color:rgba(0,0,0,0.72);margin-top:2px;">or pH = −log<sub>10</sub>[H<sup>+</sup>]</div></div>`, copy: "pH = −log10[H3O+] or pH = −log10[H+]" },
+    { cat: "Acids & Bases", title: "Ionic Product of Water", html: "K<sub>w</sub> = [H<sup>+</sup>][OH<sup>−</sup>]", copy: "Kw = [H+][OH-]" },
+    { cat: "Acids & Bases", title: "pOH Definition", html: "pOH = −log<sub>10</sub>[OH<sup>−</sup>]", copy: "pOH = −log10[OH-]" },
+    { cat: "Uncertainties", title: "Addition / Subtraction", html: "If y = a ± b, then Δy = Δa + Δb", copy: "If y = a ± b, then Δy = Δa + Δb" },
+    { cat: "Uncertainties", title: "Multiplication / Division", html: `If y = <span class="frac"><span class="frac-num">ab</span><span class="frac-den">c</span></span>, then <span class="frac"><span class="frac-num">Δy</span><span class="frac-den">y</span></span> = <span class="frac"><span class="frac-num">Δa</span><span class="frac-den">a</span></span> + <span class="frac"><span class="frac-num">Δb</span><span class="frac-den">b</span></span> + <span class="frac"><span class="frac-num">Δc</span><span class="frac-den">c</span></span>`, copy: "Δy/y = Δa/a + Δb/b + Δc/c" },
+    { cat: "Uncertainties", title: "Powers", html: `If y = a<sup>n</sup>, then <span class="frac"><span class="frac-num">Δy</span><span class="frac-den">y</span></span> = |n <span class="frac"><span class="frac-num">Δa</span><span class="frac-den">a</span></span>|`, copy: "Δy/y = |n(Δa/a)|" }
+  ];
+
+  const CONSTANTS = [
+    ["Elementary charge", "e", "1.602177 × 10⁻¹⁹ C"],
+    ["Electron rest mass", "mₑ", "9.109384 × 10⁻³¹ kg"],
+    ["Proton rest mass", "mₚ", "1.672622 × 10⁻²⁷ kg"],
+    ["Neutron rest mass", "mₙ", "1.674927 × 10⁻²⁷ kg"],
+    ["Speed of light in vacuum", "c", "3.00 × 10⁸ m s⁻¹"],
+    ["Planck constant", "h", "6.63 × 10⁻³⁴ J s"],
+    ["Avogadro constant", "Nₐ", "6.02 × 10²³ mol⁻¹"],
+    ["Gas constant", "R", "8.31 J K⁻¹ mol⁻¹"],
+    ["Molar volume of an ideal gas at STP", "Vₘ", "2.27 × 10⁻² m³ mol⁻¹ = 22.7 dm³ mol⁻¹"],
+    ["Specific heat capacity of water", "c_w", "4.18 kJ kg⁻¹ K⁻¹ = 4.18 J g⁻¹ K⁻¹"],
+    ["Ionic product constant for water at 298.15 K", "K_w", "1.00 × 10⁻¹⁴ mol² dm⁻⁶"],
+    ["Faraday constant", "F", "9.65 × 10⁴ C mol⁻¹"]
+  ];
+
+  const SI_MULT = [
+    ["peta", "P", "10¹⁵"], ["tera", "T", "10¹²"], ["giga", "G", "10⁹"], ["mega", "M", "10⁶"],
+    ["kilo", "k", "10³"], ["hecto", "h", "10²"], ["deca", "da", "10¹"], ["deci", "d", "10⁻¹"],
+    ["centi", "c", "10⁻²"], ["milli", "m", "10⁻³"], ["micro", "μ", "10⁻⁶"], ["nano", "n", "10⁻⁹"],
+    ["pico", "p", "10⁻¹²"], ["femto", "f", "10⁻¹⁵"]
+  ];
+
+  function renderFormulasConstants() {
+    const q = document.getElementById("fcSearch").value.trim().toLowerCase();
+    const fList = FORMULAS.filter(f => !q || f.title.toLowerCase().includes(q) || f.cat.toLowerCase().includes(q) || f.copy.toLowerCase().includes(q));
+    const cList = CONSTANTS.filter(([n, s, v]) => !q || n.toLowerCase().includes(q) || s.toLowerCase().includes(q) || v.toLowerCase().includes(q));
+
+    document.getElementById("fcFormulaCount").textContent = `${fList.length} equations`;
+    document.getElementById("fcConstCount").textContent = `${cList.length} physical constants`;
+
+    const fBox = document.getElementById("fcFormulasList");
+    fBox.innerHTML = fList.map((f, idx) => `
+      <div class="formula-card">
+        <div class="formula-meta"><div class="formula-cat">${f.cat}</div><div class="formula-name">${f.title}</div></div>
+        <div class="formula-eq">${f.html}</div>
+        <button class="glass-btn" data-copy="${idx}" style="padding:6px 9px;" title="Copy">📋</button>
+      </div>
+    `).join("");
+    fBox.querySelectorAll("button[data-copy]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        navigator.clipboard?.writeText(fList[Number(btn.dataset.copy)].copy);
+        btn.textContent = "✓";
+        setTimeout(() => (btn.textContent = "📋"), 900);
+      });
+    });
+
+    const cBox = document.getElementById("fcConstantsList");
+    cBox.innerHTML = `
+      <div class="const-table">
+        <div class="const-row head"><span>Quantity</span><span style="text-align:center">Symbol</span><span style="text-align:right">Approximate Value</span></div>
+        ${cList.map(([n, s, v]) => `<div class="const-row"><span>${n}</span><strong style="text-align:center;color:var(--accent)">${s}</strong><strong style="text-align:right">${v}</strong></div>`).join("")}
+      </div>
+      <div style="font:600 12.5px var(--font-sans);margin-top:6px;">Unit Conversions &amp; Standard Conditions</div>
+      <div style="display:flex;flex-direction:column;gap:5px;font-size:11.5px;">
+        <div class="si-cell"><span>Temperature</span><strong>Temperature (K) = temperature (°C) + 273.15</strong></div>
+        <div class="si-cell"><span>Volume</span><strong>1 dm³ = 1 litre = 1 × 10⁻³ m³ = 1 × 10³ cm³</strong></div>
+        <div class="si-cell"><span>STP / SATP</span><strong>273.15 K / 298.15 K at 100 kPa</strong></div>
+      </div>
+      <div style="font:600 12.5px var(--font-sans);margin-top:6px;">Metric (SI) Multipliers</div>
+      <div class="si-grid">
+        ${SI_MULT.map(([p, a, v]) => `<div class="si-cell"><span>${p} <strong style="color:var(--accent)">(${a})</strong></span><strong>${v}</strong></div>`).join("")}
+      </div>
+    `;
+  }
+  document.getElementById("fcSearch").addEventListener("input", renderFormulasConstants);
+
+  // ---------- 4. 3D Molecule Renderer & Molecule Builder ----------
+  function draw3DMolecule(canvas, mol, rotX, rotY, mode, zoom = 1) {
+    const ctx = canvas.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+      canvas.width = w * dpr; canvas.height = h * dpr;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    if (!mol || !mol.atoms || !mol.atoms.length) return;
+    let maxR = 1.25;
+    mol.atoms.forEach(([, x, y, z]) => {
+      const d = Math.hypot(x, y, z);
+      if (d > maxR) maxR = d;
+    });
+    const isMini = Math.min(w, h) < 220;
+    const scale = Math.min(Math.min(w, h) * (isMini ? 0.36 : 0.34) / maxR, 82) * zoom;
+    const cx = w / 2, cy = h / 2;
+
+    const pts = mol.atoms.map(([z, x, y, zp], idx) => {
+      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+      const x1 = x * cosY - zp * sinY;
+      const z1 = x * sinY + zp * cosY;
+      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+      const y2 = y * cosX - z1 * sinX;
+      const z2 = y * sinX + z1 * cosX;
+      return { z, x: cx + x1 * scale, y: cy - y2 * scale, depth: z2, idx };
+    });
+
+    // Match native macOS SceneKit proportion: atom radius scales with zoom/molecule size (~0.24-0.32x bond length)
+    const rBase = Math.max(4.8, Math.min(isMini ? 14 : 21, scale * 0.32));
+
+    if (mode === "cloud" || mode === "orbital") {
+      pts.forEach(p => {
+        const rad = (p.z === 1 ? rBase * 1.45 : rBase * 2.1);
+        const grad = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, rad);
+        const col = mode === "cloud" ? "rgba(45, 165, 240, 0.28)" : "rgba(140, 90, 230, 0.26)";
+        grad.addColorStop(0, col);
+        grad.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+
+    // Bonds
+    const isMainBuilder = (canvas.id === "mbCanvas");
+    if (isMainBuilder) { mbLastPts = []; mbLastBonds = []; }
+    const singleW = Math.max(1.5, Math.min(isMini ? 3.5 : 4.6, rBase * 0.24));
+    const multiW = Math.max(1.0, singleW * 0.62);
+    const multiOff = Math.max(1.6, singleW * 0.78);
+    (mol.bonds || []).forEach(([i, j, order], bIdx) => {
+      const a = pts[i], b = pts[j];
+      if (!a || !b) return;
+      if (isMainBuilder) mbLastBonds.push({ bIdx, x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+      const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len;
+      const offsets = order === 1 ? [0] : (order === 2 ? [-multiOff, multiOff] : [-multiOff * 1.4, 0, multiOff * 1.4]);
+      ctx.strokeStyle = "rgba(95, 106, 122, 0.78)";
+      ctx.lineWidth = order === 1 ? singleW : multiW;
+      ctx.lineCap = "round";
+      offsets.forEach(off => {
+        ctx.beginPath();
+        ctx.moveTo(a.x + nx * off, a.y + ny * off);
+        ctx.lineTo(b.x + nx * off, b.y + ny * off);
+        ctx.stroke();
+      });
+    });
+
+    // Atoms
+    const lightCPK = new Set([1, 2, 4, 5, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 47, 56, 80]);
+    [...pts].sort((a, b) => a.depth - b.depth).forEach(p => {
+      const r = (p.z === 1 ? rBase * 0.68 : rBase);
+      if (isMainBuilder) mbLastPts.push({ idx: p.idx, x: p.x, y: p.y, r, depth: p.depth, z: p.z });
+      if (isMainBuilder && (p.idx === mbSelectedIdx || p.idx === mbDropTargetIdx)) {
+        ctx.save();
+        ctx.strokeStyle = p.idx === mbDropTargetIdx ? "#00d4ff" : "#0099e6";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r + 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "rgba(0, 188, 240, 0.14)";
+        ctx.beginPath(); ctx.arc(p.x, p.y, r + 4, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      const base = CPK[p.z] || "#6699cc";
+      const grad = ctx.createRadialGradient(p.x - r * 0.32, p.y - r * 0.32, r * 0.1, p.x, p.y, r);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.45, base);
+      grad.addColorStop(1, "rgba(0,0,0,0.28)");
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,0.16)";
+      ctx.lineWidth = 0.8; ctx.stroke();
+
+      if (r >= 5.2) {
+        const el = BY_Z.get(p.z);
+        ctx.fillStyle = lightCPK.has(p.z) ? "#1a1d24" : "#ffffff";
+        ctx.font = `700 ${Math.max(6, Math.round(p.z === 1 ? r * 0.68 : r * 0.56))}px var(--font-sans)`;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(el ? el.sym : "X", p.x, p.y);
+      }
+    });
+  }
+
+  // Molecule Builder State
+  let mbMol = JSON.parse(JSON.stringify(BY_ID.get("CH4") || Chem.resolve("CH4")));
+  let mbRotX = 0.25, mbRotY = 0.4, mbMode = "ball", mbAuto = true, mbDrag = false, mbLast = [0, 0], mbDownPos = [0, 0], mbZoom = 1;
+  let mbSelectedIdx = null, mbDropTargetIdx = null, mbLastPts = [], mbLastBonds = [];
+
+  function mbMaxRealValence(z) {
+    switch (z) {
+      case 1: return 1;
+      case 2: case 10: case 18: case 36: case 86: case 118: return 0;
+      case 3: case 11: case 19: case 37: case 55: case 87: return 1;
+      case 4: case 12: case 20: case 38: case 56: case 88: return 2;
+      case 5: case 13: case 31: case 49: case 81: return 4;
+      case 6: case 14: case 32: case 50: case 82: return 4;
+      case 7: return 4;
+      case 15: case 33: case 51: return 5;
+      case 8: return 2;
+      case 16: case 34: case 52: return 6;
+      case 9: return 1;
+      case 17: case 35: case 53: return 7;
+      case 54: return 8;
+      default: {
+        const el = BY_Z.get(z);
+        if (el && el.cat === "transition") {
+          if (el.c === 5) return 5;
+          if (el.c === 6) return 6;
+          if (el.c === 7) return 7;
+          if (el.c === 8) return 8;
+          return 6;
+        }
+        return Math.max(1, (el && el.val) ? el.val : 4);
+      }
+    }
+  }
+
+  function mbBondOrderSum(idx) {
+    return (mbMol.bonds || []).reduce((sum, [i, j, ord]) => (i === idx || j === idx) ? sum + (ord || 1) : sum, 0);
+  }
+
+  function removeBuilderAtom(idx) {
+    if (idx === null || !mbMol.atoms || idx < 0 || idx >= mbMol.atoms.length) return;
+    const atomsZ = mbMol.atoms.map(a => a[0]).filter((_, i) => i !== idx);
+    if (!atomsZ.length) {
+      mbMol = { formula: "Empty", name: "Empty Canvas", atoms: [], bonds: [] };
+      mbSelectedIdx = null;
+      updateBuilderPill();
+      return;
+    }
+    const bonds = (mbMol.bonds || [])
+      .filter(([i, j]) => i !== idx && j !== idx)
+      .map(([i, j, ord]) => [i > idx ? i - 1 : i, j > idx ? j - 1 : j, ord || 1]);
+    const built = Chem.layout3D(atomsZ, bonds);
+    const counts = {};
+    atomsZ.forEach(az => { counts[az] = (counts[az] || 0) + 1; });
+    mbMol = { formula: Chem.formatFormula(counts, BY_Z), name: `${atomsZ.length} atoms`, atoms: built.atoms, bonds: built.bonds, elementCounts: counts };
+    mbSelectedIdx = null;
+    updateBuilderPill();
+  }
+
+  function renderAtomEditBar() {
+    const bar = document.getElementById("mbAtomEditBar");
+    if (!bar) return;
+    if (mbSelectedIdx === null || !mbMol.atoms || !mbMol.atoms[mbSelectedIdx]) {
+      bar.style.display = "none";
+      bar.innerHTML = "";
+      return;
+    }
+    const z = mbMol.atoms[mbSelectedIdx][0];
+    const el = BY_Z.get(z);
+    const sym = el ? el.sym : "?";
+    const used = mbBondOrderSum(mbSelectedIdx);
+    const maxV = mbMaxRealValence(z);
+    const canBond = maxV >= 1;
+    const quick = [[1, "H"], [6, "C"], [8, "O"], [7, "N"]];
+    bar.innerHTML = `
+      <span class="mb-edit-label${used > maxV ? " over" : ""}">${sym} • ${used}/${maxV} bonds</span>
+      <span class="mb-edit-divider"></span>
+      ${quick.map(([qz, lbl]) => `<button type="button" class="mb-edit-chip" data-quickz="${qz}" ${canBond ? "" : "disabled"} title="${used >= maxV ? `Bond a new ${lbl} atom to ${sym}` : `Bond a new ${lbl} atom to selected ${sym}`}">+${lbl}</button>`).join("")}
+      <button type="button" class="mb-edit-del" id="mbEditDelBtn" title="Remove selected ${sym}">
+        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.2h11M6 4.2V2.7h4v1.5M4.2 4.2l.6 8.8h6.4l.6-8.8M6.6 6.8v4M9.4 6.8v4"/></svg>
+      </button>
+    `;
+    bar.style.display = "flex";
+    bar.querySelectorAll("[data-quickz]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        e.stopPropagation();
+        addBuilderAtom(Number(btn.dataset.quickz), mbSelectedIdx);
+      });
+    });
+    const delBtn = document.getElementById("mbEditDelBtn");
+    if (delBtn) {
+      delBtn.addEventListener("click", e => {
+        e.stopPropagation();
+        removeBuilderAtom(mbSelectedIdx);
+      });
+    }
+  }
+
+  function updateBuilderPill() {
+    const aCnt = (mbMol.atoms || []).length;
+    const bCnt = (mbMol.bonds || []).length;
+    const selAtom = (mbSelectedIdx !== null && mbMol.atoms && mbMol.atoms[mbSelectedIdx]) ? BY_Z.get(mbMol.atoms[mbSelectedIdx][0]) : null;
+    const selText = selAtom ? ` • Selected: ${selAtom.sym}` : "";
+    document.getElementById("mbFormulaPill").textContent = aCnt
+      ? `${mbMol.formula} • ${aCnt}A / ${bCnt}B${selText}`
+      : "Empty Canvas";
+    renderAtomEditBar();
+  }
+  updateBuilderPill();
+
+  let mbDraggingZ = null;
+  const miniPT = document.getElementById("mbMiniPT");
+  const mbPosMap = new Map(ELEMENTS.map(e => [`${e.r},${e.c}`, e]));
+  for (const r of [1, 2, 3, 4, 5, 6, 7, 9, 10]) {
+    for (let c = 1; c <= 18; c++) {
+      const el = mbPosMap.get(`${r},${c}`);
+      if (el) {
+        const b = document.createElement("div");
+        b.className = "mini-tile";
+        b.setAttribute("role", "button");
+        b.tabIndex = 0;
+        b.draggable = true;
+        b.style.gridRow = r; b.style.gridColumn = c;
+        const col = CAT_COLORS[el.cat] || "#999999";
+        b.style.background = hexToRgba(col, 0.12);
+        b.innerHTML = `<span class="mz">${el.z}</span><span class="ms">${el.sym}</span>`;
+        b.title = `${el.name} (${el.sym}) — Drag or click to add`;
+        b.addEventListener("dragstart", e => {
+          mbDraggingZ = el.z;
+          if (e.dataTransfer) { e.dataTransfer.setData("text/plain", String(el.z)); e.dataTransfer.effectAllowed = "copy"; }
+        });
+        b.addEventListener("dragend", () => { mbDraggingZ = null; });
+        b.addEventListener("click", () => {
+          addBuilderAtom(el.z);
+        });
+        miniPT.appendChild(b);
+      } else if ((r === 6 || r === 7) && c === 3) {
+        const ph = document.createElement("div");
+        ph.className = "mini-tile";
+        ph.style.gridRow = r; ph.style.gridColumn = c;
+        ph.style.cursor = "default";
+        ph.style.background = "linear-gradient(180deg, rgba(255,255,255,0.72) 0%, rgba(0,0,0,0.04) 100%)";
+        ph.innerHTML = `<span class="mz" style="font-size:5.5px;white-space:nowrap;letter-spacing:-0.3px;">${r === 6 ? "57–71" : "89–103"}</span>`;
+        miniPT.appendChild(ph);
+      }
+    }
+  }
+
+  function loadBuilderMolecule(queryOrSpecies) {
+    const sp = (typeof queryOrSpecies === "object" && queryOrSpecies !== null)
+      ? queryOrSpecies
+      : Chem.resolve(queryOrSpecies);
+    if (sp) {
+      mbMol = JSON.parse(JSON.stringify(sp));
+      mbSelectedIdx = null;
+      mbDropTargetIdx = null;
+      mbZoom = 1;
+      updateBuilderPill();
+      document.getElementById("mbSuggestions").style.display = "none";
+    } else {
+      document.getElementById("mbFormulaPill").textContent = `Not found: "${queryOrSpecies}"`;
+    }
+  }
+
+  const mbSearchEl = document.getElementById("mbSearch");
+  const mbSuggEl = document.getElementById("mbSuggestions");
+  mbSearchEl.addEventListener("input", () => {
+    const q = mbSearchEl.value.trim();
+    if (!q) { mbSuggEl.style.display = "none"; return; }
+    const list = Chem.suggestions(q);
+    if (!list.length) { mbSuggEl.style.display = "none"; return; }
+    mbSuggEl.innerHTML = list.map((s, idx) =>
+      `<div class="sugg-item" data-sidx="${idx}"><span><strong style="color:var(--accent)">${s.formula}</strong> • ${s.name}</span><span style="font-size:10.5px;color:rgba(0,0,0,0.45)">${s.sub || ""}</span></div>`
+    ).join("");
+    mbSuggEl.style.display = "flex";
+    mbSuggEl.querySelectorAll("[data-sidx]").forEach(el => {
+      el.addEventListener("click", () => {
+        const picked = list[Number(el.dataset.sidx)];
+        mbSearchEl.value = picked.name;
+        loadBuilderMolecule(picked);
+      });
+    });
+  });
+  document.addEventListener("click", e => {
+    if (!mbSuggEl.contains(e.target) && e.target !== mbSearchEl) mbSuggEl.style.display = "none";
+  });
+
+  document.getElementById("mbLoadBtn").addEventListener("click", () => loadBuilderMolecule(mbSearchEl.value));
+  mbSearchEl.addEventListener("keydown", e => { if (e.key === "Enter") loadBuilderMolecule(e.target.value); });
+  document.getElementById("mbPresetSelect").addEventListener("change", e => { if (e.target.value) loadBuilderMolecule(e.target.value); });
+  document.getElementById("mbClearBtn").addEventListener("click", () => {
+    mbMol = { formula: "Empty", name: "Empty Canvas", atoms: [], bonds: [] };
+    mbSelectedIdx = null; mbDropTargetIdx = null;
+    updateBuilderPill();
+  });
+  document.getElementById("mbRotateBtn").addEventListener("click", e => {
+    mbAuto = !mbAuto;
+    e.currentTarget.classList.toggle("cyan", mbAuto);
+  });
+  document.querySelectorAll("#mbModeBar .nav-tab").forEach(b => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#mbModeBar .nav-tab").forEach(x => x.classList.remove("active"));
+      b.classList.add("active"); mbMode = b.dataset.mbmode;
+    });
+  });
+  function hitTestMbAtom(clientX, clientY) {
+    const rect = mbCanvas.getBoundingClientRect();
+    const mx = clientX - rect.left, my = clientY - rect.top;
+    for (let i = mbLastPts.length - 1; i >= 0; i--) {
+      const p = mbLastPts[i];
+      if (Math.hypot(p.x - mx, p.y - my) <= p.r + 7) return p.idx;
+    }
+    return null;
+  }
+  function hitTestMbBond(clientX, clientY) {
+    const rect = mbCanvas.getBoundingClientRect();
+    const mx = clientX - rect.left, my = clientY - rect.top;
+    let bestIdx = null, bestDist = 10;
+    mbLastBonds.forEach(b => {
+      const dx = b.x2 - b.x1, dy = b.y2 - b.y1;
+      const l2 = dx * dx + dy * dy;
+      if (l2 < 1) return;
+      const t = Math.max(0.15, Math.min(0.85, ((mx - b.x1) * dx + (my - b.y1) * dy) / l2));
+      const d = Math.hypot(mx - (b.x1 + t * dx), my - (b.y1 + t * dy));
+      if (d < bestDist) { bestDist = d; bestIdx = b.bIdx; }
+    });
+    return bestIdx;
+  }
+  function cycleBuilderBond(bondIdx) {
+    if (bondIdx === null || !mbMol.bonds || !mbMol.bonds[bondIdx]) return;
+    const [u, v, ord] = mbMol.bonds[bondIdx];
+    const nextOrd = (ord || 1) >= 3 ? 1 : (ord || 1) + 1;
+    mbMol.bonds[bondIdx][2] = nextOrd;
+    mbMol.atoms = relaxExisting3D(mbMol.atoms, mbMol.bonds);
+    updateBuilderPill();
+  }
+  function relaxExisting3D(atoms, bonds) {
+    const n = atoms.length;
+    if (n <= 1) return atoms;
+    const pos = atoms.map(a => [a[1], a[2], a[3]]);
+    const restLen = 1.45;
+    for (let iter = 0; iter < 55; iter++) {
+      const forces = Array.from({ length: n }, () => [0, 0, 0]);
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const dx = pos[i][0] - pos[j][0];
+          const dy = pos[i][1] - pos[j][1];
+          const dz = pos[i][2] - pos[j][2];
+          const d2 = dx * dx + dy * dy + dz * dz + 0.04;
+          const d = Math.sqrt(d2);
+          const f = 1.15 / d2;
+          const fx = (dx / d) * f, fy = (dy / d) * f, fz = (dz / d) * f;
+          forces[i][0] += fx; forces[i][1] += fy; forces[i][2] += fz;
+          forces[j][0] -= fx; forces[j][1] -= fy; forces[j][2] -= fz;
+        }
+      }
+      bonds.forEach(([u, v, ord]) => {
+        if (u >= n || v >= n) return;
+        const target = (ord || 1) >= 2 ? 1.25 : (atoms[u][0] === 1 || atoms[v][0] === 1 ? 1.12 : restLen);
+        const dx = pos[v][0] - pos[u][0];
+        const dy = pos[v][1] - pos[u][1];
+        const dz = pos[v][2] - pos[u][2];
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.001;
+        const f = (d - target) * 0.45;
+        const fx = (dx / d) * f, fy = (dy / d) * f, fz = (dz / d) * f;
+        forces[u][0] += fx; forces[u][1] += fy; forces[u][2] += fz;
+        forces[v][0] -= fx; forces[v][1] -= fy; forces[v][2] -= fz;
+      });
+      const step = 0.22 * (1 - iter / 75);
+      for (let i = 0; i < n; i++) {
+        pos[i][0] += Math.max(-0.35, Math.min(0.35, forces[i][0] * step));
+        pos[i][1] += Math.max(-0.35, Math.min(0.35, forces[i][1] * step));
+        pos[i][2] += Math.max(-0.35, Math.min(0.35, forces[i][2] * step));
+      }
+    }
+    const mean = [0, 0, 0];
+    pos.forEach(p => { mean[0] += p[0]; mean[1] += p[1]; mean[2] += p[2]; });
+    mean[0] /= n; mean[1] /= n; mean[2] /= n;
+    return atoms.map((a, i) => [a[0], +(pos[i][0] - mean[0]).toFixed(3), +(pos[i][1] - mean[1]).toFixed(3), +(pos[i][2] - mean[2]).toFixed(3)]);
+  }
+
+  function bestOpenVSEPRDir(atoms, bonds, targetIdx) {
+    const tPos = atoms[targetIdx];
+    const nbrVecs = [];
+    bonds.forEach(([u, v]) => {
+      const other = u === targetIdx ? v : (v === targetIdx ? u : -1);
+      if (other < 0 || !atoms[other]) return;
+      const dx = atoms[other][1] - tPos[1];
+      const dy = atoms[other][2] - tPos[2];
+      const dz = atoms[other][3] - tPos[3];
+      const len = Math.hypot(dx, dy, dz) || 1;
+      nbrVecs.push([dx / len, dy / len, dz / len]);
+    });
+    if (!nbrVecs.length) return [1, 0, 0];
+    if (nbrVecs.length === 1) {
+      const [vx, vy, vz] = nbrVecs[0];
+      // 109.5 deg tetrahedral cone away from single neighbor
+      const px = Math.abs(vx) < 0.8 ? 1 : 0, py = Math.abs(vx) < 0.8 ? 0 : 1, pz = 0;
+      const ax = vy * pz - vz * py, ay = vz * px - vx * pz, az = vx * py - vy * px;
+      const al = Math.hypot(ax, ay, az) || 1;
+      const rx = -vx * 0.333 + (ax / al) * 0.943;
+      const ry = -vy * 0.333 + (ay / al) * 0.943;
+      const rz = -vz * 0.333 + (az / al) * 0.943;
+      const rl = Math.hypot(rx, ry, rz) || 1;
+      return [rx / rl, ry / rl, rz / rl];
+    }
+    // Sample 26 unit sphere directions and pick the one maximizing minimum distance to existing neighbor vectors
+    let bestDir = [0, 1, 0], bestScore = -1e9;
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < 28; i++) {
+      const y = 1 - (i / 27) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const th = golden * i;
+      const dx = Math.cos(th) * r, dy = y, dz = Math.sin(th) * r;
+      let minDot = 1e9;
+      nbrVecs.forEach(([nx, ny, nz]) => {
+        const d = (dx - nx) ** 2 + (dy - ny) ** 2 + (dz - nz) ** 2;
+        if (d < minDot) minDot = d;
+      });
+      if (minDot > bestScore) { bestScore = minDot; bestDir = [dx, dy, dz]; }
+    }
+    return bestDir;
+  }
+
+  function addBuilderAtom(z, targetIdx = mbSelectedIdx) {
+    const numZ = Number(z);
+    if (!numZ || Number.isNaN(numZ)) return;
+    if (targetIdx !== null && mbMol.atoms && targetIdx >= 0 && targetIdx < mbMol.atoms.length) {
+      let atoms = mbMol.atoms.map(a => a.slice());
+      let bonds = (mbMol.bonds || []).map(b => b.slice());
+      let tIdx = targetIdx;
+      const targetZ = atoms[tIdx][0];
+      const maxV = mbMaxRealValence(targetZ);
+      if (maxV < 1) return;
+
+      const used = bonds.reduce((s, [u, v, ord]) => (u === tIdx || v === tIdx) ? s + (ord || 1) : s, 0);
+      if (used >= maxV) {
+        // Smart +H delegation: if adding H to a saturated atom (e.g. C(=O)-O) that has a single-bonded
+        // unsaturated O/N/S neighbor (like -O•), attach H to that neighbor so -COOH forms automatically!
+        if (numZ === 1) {
+          const delegate = bonds
+            .filter(([u, v, ord]) => (u === tIdx || v === tIdx) && (ord || 1) === 1)
+            .map(([u, v]) => (u === tIdx ? v : u))
+            .find(nb => {
+              const nz = atoms[nb] ? atoms[nb][0] : 0;
+              if (![8, 7, 16].includes(nz)) return false;
+              const nbUsed = bonds.reduce((s, [a, b, o]) => (a === nb || b === nb) ? s + (o || 1) : s, 0);
+              return nbUsed < mbMaxRealValence(nz);
+            });
+          if (delegate !== undefined) {
+            tIdx = delegate;
+          }
+        }
+      }
+      const usedNow = bonds.reduce((s, [u, v, ord]) => (u === tIdx || v === tIdx) ? s + (ord || 1) : s, 0);
+      if (usedNow >= mbMaxRealValence(atoms[tIdx][0])) {
+        const mono = new Set([1, 9, 17, 35, 53]);
+        const multiIdx = bonds.findIndex(([u, v, ord]) => (u === tIdx || v === tIdx) && (ord || 1) > 1);
+        if (multiIdx >= 0) {
+          bonds[multiIdx][2] = bonds[multiIdx][2] === 3 ? 2 : 1;
+        } else {
+          const termBondIdx = bonds.findIndex(([u, v]) => {
+            if (u !== tIdx && v !== tIdx) return false;
+            const other = u === tIdx ? v : u;
+            return atoms[other] && mono.has(atoms[other][0]);
+          });
+          if (termBondIdx >= 0) {
+            const [u, v] = bonds[termBondIdx];
+            const remIdx = u === tIdx ? v : u;
+            atoms.splice(remIdx, 1);
+            bonds = bonds
+              .filter(([a, b]) => a !== remIdx && b !== remIdx)
+              .map(([a, b, o]) => [a > remIdx ? a - 1 : a, b > remIdx ? b - 1 : b, o || 1]);
+            if (remIdx < tIdx) tIdx -= 1;
+          } else {
+            const anyIdx = bonds.findIndex(([u, v]) => u === tIdx || v === tIdx);
+            if (anyIdx >= 0) bonds.splice(anyIdx, 1);
+            else return;
+          }
+        }
+      }
+
+      const usedAfter = bonds.reduce((s, [u, v, ord]) => (u === tIdx || v === tIdx) ? s + (ord || 1) : s, 0);
+      const remVal = maxV - usedAfter;
+      let bondOrd = 1;
+      if (numZ === 8 && [6, 7, 15, 16].includes(targetZ) && remVal >= 2) bondOrd = 2;
+      else if (targetZ === 8 && [6, 7, 15, 16].includes(numZ) && remVal >= 2) bondOrd = 2;
+
+      const dir = bestOpenVSEPRDir(atoms, bonds, tIdx);
+      const bondLen = bondOrd >= 2 ? 1.25 : (numZ === 1 ? 1.12 : 1.45);
+      const tp = atoms[tIdx];
+      atoms.push([numZ, +(tp[1] + dir[0] * bondLen).toFixed(3), +(tp[2] + dir[1] * bondLen).toFixed(3), +(tp[3] + dir[2] * bondLen).toFixed(3)]);
+      bonds.push([tIdx, atoms.length - 1, bondOrd]);
+      atoms = relaxExisting3D(atoms, bonds);
+
+      const counts = {};
+      atoms.forEach(a => { counts[a[0]] = (counts[a[0]] || 0) + 1; });
+      mbMol = { formula: Chem.formatFormula(counts, BY_Z), name: `${atoms.length} atoms`, atoms, bonds, elementCounts: counts };
+      mbSelectedIdx = tIdx;
+    } else {
+      const atomsZ = (mbMol.atoms || []).map(a => a[0]).concat([numZ]);
+      mbMol = Chem.buildFromAtoms(atomsZ);
+    }
+    updateBuilderPill();
+  }
+  const mbCanvas = document.getElementById("mbCanvas");
+  mbCanvas.addEventListener("dragover", e => {
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    mbDropTargetIdx = hitTestMbAtom(e.clientX, e.clientY);
+    mbCanvas.parentElement.style.boxShadow = "inset 0 0 0 2px rgba(0, 188, 224, 0.55)";
+  });
+  mbCanvas.addEventListener("dragleave", () => {
+    mbDropTargetIdx = null;
+    mbCanvas.parentElement.style.boxShadow = "";
+  });
+  mbCanvas.addEventListener("drop", e => {
+    e.preventDefault();
+    mbCanvas.parentElement.style.boxShadow = "";
+    const target = hitTestMbAtom(e.clientX, e.clientY);
+    mbDropTargetIdx = null;
+    const raw = (e.dataTransfer ? e.dataTransfer.getData("text/plain") : "") || mbDraggingZ;
+    mbDraggingZ = null;
+    addBuilderAtom(raw, target !== null ? target : mbSelectedIdx);
+  });
+  mbCanvas.addEventListener("mousedown", e => { mbDrag = true; mbLast = [e.clientX, e.clientY]; mbDownPos = [e.clientX, e.clientY]; });
+  mbCanvas.addEventListener("wheel", e => {
+    e.preventDefault();
+    mbZoom = Math.min(2.6, Math.max(0.45, mbZoom - e.deltaY * 0.001));
+  }, { passive: false });
+  window.addEventListener("mouseup", e => {
+    if (mbDrag && Math.hypot(e.clientX - mbDownPos[0], e.clientY - mbDownPos[1]) < 5) {
+      const hit = hitTestMbAtom(e.clientX, e.clientY);
+      if (hit !== null) {
+        mbSelectedIdx = (hit === mbSelectedIdx) ? null : hit;
+        updateBuilderPill();
+      } else {
+        const bHit = hitTestMbBond(e.clientX, e.clientY);
+        if (bHit !== null) {
+          cycleBuilderBond(bHit);
+        } else if (mbSelectedIdx !== null) {
+          mbSelectedIdx = null;
+          updateBuilderPill();
+        }
+      }
+    }
+    mbDrag = false;
+  });
+  window.addEventListener("mousemove", e => {
+    if (!mbDrag) return;
+    mbRotY += (e.clientX - mbLast[0]) * 0.01;
+    mbRotX += (e.clientY - mbLast[1]) * 0.01;
+    mbLast = [e.clientX, e.clientY];
+  });
+
+  // ---------- 5. Reactions & Multi-Phase Beaker Simulation ----------
+  let rxReactants = [BY_ID.get("CH4"), BY_ID.get("O2")].filter(Boolean);
+  let rxOutcome = Chem.predictReaction(rxReactants);
+  let rxSimStart = performance.now();
+  let rxCanvasMap = new Map();
+
+  function renderReactionsUI() {
+    const filter = document.getElementById("rxPaletteFilter").value.trim().toLowerCase();
+    const pal = document.getElementById("rxPaletteList");
+    const palSpecies = PALETTE_IDS.map(id => BY_ID.get(id)).filter(Boolean).filter(m =>
+      !filter || m.id.toLowerCase().includes(filter) || m.name.toLowerCase().includes(filter) || m.formula.toLowerCase().includes(filter) || (m.sub && m.sub.toLowerCase().includes(filter))
+    );
+    pal.innerHTML = palSpecies.map(m =>
+      `<div class="species-row" data-add="${m.id}"><strong style="color:var(--accent);width:76px;font-size:12px;">${m.formula}</strong><div style="flex:1;min-width:0;"><div style="font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.name}</div>${m.sub ? `<div style="font-size:10px;color:rgba(0,0,0,0.48);">${m.sub}</div>` : ""}</div><span style="opacity:0.4">+</span></div>`
+    ).join("");
+    pal.querySelectorAll("[data-add]").forEach(el => {
+      el.addEventListener("click", () => {
+        const sp = BY_ID.get(el.dataset.add);
+        if (sp && !rxReactants.some(r => r.id === sp.id)) rxReactants.push(sp);
+        rxOutcome = null; renderReactionsUI();
+      });
+    });
+
+    rxCanvasMap.clear();
+    const rGrid = document.getElementById("rxReactantsGrid");
+    rGrid.innerHTML = rxReactants.map((m, idx) =>
+      `<div class="mol-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:4px;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong>${m.formula}</strong> <small style="color:rgba(0,0,0,0.55)">${m.name}</small></span><span style="display:flex;gap:4px;flex-shrink:0;"><button class="glass-btn" data-open="r_${idx}" style="padding:2px 7px;font-size:10px;" title="Open in Molecule Builder">⤢</button><button class="glass-btn" data-rem="${idx}" style="padding:2px 7px;font-size:10px;" title="Remove">✕</button></span></div><canvas class="rx-mini-canvas" data-rkey="r_${idx}" title="Drag to rotate 3D • Scroll to zoom • Double-click to reset"></canvas></div>`
+    ).join("") || `<div style="padding:24px;text-align:center;color:rgba(0,0,0,0.5);font-size:12.5px;">Click a structure from the left palette or enter a formula above</div>`;
+    rxReactants.forEach((m, idx) => rxCanvasMap.set(`r_${idx}`, { mol: m, rotX: 0.25, rotY: 0.4, zoom: 1, auto: true }));
+
+    rGrid.querySelectorAll("[data-rem]").forEach(b => {
+      b.addEventListener("click", () => {
+        rxReactants.splice(Number(b.dataset.rem), 1);
+        rxOutcome = null; renderReactionsUI();
+      });
+    });
+
+    const banner = document.getElementById("rxBanner");
+    const pBox = document.getElementById("rxProductsBox");
+    const pBody = document.getElementById("rxProductsBody");
+    if (rxOutcome) {
+      banner.style.display = "flex";
+      banner.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><strong style="font-size:15px;">⬇ ${rxOutcome.equation}</strong><div style="display:flex;gap:6px;"><span class="badge-cyan">${rxOutcome.reactionType}</span><span class="badge-cyan" style="background:rgba(0,0,0,0.06);color:rgba(0,0,0,0.68)">${rxOutcome.conditions}</span></div></div><div style="font-size:11.5px;color:rgba(0,0,0,0.62)">${rxOutcome.notes}</div>`;
+      pBox.style.display = "flex";
+      if (!rxOutcome.products.length) {
+        pBody.innerHTML = `<div style="padding:14px;border-radius:12px;background:rgba(0,0,0,0.03);display:flex;gap:10px;align-items:center;"><span style="font-size:18px;">⊘</span><div><strong>No Reaction</strong><div style="font-size:11.5px;color:rgba(0,0,0,0.58)">${rxOutcome.notes}</div></div></div>`;
+      } else {
+        pBody.innerHTML = `<div class="mol-grid">${rxOutcome.products.map((p, idx) =>
+          `<div class="mol-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:4px;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.coefficient > 1 ? `<span class="badge-cyan" style="padding:2px 6px;margin-right:4px;">${p.coefficient}×</span>` : ""}<strong>${p.species.formula}</strong> <small style="color:rgba(0,0,0,0.55)">${p.species.name}</small></span><button class="glass-btn" data-open="p_${idx}" style="padding:2px 7px;font-size:10px;flex-shrink:0;" title="Open in Molecule Builder">⤢</button></div><canvas class="rx-mini-canvas" data-rkey="p_${idx}" title="Drag to rotate 3D • Scroll to zoom • Double-click to reset"></canvas></div>`
+        ).join("")}</div>`;
+        rxOutcome.products.forEach((p, idx) => rxCanvasMap.set(`p_${idx}`, { mol: p.species, rotX: 0.25, rotY: 0.4, zoom: 1, auto: true }));
+      }
+    } else {
+      banner.style.display = "none"; pBox.style.display = "none";
+    }
+
+    // Wire up Open-in-Molecule-Builder buttons and per-card 3D orbit/zoom
+    document.querySelectorAll("#sec-reactions [data-open]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const st = rxCanvasMap.get(btn.dataset.open);
+        if (!st || !st.mol) return;
+        mbSearchEl.value = st.mol.name || st.mol.formula || "";
+        loadBuilderMolecule(JSON.parse(JSON.stringify(st.mol)));
+        document.querySelector("#mainNav .nav-tab[data-section='moleculeBuilder']")?.click();
+      });
+    });
+    document.querySelectorAll("#sec-reactions .rx-mini-canvas").forEach(c => {
+      const st = rxCanvasMap.get(c.dataset.rkey);
+      if (!st) return;
+      let dragging = false, last = [0, 0];
+      c.addEventListener("mousedown", e => { dragging = true; st.auto = false; last = [e.clientX, e.clientY]; c.style.cursor = "grabbing"; });
+      window.addEventListener("mouseup", () => { if (dragging) { dragging = false; c.style.cursor = "grab"; } });
+      window.addEventListener("mousemove", e => {
+        if (!dragging) return;
+        st.rotY += (e.clientX - last[0]) * 0.015;
+        st.rotX += (e.clientY - last[1]) * 0.015;
+        last = [e.clientX, e.clientY];
+      });
+      c.addEventListener("wheel", e => {
+        e.preventDefault();
+        st.zoom = Math.min(2.6, Math.max(0.5, st.zoom - e.deltaY * 0.0015));
+      }, { passive: false });
+      c.addEventListener("dblclick", () => { st.rotX = 0.25; st.rotY = 0.4; st.zoom = 1; st.auto = true; });
+    });
+
+    const phen = Chem.analyzePhenomenon(rxReactants, rxOutcome);
+    document.getElementById("beakerTags").innerHTML = phen.observations.map(t => `<span class="badge-cyan" style="text-align:center;">${t}</span>`).join("");
+    document.getElementById("beakerSummary").textContent = phen.summary;
+  }
+
+  document.getElementById("rxCollapseBtn").addEventListener("click", () => {
+    document.getElementById("rxPaletteCol").classList.add("collapsed");
+    document.getElementById("rxExpandBtn").style.display = "inline-flex";
+  });
+  document.getElementById("rxExpandBtn").addEventListener("click", () => {
+    document.getElementById("rxPaletteCol").classList.remove("collapsed");
+    document.getElementById("rxExpandBtn").style.display = "none";
+  });
+  document.getElementById("rxPaletteFilter").addEventListener("input", renderReactionsUI);
+
+  function addReactantsFromInput() {
+    const val = document.getElementById("rxInput").value.trim();
+    if (!val) return;
+    val.split("+").map(s => s.trim()).filter(Boolean).forEach(part => {
+      const sp = Chem.resolve(part);
+      if (sp && !rxReactants.some(r => r.id === sp.id)) rxReactants.push(sp);
+    });
+    document.getElementById("rxInput").value = "";
+    rxOutcome = null; renderReactionsUI();
+  }
+  document.getElementById("rxAddBtn").addEventListener("click", addReactantsFromInput);
+  document.getElementById("rxInput").addEventListener("keydown", e => { if (e.key === "Enter") addReactantsFromInput(); });
+
+  document.getElementById("rxReactBtn").addEventListener("click", () => {
+    if (!rxReactants.length) return;
+    rxOutcome = Chem.predictReaction(rxReactants);
+    rxSimStart = performance.now();
+    renderReactionsUI();
+  });
+  document.getElementById("beakerReplayBtn").addEventListener("click", () => { rxSimStart = performance.now(); });
+  document.getElementById("rxClearBtn").addEventListener("click", () => { rxReactants = []; rxOutcome = null; renderReactionsUI(); });
+  document.getElementById("rxPresetSelect").addEventListener("change", e => {
+    if (!e.target.value) return;
+    rxReactants = e.target.value.split("+").map(id => BY_ID.get(id) || Chem.resolve(id)).filter(Boolean);
+    rxOutcome = Chem.predictReaction(rxReactants);
+    rxSimStart = performance.now();
+    renderReactionsUI();
+  });
+
+  function drawBeakerFrame(now) {
+    const canvas = document.getElementById("beakerCanvas");
+    const ctx = canvas.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth || 240, h = canvas.clientHeight || 260;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const phen = Chem.analyzePhenomenon(rxReactants, rxOutcome);
+    const hasOutcome = !!rxOutcome;
+    const bW = Math.min(w * 0.66, 152), bH = Math.min(h * 0.66, 170);
+    const left = (w - bW) / 2, right = left + bW, top = h * 0.20, bottom = top + bH;
+    const elapsed = (now - rxSimStart) / 1000;
+    const prog = hasOutcome ? Math.min(1, elapsed / 2.0) : 0;
+    const phase = phen.phaseMode;
+
+    if (hasOutcome && phen.flameColor) {
+      const flk = 0.85 + 0.15 * Math.sin(elapsed * 11);
+      ctx.fillStyle = phen.flameColor;
+      ctx.globalAlpha = 0.16 * flk * prog;
+      ctx.beginPath(); ctx.ellipse(w / 2, top + bH / 2, bW * 0.65, bH * 0.65, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.7;
+      const fy = phase === "Solid / Thermal" ? bottom - 26 : top + bH * 0.34;
+      for (let i = -1; i <= 1; i++) {
+        const fx = w / 2 + i * 18, fh = 32 * flk * prog;
+        ctx.beginPath(); ctx.moveTo(fx - 9, fy);
+        ctx.quadraticCurveTo(fx - 10, fy - fh * 0.5, fx, fy - fh);
+        ctx.quadraticCurveTo(fx + 10, fy - fh * 0.5, fx + 9, fy);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (hasOutcome && phen.isHeated) {
+      const pulse = 0.7 + 0.3 * Math.sin(elapsed * 4);
+      ctx.fillStyle = `rgba(255, 140, 30, ${0.55 * pulse})`;
+      ctx.beginPath(); ctx.roundRect(left + 16, bottom + 5, bW - 32, 6, 3); ctx.fill();
+    }
+
+    if (phase === "Aqueous" || phase === "Liquid") {
+      const liqTop = top + bH * 0.34;
+      ctx.fillStyle = (hasOutcome && prog > 0.45) ? phen.finalSolutionColor : phen.initialSolutionColor;
+      ctx.beginPath(); ctx.roundRect(left + 3, liqTop, bW - 6, bottom - liqTop - 3, 11); ctx.fill();
+
+      ctx.strokeStyle = "rgba(255,255,255,0.65)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(left + 4, liqTop); ctx.quadraticCurveTo(w / 2, liqTop + 6, right - 4, liqTop); ctx.stroke();
+
+      if (hasOutcome && phen.precipitateColor) {
+        const layerH = 14 * Math.min(1, elapsed / 2.4);
+        ctx.fillStyle = phen.precipitateColor;
+        ctx.beginPath(); ctx.roundRect(left + 6, bottom - 5 - layerH, bW - 12, layerH, 5); ctx.fill();
+        for (let i = 0; i < 20; i++) {
+          const px = left + 12 + ((i * 0.618) % 1) * (bW - 24);
+          const py = liqTop + 8 + ((elapsed * (28 + (i % 4) * 6) + i * 17) % (bottom - liqTop - 16));
+          ctx.beginPath(); ctx.arc(px, py, 2.3, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      if (hasOutcome && phen.gasColor) {
+        ctx.strokeStyle = phen.gasColor;
+        ctx.lineWidth = 1.1;
+        for (let i = 0; i < 16; i++) {
+          const px = left + 14 + ((i * 0.382) % 1) * (bW - 28) + Math.sin(elapsed * 4 + i) * 3;
+          const py = bottom - 10 - ((elapsed * 42 + i * 14) % (bottom - liqTop + 20));
+          ctx.beginPath(); ctx.arc(px, py, 2.8, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+    } else if (phase === "Solid / Thermal") {
+      ctx.fillStyle = (hasOutcome && prog > 0.5 && phen.finalSolidColor) ? phen.finalSolidColor : (phen.initialSolidColor || "#8a929e");
+      ctx.beginPath(); ctx.roundRect(left + 8, bottom - 34, bW - 16, 28, 8); ctx.fill();
+      if (hasOutcome && phen.hasSparks) {
+        ctx.fillStyle = phen.flameColor || "#ff8c24";
+        for (let i = 0; i < 12; i++) {
+          const life = (elapsed * 1.5 + i * 0.21) % 1;
+          const ang = -Math.PI * (0.2 + 0.6 * ((i * 0.41) % 1));
+          const sx = w / 2 + Math.cos(ang) * life * 70;
+          const sy = (bottom - 34) + Math.sin(ang) * life * 70;
+          ctx.globalAlpha = 1 - life;
+          ctx.beginPath(); ctx.arc(sx, sy, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+    } else {
+      ctx.fillStyle = phen.gasFillColor || "rgba(180, 225, 248, 0.16)";
+      ctx.beginPath(); ctx.roundRect(left + 3, top + 12, bW - 6, bH - 15, 11); ctx.fill();
+      ctx.fillStyle = hasOutcome && phen.gasColor ? phen.gasColor : "rgba(0, 180, 220, 0.35)";
+      for (let i = 0; i < 14; i++) {
+        const gx = left + 16 + (((i * 0.517 + elapsed * 0.08 * (i % 2 === 0 ? 1 : -1)) % 1 + 1) % 1) * (bW - 32);
+        const gy = top + 24 + ((i * 0.29 + elapsed * 0.14) % 1) * (bH - 40);
+        ctx.beginPath(); ctx.arc(gx, gy, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Beaker outline
+    ctx.strokeStyle = "rgba(0,0,0,0.45)";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(left - 6, top); ctx.lineTo(left, top + 10); ctx.lineTo(left, bottom - 14);
+    ctx.quadraticCurveTo(left, bottom, left + 14, bottom);
+    ctx.lineTo(right - 14, bottom);
+    ctx.quadraticCurveTo(right, bottom, right, bottom - 14);
+    ctx.lineTo(right, top + 10); ctx.lineTo(right + 6, top);
+    ctx.stroke();
+
+    if (hasOutcome && phen.isExothermic) {
+      ctx.fillStyle = "#d15714"; ctx.font = "600 10px var(--font-sans)"; ctx.textAlign = "center";
+      ctx.fillText("ΔH < 0 (Exothermic)", w / 2, bottom + 18);
+    } else if (hasOutcome && phen.isHeated) {
+      ctx.fillStyle = "#d97706"; ctx.font = "600 10px var(--font-sans)"; ctx.textAlign = "center";
+      ctx.fillText("Heat Applied (Δ)", w / 2, bottom + 18);
+    }
+  }
+
+  // ---------- 6. Spectrum ----------
+  let spElement = BY_Z.get(1) || ELEMENTS[0];
+  let spLineIdx = 0;
+  let spPlaying = true;
+
+  function nmToRGB(w) {
+    w = Math.min(Math.max(w, 380), 750);
+    let r = 0, g = 0, b = 0;
+    if (w < 440) { r = -(w - 440) / 60; b = 1; }
+    else if (w < 490) { g = (w - 440) / 50; b = 1; }
+    else if (w < 510) { g = 1; b = -(w - 510) / 20; }
+    else if (w < 580) { r = (w - 510) / 70; g = 1; }
+    else if (w < 645) { r = 1; g = -(w - 645) / 65; }
+    else { r = 1; }
+    const f = w < 420 ? 0.35 + 0.65 * (w - 380) / 40 : (w <= 700 ? 1 : 0.35 + 0.65 * (750 - w) / 50);
+    return `rgb(${Math.round(255 * Math.pow(r * f, 0.8))},${Math.round(255 * Math.pow(g * f, 0.8))},${Math.round(255 * Math.pow(b * f, 0.8))})`;
+  }
+
+  function renderSpectrumUI() {
+    const col = CAT_COLORS[spElement.cat] || "#478ce0";
+    const box = document.getElementById("spElemBox");
+    box.style.background = `linear-gradient(160deg, ${hexToRgba(col, 0.22)} 0%, ${hexToRgba(col, 0.10)} 100%)`;
+    box.innerHTML = `<span style="font:600 13px var(--font-sans);color:rgba(0,0,0,0.75)">${spElement.z}</span><strong style="font:700 30px var(--font-sans)">${spElement.sym}</strong><span style="font:500 11.5px var(--font-sans);color:rgba(0,0,0,0.78)">${spElement.name}</span>`;
+
+    const quickNums = [1, 2, 3, 10, 11, 19, 20, 26, 29, 80];
+    document.getElementById("spQuickPills").innerHTML = `<span style="font:500 11px var(--font-sans);color:rgba(0,0,0,0.45)">Common Spectra:</span>` + quickNums.map(n => {
+      const e = BY_Z.get(n);
+      const active = e.z === spElement.z;
+      return `<button class="glass-btn ${active ? "primary" : ""}" data-spz="${e.z}" style="padding:4px 10px;font-size:11px;">${e.z} <strong>${e.sym}</strong></button>`;
+    }).join("");
+    document.querySelectorAll("[data-spz]").forEach(b => b.addEventListener("click", () => {
+      spElement = BY_Z.get(Number(b.dataset.spz)); spLineIdx = 0; renderSpectrumUI();
+    }));
+
+    const lines = spElement.spec || [];
+    spLineIdx = Math.min(spLineIdx, Math.max(0, lines.length - 1));
+    document.getElementById("spLineCount").textContent = `${lines.length} lines`;
+
+    const emBar = document.getElementById("spEmissionBar");
+    const abBar = document.getElementById("spAbsorptionBar");
+    const stops = [];
+    for (let nm = 380; nm <= 750; nm += 15) stops.push(`${nmToRGB(nm)} ${((nm - 380) / 370 * 100).toFixed(1)}%`);
+    abBar.style.background = `linear-gradient(90deg, ${stops.join(",")})`;
+
+    emBar.innerHTML = lines.map((l, idx) => {
+      const pct = ((l.nm - 380) / 370 * 100).toFixed(2);
+      const c = nmToRGB(l.nm);
+      return `<div class="sp-line" data-lidx="${idx}" style="left:${pct}%;background:${c};box-shadow:0 0 ${idx === spLineIdx ? 10 : 5}px ${c};width:${idx === spLineIdx ? 4 : 2.5}px"></div>`;
+    }).join("");
+    abBar.innerHTML = lines.map((l, idx) => {
+      const pct = ((l.nm - 380) / 370 * 100).toFixed(2);
+      return `<div class="sp-line" data-lidx="${idx}" style="left:${pct}%;background:rgba(0,0,0,0.88);width:${idx === spLineIdx ? 4 : 2.5}px"></div>`;
+    }).join("");
+    document.querySelectorAll("[data-lidx]").forEach(el => el.addEventListener("click", () => {
+      spLineIdx = Number(el.dataset.lidx); renderSpectrumUI();
+    }));
+
+    document.getElementById("spRuler").innerHTML = [380, 450, 520, 590, 660, 750].map(nm =>
+      `<span style="position:absolute;left:${((nm - 380) / 370 * 100).toFixed(1)}%;top:4px;transform:translateX(-50%)">${nm} nm</span>`
+    ).join("");
+
+    const active = lines[spLineIdx] || { nm: 656.3, low: "n=2", up: "n=3" };
+    const ev = (1239.84193 / active.nm).toFixed(2);
+    document.getElementById("spActiveSummary").innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${nmToRGB(active.nm)};margin-right:6px;"></span>${active.nm.toFixed(1)} nm • ΔE = ${ev} eV • <span style="color:var(--accent)">${active.up} → ${active.low}</span>`;
+
+    document.getElementById("spLinePills").innerHTML = lines.map((l, idx) => {
+      const c = nmToRGB(l.nm);
+      return `<button class="glass-btn ${idx === spLineIdx ? "cyan" : ""}" data-lidx="${idx}" style="padding:5px 10px;font-size:11px;"><span style="width:4px;height:12px;border-radius:2px;background:${c}"></span>${l.nm.toFixed(1)} nm (${l.up}→${l.low})</button>`;
+    }).join("");
+    document.querySelectorAll("#spLinePills [data-lidx]").forEach(el => el.addEventListener("click", () => {
+      spLineIdx = Number(el.dataset.lidx); renderSpectrumUI();
+    }));
+  }
+
+  function searchSpectrum() {
+    const q = document.getElementById("spSearch").value.trim().toLowerCase();
+    if (!q) return;
+    const m = ELEMENTS.find(e => String(e.z) === q || e.sym.toLowerCase() === q || e.name.toLowerCase().includes(q));
+    if (m) { spElement = m; spLineIdx = 0; document.getElementById("spSearch").value = ""; renderSpectrumUI(); }
+  }
+  document.getElementById("spSelectBtn").addEventListener("click", searchSpectrum);
+  document.getElementById("spSearch").addEventListener("keydown", e => { if (e.key === "Enter") searchSpectrum(); });
+  document.getElementById("spPlayBtn").addEventListener("click", e => {
+    spPlaying = !spPlaying; e.currentTarget.textContent = spPlaying ? "⏸ Pause" : "▶ Play";
+  });
+
+  function drawSpectrumFrame(now) {
+    const canvas = document.getElementById("spCanvas");
+    const ctx = canvas.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const t = spPlaying ? ((now / 1000) % 5.6) / 5.6 : 0.78;
+    const active = (spElement.spec && spElement.spec[spLineIdx]) || { nm: 656.3, low: "n=2", up: "n=3" };
+    const pCol = nmToRGB(active.nm);
+
+    const pill = document.getElementById("spPhasePill");
+    if (t < 0.22) { pill.textContent = `1. Ground State (${active.low}) — Electron orbits in lowest stable level`; pill.style.background = "rgba(38,133,224,0.12)"; }
+    else if (t < 0.44) { pill.textContent = `2. Excitation (Energy Absorbed) — Jumps to ${active.up}`; pill.style.background = "rgba(235,133,36,0.14)"; }
+    else if (t < 0.66) { pill.textContent = `3. Excited State (${active.up}) — Higher-energy orbit (unstable)`; pill.style.background = "rgba(217,82,115,0.14)"; }
+    else { pill.textContent = `4. Relaxation & Light Emission — Releases ${active.nm.toFixed(1)} nm photon`; pill.style.background = "rgba(0,188,224,0.14)"; }
+
+    const cx = w * 0.44, cy = h * 0.48, maxR = Math.min(w * 0.35, h * 0.38);
+    const groundR = maxR * 0.4, excitedR = maxR * 0.95;
+
+    [
+      [groundR, "rgba(0,220,255,0.45)", []],
+      [maxR * 0.68, "rgba(255,255,255,0.14)", [4, 4]],
+      [excitedR, "rgba(255,155,45,0.48)", [5, 5]]
+    ].forEach(([r, col, dash]) => {
+      ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.setLineDash(dash);
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    });
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "rgba(0,220,255,0.85)"; ctx.font = "600 10px var(--font-sans)"; ctx.textAlign = "center";
+    ctx.fillText(`Ground State (${active.low})`, cx, cy + groundR + 13);
+    ctx.fillStyle = "rgba(255,165,60,0.9)";
+    ctx.fillText(`Excited State (${active.up})`, cx, cy - excitedR - 10);
+
+    ctx.fillStyle = (CAT_COLORS[spElement.cat] || "#478ce0") + "44";
+    ctx.strokeStyle = CAT_COLORS[spElement.cat] || "#478ce0";
+    ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "700 13px var(--font-sans)"; ctx.textBaseline = "middle";
+    ctx.fillText(spElement.sym, cx, cy);
+
+    let curR = groundR;
+    if (t >= 0.22 && t < 0.44) curR = groundR + (excitedR - groundR) * (1 - Math.pow(1 - (t - 0.22) / 0.22, 3));
+    else if (t >= 0.44 && t < 0.66) curR = excitedR;
+    else if (t >= 0.66 && t < 0.80) { const u = (t - 0.66) / 0.14; curR = excitedR - (excitedR - groundR) * (u * u * (3 - 2 * u)); }
+
+    const ang = t * Math.PI * 4.5;
+    const ex = cx + Math.cos(ang) * curR, ey = cy + Math.sin(ang) * curR;
+
+    if (t >= 0.72) {
+      const u = (t - 0.72) / 0.28;
+      const ox = cx + groundR * 0.85, oy = cy - groundR * 0.25;
+      const dist = (w - ox - 24) * u;
+      const hx = ox + dist, hy = oy - dist * 0.15;
+      const wLen = Math.min(60, Math.max(16, dist));
+      ctx.strokeStyle = pCol; ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let i = 0; i <= 24; i++) {
+        const f = i / 24;
+        const bx = (hx - wLen) + wLen * f, by = (hy + wLen * 0.15) - wLen * 0.15 * f + Math.sin(f * Math.PI * 5) * 6;
+        if (i === 0) ctx.moveTo(bx, by); else ctx.lineTo(bx, by);
+      }
+      ctx.stroke();
+      ctx.fillStyle = pCol; ctx.beginPath(); ctx.arc(hx, hy, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = "700 10.5px var(--font-sans)"; ctx.fillText(`hν (${active.nm.toFixed(1)} nm)`, hx, hy - 14);
+    }
+
+    ctx.fillStyle = "rgba(0,225,255,0.28)"; ctx.beginPath(); ctx.arc(ex, ey, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#00e1ff"; ctx.beginPath(); ctx.arc(ex, ey, 6, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // ---------- 7. Atomic Structure (3D Nucleus, Bohr Shells, s/p/d/f Orbitals & Cloud) ----------
+  let asZ = 6, asNeutronOff = 0, asChargeOff = 0, asMode = "bohr", asAnim = true, asSpeed = 1.0, asHighlightSub = null;
+  let asRotX = 0.30, asRotY = 0.45, asZoom = 1.0, asDrag = false, asLast = [0, 0], asAnimPhase = 0, asLastFrame = performance.now();
+  const AS_QUICK_Z = [1, 2, 6, 7, 8, 11, 17, 26, 29, 47, 79, 92];
+
+  function asState() {
+    const el = BY_Z.get(asZ) || BY_Z.get(6);
+    const protons = el.z;
+    const defN = Math.max(0, Math.round(el.mass) - protons);
+    const neutrons = Math.max(0, defN + asNeutronOff);
+    const electrons = Math.max(0, Math.min(118, protons - asChargeOff));
+    const massNumber = protons + neutrons;
+    const subshells = Chem.atomic.getSubshells(protons, electrons);
+    const shells = Chem.atomic.getShells(subshells);
+    const isotopes = Chem.atomic.getIsotopes(el);
+    const activeIso = isotopes.find(i => i.massNumber === massNumber) || null;
+    const chargeLabel = asChargeOff === 0 ? "Neutral" : (Math.abs(asChargeOff) === 1 ? (asChargeOff > 0 ? "+" : "−") : `${Math.abs(asChargeOff)}${asChargeOff > 0 ? "+" : "−"}`);
+    return { el, protons, defN, defM: protons + defN, neutrons, electrons, massNumber, subshells, shells, isotopes, activeIso, chargeLabel };
+  }
+
+  function renderAtomicUI() {
+    const st = asState();
+    const q = document.getElementById("asSearch").value.trim().toLowerCase();
+
+    // Quick element pills
+    const qBar = document.getElementById("asQuickBar");
+    qBar.innerHTML = AS_QUICK_Z.map(z => {
+      const e = BY_Z.get(z); if (!e) return "";
+      const isSel = z === asZ;
+      const col = CAT_COLORS[e.cat] || "#888";
+      return `<button class="glass-btn${isSel ? " cyan" : ""}" data-asz="${z}" style="padding:4px 9px;font-size:11px;${isSel ? "" : `background:${hexToRgba(col, 0.11)};`}">${e.sym}</button>`;
+    }).join("");
+    qBar.querySelectorAll("[data-asz]").forEach(b => b.addEventListener("click", () => {
+      asZ = Number(b.dataset.asz); asNeutronOff = 0; asChargeOff = 0; asHighlightSub = null; asZoom = 1.0; renderAtomicUI();
+    }));
+
+    // 118-element grid
+    const list = ELEMENTS.filter(e => !q || e.name.toLowerCase().includes(q) || e.sym.toLowerCase().startsWith(q) || String(e.z) === q);
+    const grid = document.getElementById("asElementGrid");
+    grid.innerHTML = list.map(e => {
+      const isSel = e.z === asZ;
+      const col = CAT_COLORS[e.cat] || "#888";
+      const bg = hexToRgba(col, isSel ? 0.34 : 0.11);
+      const shadow = isSel ? `box-shadow:0 4px 14px ${hexToRgba(col, 0.30)}, inset 0 1px 0 rgba(255,255,255,1);` : "";
+      return `<button class="as-el-tile${isSel ? " selected" : ""}" data-asz="${e.z}" style="background:${bg};${shadow}"><span style="font:600 8.5px var(--font-sans);color:rgba(0,0,0,0.55);align-self:flex-start;">${e.z}</span><span style="font:700 14.5px var(--font-sans);color:rgba(0,0,0,0.90);line-height:1;">${e.sym}</span><span style="font:500 8px var(--font-sans);color:rgba(0,0,0,0.65);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58px;">${e.name}</span></button>`;
+    }).join("");
+    grid.querySelectorAll("[data-asz]").forEach(b => b.addEventListener("click", () => {
+      asZ = Number(b.dataset.asz); asNeutronOff = 0; asChargeOff = 0; asHighlightSub = null; asZoom = 1.0; renderAtomicUI();
+    }));
+
+    // Title pill + speed/mass
+    const supM = Chem.atomic.toSup(st.massNumber);
+    document.getElementById("asTitlePill").innerHTML = `${supM}${st.el.sym}${asChargeOff !== 0 ? `<sup style="color:var(--accent)">${st.chargeLabel}</sup>` : ""} • ${st.el.name}`;
+    document.getElementById("asTitlePill").style.background = hexToRgba(CAT_COLORS[st.el.cat] || "#00bce0", 0.16);
+    document.getElementById("asMassChargeLine").textContent = `Mass: ${st.massNumber} u • Charge: ${st.chargeLabel}`;
+
+    // Nucleus & Charge + Isotopes card
+    const nCard = document.getElementById("asNucleusCard");
+    nCard.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:12px;">Nucleus &amp; Charge</strong>
+        ${(asNeutronOff !== 0 || asChargeOff !== 0) ? `<button class="as-mini-btn" id="asResetIsoBtn" style="font-size:10.5px;color:var(--accent);">Reset</button>` : ""}
+      </div>
+      <div style="display:flex;align-items:center;gap:7px;font-size:11px;"><span style="width:9px;height:9px;border-radius:50%;background:#e63946;display:inline-block;"></span><span>Protons (p⁺)</span><strong style="margin-left:auto;">${st.protons}</strong></div>
+      <div style="display:flex;align-items:center;gap:7px;font-size:11px;"><span style="width:9px;height:9px;border-radius:50%;background:#708299;display:inline-block;"></span><span>Neutrons (n⁰)</span><span style="margin-left:auto;display:flex;align-items:center;gap:4px;"><button class="as-mini-btn" id="asNMinus">⊖</button><strong style="min-width:22px;text-align:center;">${st.neutrons}</strong><button class="as-mini-btn" id="asNPlus">⊕</button></span></div>
+      <div style="display:flex;align-items:center;gap:7px;font-size:11px;"><span style="width:9px;height:9px;border-radius:50%;background:#00b8f2;display:inline-block;"></span><span>Electrons (e⁻)</span><span style="margin-left:auto;display:flex;align-items:center;gap:4px;"><button class="as-mini-btn" id="asEMinus">⊖</button><strong style="min-width:22px;text-align:center;">${st.electrons}</strong><button class="as-mini-btn" id="asEPlus">⊕</button></span></div>
+      <div style="height:1px;background:rgba(0,0,0,0.08);margin:2px 0;"></div>
+      <div style="font:700 10.5px var(--font-sans);color:rgba(0,0,0,0.72);">Isotopes</div>
+      <div class="as-iso-row">
+        ${st.isotopes.map(iso => {
+          const act = st.massNumber === iso.massNumber;
+          const bg = act ? (iso.isRadioactive ? "rgba(245,130,32,0.24)" : "rgba(0,188,224,0.22)") : "rgba(255,255,255,0.55)";
+          const fg = act ? (iso.isRadioactive ? "#c7381e" : "var(--accent)") : "rgba(0,0,0,0.78)";
+          return `<button class="as-sub-pill" data-iso="${iso.massNumber}" style="background:${bg};color:${fg};box-shadow:0 0 0 0.5px rgba(0,0,0,0.08);">${iso.supLabel}</button>`;
+        }).join("")}
+      </div>
+      ${st.activeIso ? `<div style="display:flex;align-items:center;gap:5px;font-size:9.5px;color:rgba(0,0,0,0.62);"><span style="width:6px;height:6px;border-radius:50%;background:${st.activeIso.isRadioactive ? "#f58220" : "#28a745"};display:inline-block;"></span><span>${st.activeIso.note}</span></div>` : ""}
+    `;
+    document.getElementById("asResetIsoBtn")?.addEventListener("click", () => { asNeutronOff = 0; asChargeOff = 0; renderAtomicUI(); });
+    document.getElementById("asNMinus").addEventListener("click", () => { asNeutronOff = Math.max(-st.defN, asNeutronOff - 1); renderAtomicUI(); });
+    document.getElementById("asNPlus").addEventListener("click", () => { asNeutronOff = Math.min(20, asNeutronOff + 1); renderAtomicUI(); });
+    document.getElementById("asEMinus").addEventListener("click", () => { asChargeOff = Math.min(st.protons, asChargeOff + 1); renderAtomicUI(); });
+    document.getElementById("asEPlus").addEventListener("click", () => { asChargeOff = Math.max(st.protons - 118, asChargeOff - 1); renderAtomicUI(); });
+    nCard.querySelectorAll("[data-iso]").forEach(b => b.addEventListener("click", () => {
+      asNeutronOff = Number(b.dataset.iso) - st.defM; renderAtomicUI();
+    }));
+
+    // Electron Configuration card
+    const valence = st.shells.length ? st.shells[st.shells.length - 1].count : 0;
+    const cCard = document.getElementById("asConfigCard");
+    cCard.innerHTML = `
+      <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;">
+        <strong>Electron Configuration</strong>
+        <span style="color:var(--accent);font-weight:600;font-size:10.5px;">Valence e⁻: ${valence}</span>
+        ${asHighlightSub ? `<button class="as-mini-btn" id="asShowAllSub" style="font-size:10.5px;color:var(--accent);">Show All</button>` : ""}
+      </div>
+      <div class="as-iso-row">
+        ${st.subshells.map(s => {
+          const hl = asHighlightSub === s.label;
+          return `<button class="as-sub-pill" data-sub="${s.label}" style="background:${hl ? s.color : hexToRgba(s.color, 0.16)};color:${hl ? "#fff" : "rgba(0,0,0,0.85)"};">${s.formatted}</button>`;
+        }).join("")}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;font:600 10.5px var(--font-sans);color:rgba(0,0,0,0.66);">
+        ${st.shells.map(sh => `<span>${sh.letter}: ${sh.count}</span>`).join("")}
+      </div>
+    `;
+    document.getElementById("asShowAllSub")?.addEventListener("click", () => { asHighlightSub = null; renderAtomicUI(); });
+    cCard.querySelectorAll("[data-sub]").forEach(b => b.addEventListener("click", () => {
+      const lbl = b.dataset.sub;
+      asHighlightSub = (asHighlightSub === lbl) ? null : lbl;
+      renderAtomicUI();
+    }));
+  }
+
+  function project3D(x, y, z, cx, cy, scale) {
+    const cosY = Math.cos(asRotY), sinY = Math.sin(asRotY);
+    const x1 = x * cosY - z * sinY, z1 = x * sinY + z * cosY;
+    const cosX = Math.cos(asRotX), sinX = Math.sin(asRotX);
+    const y2 = y * cosX - z1 * sinX, z2 = y * sinX + z1 * cosX;
+    return { x: cx + x1 * scale, y: cy - y2 * scale, depth: z2 };
+  }
+
+  function drawAtomicFrame(now) {
+    const canvas = document.getElementById("asCanvas");
+    const ctx = canvas.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const dt = Math.min(0.05, (now - asLastFrame) / 1000);
+    asLastFrame = now;
+    if (asAnim) asAnimPhase += dt * asSpeed;
+
+    const st = asState();
+    const maxN = Math.max(1, st.shells.length ? st.shells[st.shells.length - 1].shell : 1);
+    const outerR = asMode === "subshells" ? (1.4 + maxN * 0.45) : (1.35 + (maxN - 1) * 0.85);
+    const scale = Math.min(w, h) * 0.36 / Math.max(2.2, outerR) * asZoom;
+    const cx = w / 2, cy = h / 2;
+    const drawList = []; // { depth, draw() }
+
+    // 1. 3D Nucleus (Fibonacci packed protons & neutrons)
+    const totalNuc = st.protons + st.neutrons;
+    const renderNuc = Math.min(totalNuc, 96);
+    const pRender = Math.max(1, Math.round((st.protons / Math.max(1, totalNuc)) * renderNuc));
+    const nucR = renderNuc === 1 ? 0.24 : (renderNuc <= 16 ? 0.17 : (renderNuc <= 48 ? 0.13 : 0.105));
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < renderNuc; i++) {
+      const isP = ((i * pRender) % renderNuc) < pRender;
+      let nx = 0, ny = 0, nz = 0;
+      if (renderNuc > 1) {
+        const t = (i + 0.5) / renderNuc;
+        const sr = Math.cbrt(t) * nucR * Math.cbrt(renderNuc) * 1.15;
+        const yy = 1 - 2 * t, ry = Math.sqrt(Math.max(0, 1 - yy * yy));
+        const th = golden * i + asAnimPhase * 0.25;
+        nx = Math.cos(th) * ry * sr; ny = yy * sr; nz = Math.sin(th) * ry * sr;
+      }
+      const p = project3D(nx, ny, nz, cx, cy, scale);
+      const rPx = Math.max(3, nucR * scale);
+      drawList.push({
+        depth: p.depth,
+        draw: () => {
+          const g = ctx.createRadialGradient(p.x - rPx * 0.3, p.y - rPx * 0.3, rPx * 0.1, p.x, p.y, rPx);
+          g.addColorStop(0, "#ffffff");
+          g.addColorStop(0.42, isP ? "#e63946" : "#708299");
+          g.addColorStop(1, "rgba(0,0,0,0.32)");
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(p.x, p.y, rPx, 0, Math.PI * 2); ctx.fill();
+        }
+      });
+    }
+
+    // 2. Orbitals & Electrons
+    if (asMode === "bohr") {
+      const hlN = asHighlightSub ? parseInt(asHighlightSub[0], 10) : null;
+      const tilts = [[0.22, 0.08], [-0.36, 0.30], [0.50, -0.34], [-0.54, -0.26], [0.30, 0.54], [-0.24, -0.50], [0.62, 0.16]];
+      st.shells.forEach((sh, idx) => {
+        const rad = 1.35 + (sh.shell - 1) * 0.85;
+        const [tx, tz] = tilts[idx % tilts.length];
+        const dim = hlN !== null && hlN !== sh.shell;
+        const isVal = idx === st.shells.length - 1;
+        const rotPt = (px, pz) => {
+          const y1 = -pz * Math.sin(tx), z1 = pz * Math.cos(tx);
+          const x2 = px * Math.cos(tz) - y1 * Math.sin(tz);
+          const y2 = px * Math.sin(tz) + y1 * Math.cos(tz);
+          return [x2, y2, z1];
+        };
+        // Ring segments
+        ctx.strokeStyle = isVal ? `rgba(0, 165, 224, ${dim ? 0.16 : 0.55})` : `rgba(56, 122, 217, ${dim ? 0.12 : 0.35})`;
+        ctx.lineWidth = dim ? 1.0 : 1.5;
+        ctx.beginPath();
+        for (let k = 0; k <= 64; k++) {
+          const a = (k / 64) * Math.PI * 2;
+          const [rx, ry, rz] = rotPt(Math.cos(a) * rad, Math.sin(a) * rad);
+          const pt = project3D(rx, ry, rz, cx, cy, scale);
+          if (k === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.stroke();
+        // Electrons
+        const dir = idx % 2 === 0 ? 1 : -1;
+        const omega = dir * (1.8 / (1 + sh.shell * 0.45));
+        for (let eIdx = 0; eIdx < sh.count; eIdx++) {
+          const a = (eIdx / Math.max(1, sh.count)) * Math.PI * 2 + asAnimPhase * omega;
+          const [rx, ry, rz] = rotPt(Math.cos(a) * rad, Math.sin(a) * rad);
+          const pt = project3D(rx, ry, rz, cx, cy, scale);
+          const eR = Math.max(3.2, (dim ? 0.08 : (isVal ? 0.12 : 0.10)) * scale);
+          drawList.push({
+            depth: pt.depth,
+            draw: () => {
+              ctx.fillStyle = isVal ? `rgba(0,195,245,${dim ? 0.2 : 0.35})` : `rgba(45,140,250,${dim ? 0.15 : 0.28})`;
+              ctx.beginPath(); ctx.arc(pt.x, pt.y, eR * 1.7, 0, Math.PI * 2); ctx.fill();
+              const g = ctx.createRadialGradient(pt.x - eR * 0.3, pt.y - eR * 0.3, 1, pt.x, pt.y, eR);
+              g.addColorStop(0, "#ffffff");
+              g.addColorStop(0.5, isVal ? "#00c4f5" : "#388ef5");
+              g.addColorStop(1, "#005fa3");
+              ctx.fillStyle = g; ctx.globalAlpha = dim ? 0.35 : 1.0;
+              ctx.beginPath(); ctx.arc(pt.x, pt.y, eR, 0, Math.PI * 2); ctx.fill();
+              ctx.globalAlpha = 1.0;
+            }
+          });
+        }
+      });
+    } else if (asMode === "subshells") {
+      const vis = asHighlightSub ? st.subshells.filter(s => s.label === asHighlightSub) : st.subshells.filter(s => s.n >= Math.max(1, maxN - 1));
+      vis.forEach(sub => {
+        const sR = 1.05 + (sub.n - 1) * 0.42;
+        const tips = [];
+        if (sub.l === 0) {
+          const p = project3D(0, 0, 0, cx, cy, scale);
+          const rPx = sR * 0.92 * scale;
+          drawList.push({ depth: p.depth - 0.1, draw: () => {
+            const g = ctx.createRadialGradient(p.x - rPx * 0.2, p.y - rPx * 0.2, 2, p.x, p.y, rPx);
+            g.addColorStop(0, hexToRgba(sub.color, 0.08)); g.addColorStop(1, hexToRgba(sub.color, 0.26));
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, rPx, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = hexToRgba(sub.color, 0.35); ctx.lineWidth = 1; ctx.stroke();
+          }});
+          tips.push([sR * 0.92, 0, 0], [-sR * 0.92, 0, 0]);
+        } else {
+          const dirs = sub.l === 1
+            ? [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].slice(0, Math.min(3, Math.max(1, sub.electrons)) * 2)
+            : (sub.l === 2 ? [[1,1,0],[-1,-1,0],[1,-1,0],[-1,1,0],[0,1,1],[0,-1,-1],[0,1,-1],[0,-1,1]].slice(0, sub.electrons > 4 ? 8 : 4)
+              : [[1,1,1],[-1,-1,-1],[1,-1,-1],[-1,1,-1],[1,1,-1],[-1,-1,1],[1,-1,1],[-1,1,1]]);
+          dirs.forEach(d => {
+            const len = Math.hypot(d[0], d[1], d[2]) || 1;
+            const ux = d[0]/len, uy = d[1]/len, uz = d[2]/len;
+            const th = asAnimPhase * 0.4;
+            const rx = ux * Math.cos(th) - uz * Math.sin(th), rz = ux * Math.sin(th) + uz * Math.cos(th);
+            const lp = project3D(rx * sR * 0.75, uy * sR * 0.75, rz * sR * 0.75, cx, cy, scale);
+            const lR = Math.max(8, sR * 0.38 * scale);
+            drawList.push({ depth: lp.depth, draw: () => {
+              const g = ctx.createRadialGradient(lp.x, lp.y, 1, lp.x, lp.y, lR);
+              g.addColorStop(0, hexToRgba(sub.color, 0.42)); g.addColorStop(1, hexToRgba(sub.color, 0.04));
+              ctx.fillStyle = g; ctx.beginPath(); ctx.arc(lp.x, lp.y, lR, 0, Math.PI * 2); ctx.fill();
+            }});
+            tips.push([rx * sR * 1.05, uy * sR * 1.05, rz * sR * 1.05]);
+          });
+        }
+        for (let i = 0; i < sub.electrons && tips.length; i++) {
+          const t = tips[i % tips.length];
+          const j = i >= tips.length ? 0.14 : 0;
+          const ep = project3D(t[0] + j, t[1] - j, t[2] + j, cx, cy, scale);
+          const eR = Math.max(3.5, 0.11 * scale);
+          drawList.push({ depth: ep.depth + 0.05, draw: () => {
+            ctx.fillStyle = sub.color; ctx.beginPath(); ctx.arc(ep.x, ep.y, eR, 0, Math.PI * 2); ctx.fill();
+          }});
+        }
+      });
+    } else {
+      // Electron Cloud
+      st.shells.forEach((sh, idx) => {
+        const r = 1.25 + (sh.shell - 1) * 0.82;
+        const cp = project3D(0, 0, 0, cx, cy, scale);
+        const rPx = r * scale;
+        const g = ctx.createRadialGradient(cp.x, cp.y, rPx * 0.15, cp.x, cp.y, rPx);
+        g.addColorStop(0, "rgba(36, 158, 245, 0.02)");
+        g.addColorStop(1, `rgba(36, 158, 245, ${idx === st.shells.length - 1 ? 0.16 : 0.09})`);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cp.x, cp.y, rPx, 0, Math.PI * 2); ctx.fill();
+        const dots = sh.count * 4;
+        for (let i = 0; i < dots; i++) {
+          const y = 1 - 2 * (i + 0.5) / dots, ry = Math.sqrt(Math.max(0, 1 - y * y));
+          const th = golden * i + sh.shell + asAnimPhase * 0.35;
+          const jr = r * (0.88 + 0.22 * Math.sin(i * 7));
+          const dp = project3D(Math.cos(th) * ry * jr, y * jr, Math.sin(th) * ry * jr, cx, cy, scale);
+          drawList.push({ depth: dp.depth, draw: () => {
+            ctx.fillStyle = "rgba(0, 184, 245, 0.72)"; ctx.beginPath(); ctx.arc(dp.x, dp.y, 2.2, 0, Math.PI * 2); ctx.fill();
+          }});
+        }
+      });
+    }
+
+    drawList.sort((a, b) => a.depth - b.depth).forEach(item => item.draw());
+  }
+
+  document.getElementById("asSearch").addEventListener("input", renderAtomicUI);
+  document.querySelectorAll("#asModeBar .nav-tab").forEach(b => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#asModeBar .nav-tab").forEach(x => x.classList.remove("active"));
+      b.classList.add("active"); asMode = b.dataset.asmode;
+    });
+  });
+  document.getElementById("asAnimBtn").addEventListener("click", e => {
+    asAnim = !asAnim;
+    e.currentTarget.classList.toggle("cyan", asAnim);
+    e.currentTarget.textContent = asAnim ? "⏸ Orbiting" : "▶ Paused";
+  });
+  document.getElementById("asResetViewBtn").addEventListener("click", () => { asRotX = 0.30; asRotY = 0.45; asZoom = 1.0; });
+  document.getElementById("asSpeedSlider").addEventListener("input", e => {
+    asSpeed = parseFloat(e.target.value);
+    document.getElementById("asSpeedVal").textContent = `${asSpeed.toFixed(1)}×`;
+  });
+  const asCanvas = document.getElementById("asCanvas");
+  asCanvas.addEventListener("mousedown", e => { asDrag = true; asLast = [e.clientX, e.clientY]; });
+  asCanvas.addEventListener("wheel", e => { e.preventDefault(); asZoom = Math.min(2.6, Math.max(0.45, asZoom - e.deltaY * 0.001)); }, { passive: false });
+  window.addEventListener("mouseup", () => (asDrag = false));
+  window.addEventListener("mousemove", e => {
+    if (!asDrag) return;
+    asRotY += (e.clientX - asLast[0]) * 0.01;
+    asRotX += (e.clientY - asLast[1]) * 0.01;
+    asLast = [e.clientX, e.clientY];
+  });
+
+  // ---------- Main Animation Loop ----------
+  function loop(now) {
+    if (mbAuto && !mbDrag) mbRotY += 0.008;
+    if (document.getElementById("sec-atomicStructure").classList.contains("active")) {
+      drawAtomicFrame(now);
+    }
+    if (document.getElementById("sec-moleculeBuilder").classList.contains("active")) {
+      draw3DMolecule(mbCanvas, mbMol, mbRotX, mbRotY, mbMode, mbZoom);
+    }
+    if (document.getElementById("sec-reactions").classList.contains("active")) {
+      document.querySelectorAll(".rx-mini-canvas").forEach(c => {
+        const st = rxCanvasMap.get(c.dataset.rkey);
+        if (st && st.mol) {
+          if (st.auto) st.rotY += 0.008;
+          draw3DMolecule(c, st.mol, st.rotX, st.rotY, "ball", st.zoom);
+        }
+      });
+      drawBeakerFrame(now);
+    }
+    if (document.getElementById("sec-spectrum").classList.contains("active")) {
+      drawSpectrumFrame(now);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // Init all sections
+  renderPeriodicTable();
+  renderFormulasConstants();
+  renderAtomicUI();
+  renderReactionsUI();
+  renderSpectrumUI();
+  requestAnimationFrame(loop);
+})();

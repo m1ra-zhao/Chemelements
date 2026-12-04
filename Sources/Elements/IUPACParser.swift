@@ -1,0 +1,912 @@
+import Foundation
+
+@MainActor
+enum IUPACParser {
+    static func parse(_ raw: String) -> ChemicalSpecies? {
+        let trimmed = normalizeInput(raw)
+        guard !trimmed.isEmpty, trimmed.contains(where: { $0.isLetter }) else { return nil }
+
+        if let element = parsePureElement(trimmed) { return element }
+        if let acid = parseInorganicAcid(trimmed) { return acid }
+        if let inorg = parseInorganicSaltOrBinary(trimmed) { return inorg }
+        if let ester = parseOrganicEster(trimmed) { return ester }
+        if let ether = parseAlkoxyEther(trimmed) { return ether }
+        if let aromatic = parseAromaticIUPAC(trimmed) { return aromatic }
+        if let organic = parseAliphaticOrganicIUPAC(trimmed) { return organic }
+        return nil
+    }
+
+    private static func normalizeInput(_ raw: String) -> String {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !s.isEmpty else { return "" }
+        s = s.replacingOccurrences(of: #"\s*,\s*"#, with: ",", options: .regularExpression)
+        s = s.replacingOccurrences(of: #"\s*-\s*"#, with: "-", options: .regularExpression)
+        s = s.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+        // Common chemical spelling variations & typos
+        s = s.replacingOccurrences(of: "flouro", with: "fluoro")
+            .replacingOccurrences(of: "floro", with: "fluoro")
+            .replacingOccurrences(of: "fluro", with: "fluoro")
+            .replacingOccurrences(of: "flour", with: "fluor")
+            .replacingOccurrences(of: "sulfer", with: "sulfur")
+            .replacingOccurrences(of: "sulph", with: "sulf")
+            .replacingOccurrences(of: "aluminium", with: "aluminum")
+            .replacingOccurrences(of: "caesium", with: "cesium")
+        return s
+    }
+
+    // MARK: - 1. Pure Elements (all 118)
+
+    private static func parsePureElement(_ raw: String) -> ChemicalSpecies? {
+        let lower = raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "aluminium", with: "aluminum")
+            .replacingOccurrences(of: "sulphur", with: "sulfur")
+            .replacingOccurrences(of: "caesium", with: "cesium")
+        guard let el = ElementData.all.first(where: { $0.name.lowercased() == lower }) else { return nil }
+        return ChemicalSpecies(
+            id: "el_\(el.symbol)",
+            formula: el.symbol,
+            name: el.name,
+            chineseName: el.name,
+            aliases: [lower],
+            elementCounts: [el.atomicNumber: 1]
+        )
+    }
+
+    // MARK: - 2. Inorganic Acids
+
+    private static func parseInorganicAcid(_ raw: String) -> ChemicalSpecies? {
+        let lower = raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        guard lower.hasSuffix(" acid") else { return nil }
+        let table: [String: (String, [Int: Int])] = [
+            "hydrofluoric acid": ("HF", [1: 1, 9: 1]),
+            "hydrochloric acid": ("HCl", [1: 1, 17: 1]),
+            "hydrobromic acid": ("HBr", [1: 1, 35: 1]),
+            "hydroiodic acid": ("HI", [1: 1, 53: 1]),
+            "hydrocyanic acid": ("HCN", [1: 1, 6: 1, 7: 1]),
+            "hydrosulfuric acid": ("H₂S", [1: 2, 16: 1]),
+            "hypochlorous acid": ("HClO", [1: 1, 17: 1, 8: 1]),
+            "chlorous acid": ("HClO₂", [1: 1, 17: 1, 8: 2]),
+            "chloric acid": ("HClO₃", [1: 1, 17: 1, 8: 3]),
+            "perchloric acid": ("HClO₄", [1: 1, 17: 1, 8: 4]),
+            "hypobromous acid": ("HBrO", [1: 1, 35: 1, 8: 1]),
+            "bromous acid": ("HBrO₂", [1: 1, 35: 1, 8: 2]),
+            "bromic acid": ("HBrO₃", [1: 1, 35: 1, 8: 3]),
+            "perbromic acid": ("HBrO₄", [1: 1, 35: 1, 8: 4]),
+            "hypoiodous acid": ("HIO", [1: 1, 53: 1, 8: 1]),
+            "iodic acid": ("HIO₃", [1: 1, 53: 1, 8: 3]),
+            "periodic acid": ("HIO₄", [1: 1, 53: 1, 8: 4]),
+            "nitrous acid": ("HNO₂", [1: 1, 7: 1, 8: 2]),
+            "nitric acid": ("HNO₃", [1: 1, 7: 1, 8: 3]),
+            "sulfurous acid": ("H₂SO₃", [1: 2, 16: 1, 8: 3]),
+            "sulphurous acid": ("H₂SO₃", [1: 2, 16: 1, 8: 3]),
+            "sulfuric acid": ("H₂SO₄", [1: 2, 16: 1, 8: 4]),
+            "sulphuric acid": ("H₂SO₄", [1: 2, 16: 1, 8: 4]),
+            "thiosulfuric acid": ("H₂S₂O₃", [1: 2, 16: 2, 8: 3]),
+            "phosphorous acid": ("H₃PO₃", [1: 3, 15: 1, 8: 3]),
+            "phosphoric acid": ("H₃PO₄", [1: 3, 15: 1, 8: 4]),
+            "hypophosphorous acid": ("H₃PO₂", [1: 3, 15: 1, 8: 2]),
+            "carbonic acid": ("H₂CO₃", [1: 2, 6: 1, 8: 3]),
+            "boric acid": ("H₃BO₃", [1: 3, 5: 1, 8: 3]),
+            "orthoboric acid": ("H₃BO₃", [1: 3, 5: 1, 8: 3]),
+            "silicic acid": ("H₄SiO₄", [1: 4, 14: 1, 8: 4]),
+            "metasilicic acid": ("H₂SiO₃", [1: 2, 14: 1, 8: 3]),
+            "chromic acid": ("H₂CrO₄", [1: 2, 24: 1, 8: 4]),
+            "dichromic acid": ("H₂Cr₂O₇", [1: 2, 24: 2, 8: 7]),
+            "permanganic acid": ("HMnO₄", [1: 1, 25: 1, 8: 4]),
+            "arsenic acid": ("H₃AsO₄", [1: 3, 33: 1, 8: 4]),
+            "arsenous acid": ("H₃AsO₃", [1: 3, 33: 1, 8: 3]),
+            "selenic acid": ("H₂SeO₄", [1: 2, 34: 1, 8: 4]),
+            "selenious acid": ("H₂SeO₃", [1: 2, 34: 1, 8: 3]),
+            "oxalic acid": ("H₂C₂O₄", [1: 2, 6: 2, 8: 4]),
+            "ethanedioic acid": ("H₂C₂O₄", [1: 2, 6: 2, 8: 4]),
+            "cyanic acid": ("HCNO", [1: 1, 6: 1, 7: 1, 8: 1]),
+            "thiocyanic acid": ("HSCN", [1: 1, 16: 1, 6: 1, 7: 1])
+        ]
+        guard let (formula, counts) = table[lower] else { return nil }
+        let title = raw.trimmingCharacters(in: .whitespacesAndNewlines).capitalized
+        return ChemicalSpecies(
+            id: "iupac_\(formula)",
+            formula: formula,
+            name: title,
+            chineseName: title,
+            aliases: [lower],
+            elementCounts: counts
+        )
+    }
+
+    // MARK: - 3. Inorganic Salts & Binary Covalent Compounds
+
+    private static func parseInorganicSaltOrBinary(_ raw: String) -> ChemicalSpecies? {
+        // Normalize "iron (iii) chloride" -> "iron(iii) chloride"
+        var normalized = raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: #"\s+\("#, with: "(", options: .regularExpression)
+
+        if normalized == "iron(ii,iii) oxide" || normalized == "iron(ii,iii)oxide" {
+            return ChemicalSpecies(
+                id: "iupac_Fe₃O₄",
+                formula: "Fe₃O₄",
+                name: "Iron(II,III) Oxide",
+                chineseName: "Iron(II,III) Oxide",
+                aliases: [normalized],
+                elementCounts: [26: 3, 8: 4]
+            )
+        }
+
+        // Handle "hydrogen <anion>" or "<cation> hydrogen <anion>" / "<cation> dihydrogen <anion>"
+        let isHydrogenSalt = normalized.contains(" hydrogen ") || normalized.contains(" dihydrogen ")
+        if isHydrogenSalt {
+            normalized = normalized
+                .replacingOccurrences(of: " dihydrogen ", with: " dihydrogen_")
+                .replacingOccurrences(of: " hydrogen ", with: " hydrogen_")
+        }
+
+        let words = normalized.components(separatedBy: .whitespaces).filter { !$0.isEmpty }
+        guard words.count == 2 else { return nil }
+
+        let prefixes: [(String, Int)] = [
+            ("deca", 10), ("dec", 10), ("nona", 9), ("non", 9), ("octa", 8), ("oct", 8),
+            ("hepta", 7), ("hept", 7), ("hexa", 6), ("hex", 6), ("penta", 5), ("pent", 5),
+            ("tetra", 4), ("tet", 4), ("tri", 3), ("di", 2), ("mono", 1), ("mon", 1)
+        ]
+        func stripPrefix(_ word: String) -> (Int?, String) {
+            for (p, n) in prefixes where word.hasPrefix(p) && word.count > p.count + 2 {
+                return (n, String(word.dropFirst(p.count)))
+            }
+            return (nil, word)
+        }
+
+        var cationWord = words[0]
+        var explicitOx: Int? = nil
+        let romanMap: [(String, Int)] = [
+            ("(viii)", 8), ("(vii)", 7), ("(vi)", 6), ("(iv)", 4),
+            ("(v)", 5), ("(iii)", 3), ("(ii)", 2), ("(i)", 1)
+        ]
+        for (rom, val) in romanMap where cationWord.hasSuffix(rom) {
+            explicitOx = val
+            cationWord = String(cationWord.dropLast(rom.count))
+            break
+        }
+
+        let trivialCations: [String: (Int, Int)] = [
+            "ferrous": (26, 2), "ferric": (26, 3),
+            "cuprous": (29, 1), "cupric": (29, 2),
+            "stannous": (50, 2), "stannic": (50, 4),
+            "plumbous": (82, 2), "plumbic": (82, 4),
+            "mercurous": (80, 1), "mercuric": (80, 2),
+            "chromous": (24, 2), "chromic": (24, 3),
+            "cobaltous": (27, 2), "cobaltic": (27, 3),
+            "nickelous": (28, 2), "manganous": (25, 2)
+        ]
+
+        let (catMult, catBase) = stripPrefix(cationWord)
+        let wholeAnions: Set<String> = ["dichromate", "disulfate", "dihydrogen_phosphate", "diphosphate"]
+        let (anMult, anBase): (Int?, String) = wholeAnions.contains(words[1]) ? (nil, words[1]) : stripPrefix(words[1])
+
+        var catCounts: [Int: Int]
+        var catDefaultOx: Int
+
+        if catBase == "ammonium" {
+            catCounts = [7: 1, 1: 4]
+            catDefaultOx = 1
+        } else if catBase == "hydronium" {
+            catCounts = [1: 3, 8: 1]
+            catDefaultOx = 1
+        } else if let (z, ox) = trivialCations[catBase] {
+            catCounts = [z: 1]
+            catDefaultOx = ox
+        } else if let el = ElementData.all.first(where: { $0.name.lowercased() == catBase }) {
+            catCounts = [el.atomicNumber: 1]
+            catDefaultOx = max(1, el.typicalValence)
+        } else {
+            return nil
+        }
+
+        let anions: [String: ([Int: Int], Int)] = [
+            "oxide": ([8: 1], 2),
+            "peroxide": ([8: 2], 2),
+            "superoxide": ([8: 2], 1),
+            "fluoride": ([9: 1], 1),
+            "chloride": ([17: 1], 1),
+            "bromide": ([35: 1], 1),
+            "iodide": ([53: 1], 1),
+            "hydride": ([1: 1], 1),
+            "sulfide": ([16: 1], 2),
+            "nitride": ([7: 1], 3),
+            "phosphide": ([15: 1], 3),
+            "carbide": ([6: 1], 4),
+            "silicide": ([14: 1], 4),
+            "hydroxide": ([8: 1, 1: 1], 1),
+            "cyanide": ([6: 1, 7: 1], 1),
+            "thiocyanate": ([16: 1, 6: 1, 7: 1], 1),
+            "nitrate": ([7: 1, 8: 3], 1),
+            "nitrite": ([7: 1, 8: 2], 1),
+            "sulfate": ([16: 1, 8: 4], 2),
+            "sulfite": ([16: 1, 8: 3], 2),
+            "thiosulfate": ([16: 2, 8: 3], 2),
+            "hydrogen_sulfate": ([1: 1, 16: 1, 8: 4], 1),
+            "bisulfate": ([1: 1, 16: 1, 8: 4], 1),
+            "carbonate": ([6: 1, 8: 3], 2),
+            "hydrogen_carbonate": ([1: 1, 6: 1, 8: 3], 1),
+            "bicarbonate": ([1: 1, 6: 1, 8: 3], 1),
+            "phosphate": ([15: 1, 8: 4], 3),
+            "hydrogen_phosphate": ([1: 1, 15: 1, 8: 4], 2),
+            "dihydrogen_phosphate": ([1: 2, 15: 1, 8: 4], 1),
+            "phosphite": ([15: 1, 8: 3], 3),
+            "hypochlorite": ([17: 1, 8: 1], 1),
+            "chlorite": ([17: 1, 8: 2], 1),
+            "chlorate": ([17: 1, 8: 3], 1),
+            "perchlorate": ([17: 1, 8: 4], 1),
+            "bromate": ([35: 1, 8: 3], 1),
+            "iodate": ([53: 1, 8: 3], 1),
+            "periodate": ([53: 1, 8: 4], 1),
+            "permanganate": ([25: 1, 8: 4], 1),
+            "chromate": ([24: 1, 8: 4], 2),
+            "dichromate": ([24: 2, 8: 7], 2),
+            "oxalate": ([6: 2, 8: 4], 2),
+            "acetate": ([6: 2, 1: 3, 8: 2], 1),
+            "ethanoate": ([6: 2, 1: 3, 8: 2], 1),
+            "formate": ([6: 1, 1: 1, 8: 2], 1),
+            "methanoate": ([6: 1, 1: 1, 8: 2], 1),
+            "borate": ([5: 1, 8: 3], 3),
+            "silicate": ([14: 1, 8: 3], 2),
+            "aluminate": ([13: 1, 8: 2], 1)
+        ]
+
+        guard let (anCounts, anCharge) = anions[anBase] else { return nil }
+
+        let cCount: Int
+        let aCount: Int
+        if let anMult {
+            if catMult == nil && anCharge == 2 && (anMult * anCharge > 8) {
+                // e.g. "vanadium pentoxide" (V2O5), "phosphorus pentoxide" (P2O5), "manganese heptoxide" (Mn2O7)
+                cCount = anCharge
+            } else {
+                cCount = catMult ?? 1
+            }
+            aCount = anMult
+        } else {
+            let ox = explicitOx ?? catDefaultOx
+            let g = gcd(ox, anCharge)
+            cCount = anCharge / g
+            aCount = ox / g
+        }
+
+        var counts: [Int: Int] = [:]
+        for (z, cnt) in catCounts { counts[z, default: 0] += cnt * cCount }
+        for (z, cnt) in anCounts { counts[z, default: 0] += cnt * aCount }
+
+        let pretty = ChemicalSpeciesCatalog.formatFormula(from: counts)
+        let title = raw.trimmingCharacters(in: .whitespacesAndNewlines).capitalized
+        return ChemicalSpecies(
+            id: "iupac_\(pretty)",
+            formula: pretty,
+            name: title,
+            chineseName: title,
+            aliases: [raw.lowercased()],
+            elementCounts: counts
+        )
+    }
+
+    // MARK: - 4. Organic Esters ("methyl ethanoate", "ethyl propanoate", "methyl benzoate")
+
+    private static func parseOrganicEster(_ raw: String) -> ChemicalSpecies? {
+        let words = raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+            .components(separatedBy: .whitespaces).filter { !$0.isEmpty }
+        guard words.count == 2, (words[1].hasSuffix("oate") || words[1].hasSuffix("ate")) else { return nil }
+
+        let alkylMap: [String: Int] = [
+            "methyl": 1, "ethyl": 2, "propyl": 3, "isopropyl": 3,
+            "butyl": 4, "isobutyl": 4, "tert-butyl": 4, "pentyl": 5, "hexyl": 6, "heptyl": 7, "octyl": 8
+        ]
+        guard let alcC = alkylMap[words[0]] else { return nil }
+
+        let trivialEsters: [String: Int] = [
+            "formate": 1, "acetate": 2, "propionate": 3, "butyrate": 4, "valerate": 5, "caproate": 6
+        ]
+        if let acidC = trivialEsters[words[1]] {
+            let totalC = acidC + alcC
+            let totalH = 2 * totalC
+            let counts: [Int: Int] = [6: totalC, 1: totalH, 8: 2]
+            let pretty = ChemicalSpeciesCatalog.formatFormula(from: counts)
+            let title = raw.trimmingCharacters(in: .whitespacesAndNewlines).capitalized
+            return ChemicalSpecies(
+                id: "iupac_ester_\(acidC)_\(alcC)",
+                formula: pretty,
+                name: title,
+                chineseName: title,
+                aliases: [raw.lowercased()],
+                elementCounts: counts,
+                customBonds: { _ in buildEsterBonds(acidC: acidC, alcC: alcC) }
+            )
+        }
+
+        if words[1] == "benzoate" {
+            let totalC = 7 + alcC
+            let totalH = 5 + (2 * alcC + 1)
+            let counts: [Int: Int] = [6: totalC, 1: totalH, 8: 2]
+            let pretty = ChemicalSpeciesCatalog.formatFormula(from: counts)
+            let title = raw.trimmingCharacters(in: .whitespacesAndNewlines).capitalized
+            return ChemicalSpecies(id: "iupac_\(pretty)", formula: pretty, name: title, chineseName: title, aliases: [raw.lowercased()], elementCounts: counts)
+        }
+
+        if words[1].hasSuffix("oate") {
+            let roots: [(String, Int)] = [
+                ("dodec", 12), ("undec", 11), ("meth", 1), ("eth", 2), ("prop", 3),
+                ("but", 4), ("pent", 5), ("hex", 6), ("hept", 7), ("oct", 8), ("non", 9), ("dec", 10)
+            ]
+            var stem = String(words[1].dropLast(4)) // drop "oate"
+            if stem.hasSuffix("an") { stem = String(stem.dropLast(2)) }
+            if let (_, acidC) = roots.first(where: { stem == $0.0 }) {
+                let totalC = acidC + alcC
+                let totalH = 2 * totalC
+                let counts: [Int: Int] = [6: totalC, 1: totalH, 8: 2]
+                let pretty = ChemicalSpeciesCatalog.formatFormula(from: counts)
+                let title = raw.trimmingCharacters(in: .whitespacesAndNewlines).capitalized
+                return ChemicalSpecies(
+                    id: "iupac_ester_\(acidC)_\(alcC)",
+                    formula: pretty,
+                    name: title,
+                    chineseName: title,
+                    aliases: [raw.lowercased()],
+                    elementCounts: counts,
+                    customBonds: { _ in buildEsterBonds(acidC: acidC, alcC: alcC) }
+                )
+            }
+        }
+
+        // Substituted esters: e.g. "ethyl 2-methylpropanoate", "methyl 4-chlorobenzoate"
+        let acidName: String
+        if words[1].hasSuffix("oate") {
+            acidName = String(words[1].dropLast(4)) + "oic acid"
+        } else if words[1].hasSuffix("ate") {
+            acidName = String(words[1].dropLast(3)) + "ic acid"
+        } else {
+            return nil
+        }
+        if let acidSpecies = parseAromaticIUPAC(acidName) ?? parseAliphaticOrganicIUPAC(acidName) {
+            var counts = acidSpecies.elementCounts
+            counts[6, default: 0] += alcC
+            counts[1, default: 0] += 2 * alcC
+            let pretty = ChemicalSpeciesCatalog.formatFormula(from: counts)
+            let title = raw.trimmingCharacters(in: .whitespacesAndNewlines).capitalized
+            return ChemicalSpecies(id: "iupac_\(pretty)", formula: pretty, name: title, chineseName: title, aliases: [raw.lowercased()], elementCounts: counts)
+        }
+        return nil
+    }
+
+    // MARK: - 5. Alkoxyalkanes / Ethers ("methoxyethane", "1-ethoxypropane")
+
+    private static func parseAlkoxyEther(_ raw: String) -> ChemicalSpecies? {
+        var s = raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        s = s.replacingOccurrences(of: #"\b\d+(,\d+)*-"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: "-", with: "")
+            .replacingOccurrences(of: " ", with: "")
+        let alkoxy: [(String, Int)] = [
+            ("methoxy", 1), ("ethoxy", 2), ("propoxy", 3), ("butoxy", 4), ("pentoxy", 5), ("hexoxy", 6)
+        ]
+        guard let (prefix, c1) = alkoxy.first(where: { s.hasPrefix($0.0) }) else { return nil }
+        let rest = String(s.dropFirst(prefix.count))
+        guard let base = parseAliphaticOrganicIUPAC(rest),
+              let c2 = base.elementCounts[6],
+              let h2 = base.elementCounts[1] else { return nil }
+        var counts = base.elementCounts
+        counts[6] = c1 + c2
+        counts[1] = 2 * c1 + h2
+        counts[8, default: 0] += 1
+        let pretty = ChemicalSpeciesCatalog.formatFormula(from: counts)
+        let title = raw.trimmingCharacters(in: .whitespacesAndNewlines).capitalized
+        return ChemicalSpecies(id: "iupac_\(pretty)", formula: pretty, name: title, chineseName: title, aliases: [raw.lowercased()], elementCounts: counts)
+    }
+
+    // MARK: - 6. Aromatic IUPAC ("2,4,6-trinitrotoluene", "1,4-dichlorobenzene", "4-methylbenzoic acid", "naphthalene")
+
+    private static func parseAromaticIUPAC(_ raw: String) -> ChemicalSpecies? {
+        var s = raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let polyAromatics: [String: (String, [Int: Int])] = [
+            "naphthalene": ("C₁₀H₈", [6: 10, 1: 8]),
+            "anthracene": ("C₁₄H₁₀", [6: 14, 1: 10]),
+            "phenanthrene": ("C₁₄H₁₀", [6: 14, 1: 10]),
+            "pyrene": ("C₁₆H₁₀", [6: 16, 1: 10]),
+            "biphenyl": ("C₁₂H₁₀", [6: 12, 1: 10]),
+            "o-xylene": ("C₈H₁₀", [6: 8, 1: 10]),
+            "m-xylene": ("C₈H₁₀", [6: 8, 1: 10]),
+            "p-xylene": ("C₈H₁₀", [6: 8, 1: 10]),
+            "xylene": ("C₈H₁₀", [6: 8, 1: 10]),
+            "cumene": ("C₉H₁₂", [6: 9, 1: 12]),
+            "mesitylene": ("C₉H₁₂", [6: 9, 1: 12]),
+            "furan": ("C₄H₄O", [6: 4, 1: 4, 8: 1]),
+            "tetrahydrofuran": ("C₄H₈O", [6: 4, 1: 8, 8: 1]),
+            "thf": ("C₄H₈O", [6: 4, 1: 8, 8: 1]),
+            "thiophene": ("C₄H₄S", [6: 4, 1: 4, 16: 1]),
+            "pyrrole": ("C₄H₅N", [6: 4, 1: 5, 7: 1]),
+            "imidazole": ("C₃H₄N₂", [6: 3, 1: 4, 7: 2]),
+            "pyrimidine": ("C₄H₄N₂", [6: 4, 1: 4, 7: 2]),
+            "indole": ("C₈H₇N", [6: 8, 1: 7, 7: 1]),
+            "quinoline": ("C₉H₇N", [6: 9, 1: 7, 7: 1])
+        ]
+        if let (formula, counts) = polyAromatics[s] {
+            let title = raw.trimmingCharacters(in: .whitespacesAndNewlines).capitalized
+            return ChemicalSpecies(id: "iupac_\(formula)", formula: formula, name: title, chineseName: title, aliases: [s], elementCounts: counts)
+        }
+
+        s = s.replacingOccurrences(of: #"\b\d+(,\d+)*-"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"-\d+(,\d+)*-"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: "-", with: "")
+            .replacingOccurrences(of: " ", with: "")
+
+        let aromaticCores: [(String, [Int: Int])] = [
+            ("benzenecarboxylicacid", [6: 7, 1: 6, 8: 2]),
+            ("benzoicacid", [6: 7, 1: 6, 8: 2]),
+            ("benzaldehyde", [6: 7, 1: 6, 8: 1]),
+            ("benzenesulfonicacid", [6: 6, 1: 6, 16: 1, 8: 3]),
+            ("benzene", [6: 6, 1: 6]),
+            ("toluene", [6: 7, 1: 8]),
+            ("phenol", [6: 6, 1: 6, 8: 1]),
+            ("aniline", [6: 6, 1: 7, 7: 1]),
+            ("styrene", [6: 8, 1: 8]),
+            ("anisole", [6: 7, 1: 8, 8: 1])
+        ]
+
+        let matchedCore = aromaticCores.first(where: { s.hasSuffix($0.0) })
+        guard let (coreSuffix, coreCounts) = matchedCore else { return nil }
+        var prefix = String(s.dropLast(coreSuffix.count))
+
+        var counts = coreCounts
+        let multMap: [(String, Int)] = [
+            ("hexa", 6), ("penta", 5), ("tetra", 4), ("tri", 3), ("di", 2)
+        ]
+        let subs: [(String, (Int) -> Void)] = [
+            ("methyl", { m in counts[6, default: 0] += m; counts[1, default: 0] += 2 * m }),
+            ("ethyl", { m in counts[6, default: 0] += 2 * m; counts[1, default: 0] += 4 * m }),
+            ("propyl", { m in counts[6, default: 0] += 3 * m; counts[1, default: 0] += 6 * m }),
+            ("isopropyl", { m in counts[6, default: 0] += 3 * m; counts[1, default: 0] += 6 * m }),
+            ("fluoro", { m in counts[9, default: 0] += m; counts[1, default: 0] -= m }),
+            ("chloro", { m in counts[17, default: 0] += m; counts[1, default: 0] -= m }),
+            ("bromo", { m in counts[35, default: 0] += m; counts[1, default: 0] -= m }),
+            ("iodo", { m in counts[53, default: 0] += m; counts[1, default: 0] -= m }),
+            ("hydroxy", { m in counts[8, default: 0] += m }),
+            ("amino", { m in counts[7, default: 0] += m; counts[1, default: 0] += m }),
+            ("nitro", { m in counts[7, default: 0] += m; counts[8, default: 0] += 2 * m; counts[1, default: 0] -= m }),
+            ("methoxy", { m in counts[6, default: 0] += m; counts[1, default: 0] += 2 * m; counts[8, default: 0] += m }),
+            ("cyano", { m in counts[6, default: 0] += m; counts[7, default: 0] += m })
+        ]
+
+        while !prefix.isEmpty {
+            var matched = false
+            for (sub, apply) in subs {
+                var mult = 1
+                var hit = false
+                for (mp, mv) in multMap where prefix.hasPrefix(mp + sub) {
+                    prefix = String(prefix.dropFirst((mp + sub).count))
+                    mult = mv
+                    hit = true
+                    break
+                }
+                if !hit && prefix.hasPrefix(sub) {
+                    prefix = String(prefix.dropFirst(sub.count))
+                    hit = true
+                }
+                if hit {
+                    apply(mult)
+                    matched = true
+                    break
+                }
+            }
+            if !matched { return nil }
+        }
+
+        guard (counts[1] ?? 0) >= 0 else { return nil }
+        let pretty = ChemicalSpeciesCatalog.formatFormula(from: counts)
+        let title = raw.trimmingCharacters(in: .whitespacesAndNewlines).capitalized
+        return ChemicalSpecies(id: "iupac_\(pretty)", formula: pretty, name: title, chineseName: title, aliases: [raw.lowercased()], elementCounts: counts)
+    }
+
+    // MARK: - 7. Systematic Aliphatic Organic IUPAC Parser (with exact 3D Graph Builder!)
+
+    private static func parseAliphaticOrganicIUPAC(_ raw: String) -> ChemicalSpecies? {
+        var s = raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        guard s.contains(where: { $0.isLetter }) else { return nil }
+
+        let trivialAliphatics: [String: (String, [Int: Int])] = [
+            "fluoroform": ("CHF₃", [6: 1, 1: 1, 9: 3]),
+            "chloroform": ("CHCl₃", [6: 1, 1: 1, 17: 3]),
+            "bromoform": ("CHBr₃", [6: 1, 1: 1, 35: 3]),
+            "iodoform": ("CHI₃", [6: 1, 1: 1, 53: 3]),
+            "carbon tetrachloride": ("CCl₄", [6: 1, 17: 4]),
+            "methylene chloride": ("CH₂Cl₂", [6: 1, 1: 2, 17: 2]),
+            "isobutane": ("C₄H₁₀", [6: 4, 1: 10]),
+            "isopentane": ("C₅H₁₂", [6: 5, 1: 12]),
+            "neopentane": ("C₅H₁₂", [6: 5, 1: 12]),
+            "isooctane": ("C₈H₁₈", [6: 8, 1: 18]),
+            "acetylene": ("C₂H₂", [6: 2, 1: 2]),
+            "ethylene": ("C₂H₄", [6: 2, 1: 4]),
+            "propylene": ("C₃H₆", [6: 3, 1: 6]),
+            "butylene": ("C₄H₈", [6: 4, 1: 8]),
+            "isobutylene": ("C₄H₈", [6: 4, 1: 8]),
+            "isoprene": ("C₅H₈", [6: 5, 1: 8]),
+            "formaldehyde": ("CH₂O", [6: 1, 1: 2, 8: 1]),
+            "acetaldehyde": ("C₂H₄O", [6: 2, 1: 4, 8: 1]),
+            "acetone": ("C₃H₆O", [6: 3, 1: 6, 8: 1]),
+            "formic acid": ("HCOOH", [6: 1, 1: 2, 8: 2]),
+            "acetic acid": ("CH₃COOH", [6: 2, 1: 4, 8: 2]),
+            "propionic acid": ("C₃H₆O₂", [6: 3, 1: 6, 8: 2]),
+            "butyric acid": ("C₄H₈O₂", [6: 4, 1: 8, 8: 2]),
+            "valeric acid": ("C₅H₁₀O₂", [6: 5, 1: 10, 8: 2]),
+            "isopropyl alcohol": ("C₃H₈O", [6: 3, 1: 8, 8: 1]),
+            "isopropanol": ("C₃H₈O", [6: 3, 1: 8, 8: 1]),
+            "isobutyl alcohol": ("C₄H₁₀O", [6: 4, 1: 10, 8: 1]),
+            "isobutanol": ("C₄H₁₀O", [6: 4, 1: 10, 8: 1]),
+            "sec-butanol": ("C₄H₁₀O", [6: 4, 1: 10, 8: 1]),
+            "tert-butanol": ("C₄H₁₀O", [6: 4, 1: 10, 8: 1]),
+            "tert-butyl alcohol": ("C₄H₁₀O", [6: 4, 1: 10, 8: 1]),
+            "sugar": ("C₁₂H₂₂O₁₁", [6: 12, 1: 22, 8: 11])
+        ]
+        if let (formula, counts) = trivialAliphatics[s] {
+            let title = raw.trimmingCharacters(in: .whitespacesAndNewlines).capitalized
+            return ChemicalSpecies(id: "iupac_\(formula)", formula: formula, name: title, chineseName: title, aliases: [s], elementCounts: counts)
+        }
+
+        // Normalize multi-word suffixes
+        let multiWordSuffixes: [(String, String)] = [
+            ("oic anhydride", "oicanhydride"),
+            ("oic acid", "oicacid"),
+            ("dioic acid", "dioicacid"),
+            ("oyl chloride", "oylchloride"),
+            ("oyl bromide", "oylbromide")
+        ]
+        for (old, rep) in multiWordSuffixes where s.hasSuffix(old) {
+            s = String(s.dropLast(old.count)) + rep
+            break
+        }
+        s = s.replacingOccurrences(of: " ", with: "")
+
+        let multMap: [(String, Int)] = [
+            ("hexa", 6), ("penta", 5), ("tetra", 4), ("tri", 3), ("di", 2)
+        ]
+
+        var extraC = 0, extraH = 0, extraO = 0, extraN = 0, extraS = 0
+        var halogens: [Int: Int] = [:]
+        var alkylBranches: [(Int, Int?)] = [] // (carbon length, optional 1-based locant)
+        var halogenBranches: [(Int, Int?)] = [] // (atomic number, optional 1-based locant)
+        var pendingLocants: [Int] = []
+
+        func consumeLeadingLocants() {
+            while s.hasPrefix("-") { s = String(s.dropFirst()) }
+            if let range = s.range(of: #"^[n\d]+(,[n\d]+)*-"#, options: .regularExpression) {
+                let locStr = String(s[range].dropLast())
+                pendingLocants = locStr.split(separator: ",").compactMap { Int($0) }
+                s.removeSubrange(range)
+            }
+        }
+
+        let subPatterns: [(String, (Int, [Int]) -> Void)] = [
+            ("tertbutyl", { m, locs in extraC += 4 * m; for i in 0..<m { alkylBranches.append((4, i < locs.count ? locs[i] : nil)) } }),
+            ("isobutyl", { m, locs in extraC += 4 * m; for i in 0..<m { alkylBranches.append((4, i < locs.count ? locs[i] : nil)) } }),
+            ("secbutyl", { m, locs in extraC += 4 * m; for i in 0..<m { alkylBranches.append((4, i < locs.count ? locs[i] : nil)) } }),
+            ("isopropyl", { m, locs in extraC += 3 * m; for i in 0..<m { alkylBranches.append((3, i < locs.count ? locs[i] : nil)) } }),
+            ("methyl", { m, locs in extraC += 1 * m; for i in 0..<m { alkylBranches.append((1, i < locs.count ? locs[i] : nil)) } }),
+            ("ethyl", { m, locs in extraC += 2 * m; for i in 0..<m { alkylBranches.append((2, i < locs.count ? locs[i] : nil)) } }),
+            ("propyl", { m, locs in extraC += 3 * m; for i in 0..<m { alkylBranches.append((3, i < locs.count ? locs[i] : nil)) } }),
+            ("butyl", { m, locs in extraC += 4 * m; for i in 0..<m { alkylBranches.append((4, i < locs.count ? locs[i] : nil)) } }),
+            ("phenyl", { m, _ in extraC += 6 * m; extraH -= 8 * m }),
+            ("benzyl", { m, _ in extraC += 7 * m; extraH -= 8 * m }),
+            ("vinyl", { m, _ in extraC += 2 * m; extraH -= 2 * m }),
+            ("allyl", { m, _ in extraC += 3 * m; extraH -= 2 * m }),
+            ("fluoro", { m, locs in halogens[9, default: 0] += m; extraH -= m; for i in 0..<m { halogenBranches.append((9, i < locs.count ? locs[i] : nil)) } }),
+            ("chloro", { m, locs in halogens[17, default: 0] += m; extraH -= m; for i in 0..<m { halogenBranches.append((17, i < locs.count ? locs[i] : nil)) } }),
+            ("bromo", { m, locs in halogens[35, default: 0] += m; extraH -= m; for i in 0..<m { halogenBranches.append((35, i < locs.count ? locs[i] : nil)) } }),
+            ("iodo", { m, locs in halogens[53, default: 0] += m; extraH -= m; for i in 0..<m { halogenBranches.append((53, i < locs.count ? locs[i] : nil)) } }),
+            ("hydroxy", { m, _ in extraO += m }),
+            ("amino", { m, _ in extraN += m; extraH += m }),
+            ("nitro", { m, _ in extraN += m; extraO += 2 * m; extraH -= m }),
+            ("cyano", { m, _ in extraC += m; extraN += m; extraH -= 2 * m }),
+            ("oxo", { m, _ in extraO += m; extraH -= 2 * m }),
+            ("formyl", { m, _ in extraC += m; extraO += m; extraH -= 2 * m }),
+            ("carboxy", { m, _ in extraC += m; extraO += 2 * m; extraH -= 2 * m }),
+            ("methoxy", { m, _ in extraC += m; extraO += m }),
+            ("ethoxy", { m, _ in extraC += 2 * m; extraO += m }),
+            ("mercapto", { m, _ in extraS += m }),
+            ("sulfanyl", { m, _ in extraS += m })
+        ]
+
+        var changed = true
+        while changed {
+            changed = false
+            consumeLeadingLocants()
+            for (sub, apply) in subPatterns {
+                var mult = 1
+                var prefixMatched = false
+                for (mp, mv) in multMap {
+                    if s.hasPrefix(mp + sub) {
+                        s = String(s.dropFirst((mp + sub).count))
+                        mult = mv
+                        prefixMatched = true
+                        break
+                    }
+                }
+                if !prefixMatched && s.hasPrefix(sub) {
+                    s = String(s.dropFirst(sub.count))
+                    prefixMatched = true
+                }
+                if prefixMatched {
+                    apply(mult, pendingLocants)
+                    pendingLocants = []
+                    changed = true
+                    break
+                }
+            }
+        }
+
+        // Capture any remaining locants for functional group or multiple bond (e.g. "propan-2-ol" or "1-propanol")
+        var funcLocant: Int? = pendingLocants.first
+        if let infixRange = s.range(of: #"-\d+(,\d+)*-(ol|one|amine|en|yn)"#, options: .regularExpression) {
+            let matchStr = String(s[infixRange])
+            let digits = matchStr.dropFirst().prefix(while: { $0.isNumber })
+            if let loc = Int(digits) { funcLocant = loc }
+        }
+        s = s.replacingOccurrences(of: #"\b[n\d]+(,[n\d]+)*-"#, with: "", options: .regularExpression)
+        s = s.replacingOccurrences(of: #"-\d+(,\d+)*-"#, with: "", options: .regularExpression)
+        s = s.replacingOccurrences(of: "-", with: "")
+
+        var isCyclo = false
+        if s.hasPrefix("cyclo") {
+            isCyclo = true
+            s = String(s.dropFirst(5))
+        }
+
+        let roots: [(String, Int)] = [
+            ("eicos", 20), ("nonadec", 19), ("octadec", 18), ("heptadec", 17), ("hexadec", 16),
+            ("pentadec", 15), ("tetradec", 14), ("tridec", 13), ("dodec", 12), ("undec", 11),
+            ("meth", 1), ("eth", 2), ("prop", 3), ("but", 4), ("pent", 5),
+            ("hex", 6), ("hept", 7), ("oct", 8), ("non", 9), ("dec", 10)
+        ]
+        guard let (rootStr, baseC) = roots.first(where: { s.hasPrefix($0.0) }) else { return nil }
+        s = String(s.dropFirst(rootStr.count))
+
+        // Drop linking vowel 'a' in "buta-1,3-diene" -> "butadien"
+        if s.hasPrefix("a") && !s.hasPrefix("an") && !s.hasPrefix("al") {
+            s = String(s.dropFirst(1))
+        }
+
+        var dblBonds = 0, trpBonds = 0
+        if s.hasPrefix("an") { s = String(s.dropFirst(2)) }
+        else if s.hasPrefix("trien") { dblBonds = 3; s = String(s.dropFirst(5)) }
+        else if s.hasPrefix("dien") { dblBonds = 2; s = String(s.dropFirst(4)) }
+        else if s.hasPrefix("en") { dblBonds = 1; s = String(s.dropFirst(2)) }
+        else if s.hasPrefix("diyn") { trpBonds = 2; s = String(s.dropFirst(4)) }
+        else if s.hasPrefix("yn") { trpBonds = 1; s = String(s.dropFirst(2)) }
+        else { return nil }
+
+        // Drop silent 'e' before multi-letter suffixes like "e" + "diol" ("butanediol")
+        if s.hasPrefix("e") && s.count > 1 {
+            s = String(s.dropFirst(1))
+        }
+
+        var funcO = 0, funcN = 0, funcS = 0, funcCl = 0, funcBr = 0, funcHDelta = 0
+        var isAcid = false
+        var isAldehyde = false
+        var isKetone = false
+        var isAlcohol = false
+        var isAmine = false
+
+        switch s {
+        case "e", "": break
+        case "ol": funcO = 1; isAlcohol = true
+        case "diol": funcO = 2
+        case "triol": funcO = 3
+        case "al": funcO = 1; funcHDelta = -2; isAldehyde = true
+        case "dial": funcO = 2; funcHDelta = -4
+        case "one": funcO = 1; funcHDelta = -2; isKetone = true
+        case "dione": funcO = 2; funcHDelta = -4
+        case "oicacid": funcO = 2; funcHDelta = -2; isAcid = true
+        case "dioicacid": funcO = 4; funcHDelta = -4
+        case "amine": funcN = 1; funcHDelta = 1; isAmine = true
+        case "diamine": funcN = 2; funcHDelta = 2
+        case "amide": funcN = 1; funcO = 1; funcHDelta = -1
+        case "thiol": funcS = 1
+        case "nitrile": funcN = 1; funcHDelta = -3
+        case "oylchloride": funcO = 1; funcCl = 1; funcHDelta = -3
+        case "oylbromide": funcO = 1; funcBr = 1; funcHDelta = -3
+        default: return nil
+        }
+
+        let totalC = baseC + extraC
+        let totalH = 2 * totalC + 2 - (isCyclo ? 2 : 0) - 2 * dblBonds - 4 * trpBonds + extraH + funcHDelta
+        guard totalC >= 1, totalH >= 0 else { return nil }
+
+        var counts: [Int: Int] = [6: totalC]
+        if totalH > 0 { counts[1] = totalH }
+        if extraO + funcO > 0 { counts[8] = extraO + funcO }
+        if extraN + funcN > 0 { counts[7] = extraN + funcN }
+        if extraS + funcS > 0 { counts[16] = extraS + funcS }
+        if funcCl > 0 { halogens[17, default: 0] += funcCl }
+        if funcBr > 0 { halogens[35, default: 0] += funcBr }
+        for (z, cnt) in halogens where cnt > 0 { counts[z, default: 0] += cnt }
+
+        let pretty = ChemicalSpeciesCatalog.formatFormula(from: counts)
+        let title = raw.trimmingCharacters(in: .whitespacesAndNewlines).capitalized
+
+        // Build exact 3D molecular graph when it's a clean aliphatic chain/cycloalkane with simple functional group
+        let canBuildExactGraph = !isCyclo && extraO == 0 && extraN == 0 && extraS == 0
+            && (dblBonds + trpBonds <= 1) && totalC <= 12
+            && (funcO == 0 || isAcid || isAlcohol || isAldehyde || isKetone)
+            && (funcN == 0 || isAmine)
+            && funcCl == 0 && funcBr == 0
+
+        let customBuilder: (([Int]) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)]))? = canBuildExactGraph ? { _ in
+            buildAliphaticGraph(
+                baseC: baseC,
+                dblBonds: dblBonds,
+                trpBonds: trpBonds,
+                alkylBranches: alkylBranches,
+                halogenBranches: halogenBranches,
+                funcLocant: funcLocant,
+                isAcid: isAcid,
+                isAlcohol: isAlcohol,
+                isAldehyde: isAldehyde,
+                isKetone: isKetone,
+                isAmine: isAmine
+            )
+        } : nil
+
+        return ChemicalSpecies(
+            id: "iupac_\(pretty)_\(s)",
+            formula: pretty,
+            name: title,
+            chineseName: title,
+            aliases: [raw.lowercased()],
+            elementCounts: counts,
+            customBonds: customBuilder
+        )
+    }
+
+    // MARK: - 3D Graph Builders
+
+    private static func buildEsterBonds(acidC: Int, alcC: Int) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)]) {
+        var atoms: [Int] = []
+        var bonds: [(Int, Int, BondOrder)] = []
+        for i in 0..<(acidC - 1) {
+            atoms.append(6)
+            if i > 0 { bonds.append((i - 1, i, .single)) }
+        }
+        let cCarb = atoms.count; atoms.append(6)
+        if acidC > 1 { bonds.append((acidC - 2, cCarb, .single)) }
+        let oDbl = atoms.count; atoms.append(8)
+        bonds.append((cCarb, oDbl, .double))
+        let oBridge = atoms.count; atoms.append(8)
+        bonds.append((cCarb, oBridge, .single))
+
+        var alcIndices: [Int] = []
+        for i in 0..<alcC {
+            let idx = atoms.count; atoms.append(6)
+            alcIndices.append(idx)
+            bonds.append((i == 0 ? oBridge : alcIndices[i - 1], idx, .single))
+        }
+        func attachH(_ cIdx: Int, count: Int) {
+            for _ in 0..<count {
+                let h = atoms.count; atoms.append(1)
+                bonds.append((cIdx, h, .single))
+            }
+        }
+        if acidC == 1 { attachH(cCarb, count: 1) }
+        else { for i in 0..<(acidC - 1) { attachH(i, count: i == 0 ? 3 : 2) } }
+        for (i, cIdx) in alcIndices.enumerated() {
+            attachH(cIdx, count: alcC == 1 ? 3 : (i == alcIndices.count - 1 ? 3 : 2))
+        }
+        return (atoms, bonds)
+    }
+
+    private static func buildAliphaticGraph(
+        baseC: Int,
+        dblBonds: Int,
+        trpBonds: Int,
+        alkylBranches: [(Int, Int?)],
+        halogenBranches: [(Int, Int?)],
+        funcLocant: Int?,
+        isAcid: Bool,
+        isAlcohol: Bool,
+        isAldehyde: Bool,
+        isKetone: Bool,
+        isAmine: Bool
+    ) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)]) {
+        var atoms: [Int] = []
+        var bonds: [(Int, Int, BondOrder)] = []
+        var usedValence: [Int: Int] = [:]
+
+        func addAtom(_ z: Int) -> Int {
+            let idx = atoms.count
+            atoms.append(z)
+            usedValence[idx] = 0
+            return idx
+        }
+        func addBond(_ u: Int, _ v: Int, _ order: BondOrder) {
+            bonds.append((u, v, order))
+            usedValence[u, default: 0] += order.rawValue
+            usedValence[v, default: 0] += order.rawValue
+        }
+
+        // Backbone carbons
+        var backbone: [Int] = []
+        let multiBondStart = (funcLocant != nil && (funcLocant! >= 1 && funcLocant! < baseC)) ? funcLocant! - 1 : 0
+        for i in 0..<baseC {
+            let c = addAtom(6)
+            backbone.append(c)
+            if i > 0 {
+                let isMultiPos = (i - 1 == multiBondStart)
+                let order: BondOrder = (isMultiPos && dblBonds == 1) ? .double : ((isMultiPos && trpBonds == 1) ? .triple : .single)
+                addBond(backbone[i - 1], c, order)
+            }
+        }
+
+        func targetCarbon(_ locant: Int?, fallback: Int?) -> Int? {
+            if let loc = locant, loc >= 1, loc <= backbone.count {
+                let candidate = backbone[loc - 1]
+                if (4 - (usedValence[candidate] ?? 0)) >= 1 { return candidate }
+            }
+            return fallback
+        }
+
+        // Functional group at specified locant or end/middle
+        if isAcid, let cTerm = backbone.last {
+            let o1 = addAtom(8); let o2 = addAtom(8); let h = addAtom(1)
+            addBond(cTerm, o1, .double)
+            addBond(cTerm, o2, .single)
+            addBond(o2, h, .single)
+        } else if isAldehyde, let cTerm = backbone.last {
+            let o = addAtom(8)
+            addBond(cTerm, o, .double)
+        } else if isKetone, let target = targetCarbon(funcLocant, fallback: backbone[min(1, backbone.count - 1)]) {
+            let o = addAtom(8)
+            addBond(target, o, .double)
+        } else if isAlcohol, let cTerm = targetCarbon(funcLocant, fallback: backbone.last) {
+            let o = addAtom(8); let h = addAtom(1)
+            addBond(cTerm, o, .single)
+            addBond(o, h, .single)
+        } else if isAmine, let cTerm = targetCarbon(funcLocant, fallback: backbone.last) {
+            let n = addAtom(7); let h1 = addAtom(1); let h2 = addAtom(1)
+            addBond(cTerm, n, .single)
+            addBond(n, h1, .single)
+            addBond(n, h2, .single)
+        }
+
+        // Attach alkyl branches to specified locant or middle carbons where valence >= 1
+        for (branchLen, loc) in alkylBranches {
+            let fallback = backbone.first(where: { (4 - (usedValence[$0] ?? 0)) >= 1 && $0 != backbone.first })
+                ?? backbone.first(where: { (4 - (usedValence[$0] ?? 0)) >= 1 })
+            if let host = targetCarbon(loc, fallback: fallback) {
+                var prev = host
+                for _ in 0..<branchLen {
+                    let bc = addAtom(6)
+                    addBond(prev, bc, .single)
+                    prev = bc
+                }
+            }
+        }
+
+        // Attach halogen branches at exact IUPAC locants (or round-robin when unspecified)
+        for (idx, (hz, loc)) in halogenBranches.enumerated() {
+            let start = backbone.isEmpty ? 0 : idx % backbone.count
+            let rotated = Array(backbone[start...] + backbone[..<start])
+            let fallback = rotated.first(where: { (4 - (usedValence[$0] ?? 0)) >= 1 })
+            if let host = targetCarbon(loc, fallback: fallback) {
+                let hAtom = addAtom(hz)
+                addBond(host, hAtom, .single)
+            }
+        }
+
+        // Saturate all remaining carbon valences with H
+        let allCarbons = atoms.indices.filter { atoms[$0] == 6 }
+        for c in allCarbons {
+            let rem = max(0, 4 - (usedValence[c] ?? 0))
+            for _ in 0..<rem {
+                let h = addAtom(1)
+                addBond(c, h, .single)
+            }
+        }
+        return (atoms, bonds)
+    }
+
+    private static func gcd(_ a: Int, _ b: Int) -> Int {
+        b == 0 ? a : gcd(b, a % b)
+    }
+}

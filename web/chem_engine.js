@@ -1,0 +1,1824 @@
+// Chemical Species Resolver, IUPAC Parser, 3D VSEPR Layout, Reaction Engine & Beaker Phenomenon Analyzer
+// Full parity with Elements macOS Swift engine
+(() => {
+  const SUB_MAP = { "₀": "0", "₁": "1", "₂": "2", "₃": "3", "₄": "4", "₅": "5", "₆": "6", "₇": "7", "₈": "8", "₉": "9" };
+  const SUB_DIGITS = ["₀", "₁", "₂", "₃", "₄", "₅", "₆", "₇", "₈", "₉"];
+
+  function toSub(n) {
+    if (n === 1) return "";
+    return String(n).split("").map(ch => SUB_DIGITS[Number(ch)] ?? ch).join("");
+  }
+
+  function normSub(s) {
+    return String(s).split("").map(ch => SUB_MAP[ch] ?? ch).join("");
+  }
+
+  function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); return b === 0 ? a : gcd(b, a % b); }
+  function lcm(a, b) { return (a === 0 || b === 0) ? 0 : (a / gcd(a, b)) * b; }
+
+  function countsEqual(a, b) {
+    const ka = Object.keys(a).filter(k => a[k] > 0);
+    const kb = Object.keys(b).filter(k => b[k] > 0);
+    if (ka.length !== kb.length) return false;
+    return ka.every(k => a[k] === b[k]);
+  }
+
+  const HYDRIDES_CENTRAL_BEFORE_H = new Set([5, 13, 14, 7, 15, 31, 32, 33, 49, 50, 51, 83]);
+  const HALOGENS = new Set([9, 17, 35, 53, 85]);
+  const NOBLE_GASES = new Set([2, 10, 18, 36, 54, 86, 118]);
+
+  function formulaSortRank(z, counts, byZ) {
+    const el = byZ.get(z);
+    const en = el?.en ?? 2.0;
+    const sym = el?.sym || "";
+    if (NOBLE_GASES.has(z)) return [0, 0.0, sym];
+    if (z === 1) return [1, 2.2, sym];
+    if (z === 8) return [3, en, sym];
+    if (HALOGENS.has(z)) {
+      if (counts[1] > 0 && counts[8] > 0 && z !== 9) return [2, en, sym];
+      return [4, en, sym];
+    }
+    return [1, en, sym];
+  }
+
+  function formatFormula(counts, byZ) {
+    const keys = Object.keys(counts).map(Number).filter(z => counts[z] > 0);
+    if (!keys.length) return "Empty";
+    let ordered;
+    if (counts[6] > 0) {
+      ordered = [6];
+      if (counts[1] > 0) ordered.push(1);
+      const rest = keys.filter(z => z !== 6 && z !== 1).sort((a, b) => {
+        const sa = byZ.get(a)?.sym || "";
+        const sb = byZ.get(b)?.sym || "";
+        return sa.localeCompare(sb);
+      });
+      ordered.push(...rest);
+    } else if (keys.length === 2 && counts[1] > 0 && HYDRIDES_CENTRAL_BEFORE_H.has(keys.find(z => z !== 1))) {
+      ordered = [keys.find(z => z !== 1), 1];
+    } else {
+      ordered = keys.slice().sort((a, b) => {
+        const ra = formulaSortRank(a, counts, byZ);
+        const rb = formulaSortRank(b, counts, byZ);
+        if (ra[0] !== rb[0]) return ra[0] - rb[0];
+        if (ra[1] !== rb[1]) return ra[1] - rb[1];
+        return ra[2].localeCompare(rb[2]);
+      });
+    }
+    return ordered.map(z => {
+      const sym = byZ.get(z)?.sym || "X";
+      return sym + toSub(counts[z]);
+    }).join("");
+  }
+
+  // ---------- 3D Geometry Builder (VSEPR, Cages, Oxoacids, Chains) ----------
+  function buildPhosphorusOxideCage(oCount) {
+    // Adamantane-like cage for P4O6 (4P + 6O, 12 P-O bonds) and P4O10 (4P + 10O, +4 P=O)
+    const pDirs = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];
+    const pScale = 1.15;
+    const atoms = [];
+    const bonds = [];
+    pDirs.forEach(d => atoms.push([15, +(d[0] * pScale).toFixed(3), +(d[1] * pScale).toFixed(3), +(d[2] * pScale).toFixed(3)]));
+    const pairs = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
+    pairs.forEach(([i, j]) => {
+      const mx = (atoms[i][1] + atoms[j][1]) * 0.5;
+      const my = (atoms[i][2] + atoms[j][2]) * 0.5;
+      const mz = (atoms[i][3] + atoms[j][3]) * 0.5;
+      const oIdx = atoms.length;
+      atoms.push([8, +(mx * 1.48).toFixed(3), +(my * 1.48).toFixed(3), +(mz * 1.48).toFixed(3)]);
+      bonds.push([i, oIdx, 1], [j, oIdx, 1]);
+    });
+    if (oCount === 10) {
+      pDirs.forEach((d, i) => {
+        const oIdx = atoms.length;
+        atoms.push([8, +(d[0] * 2.18).toFixed(3), +(d[1] * 2.18).toFixed(3), +(d[2] * 2.18).toFixed(3)]);
+        bonds.push([i, oIdx, 2]);
+      });
+    }
+    return { atoms, bonds };
+  }
+
+  function maxRealValence(z) {
+    if (z === 1 || HALOGENS.has(z)) return 1;
+    if (z === 17 || z === 35 || z === 53) return 7;
+    if (z === 6 || z === 14) return 4;
+    if (z === 7) return 4;
+    if (z === 15 || z === 33) return 5;
+    if (z === 16 || z === 34) return 6;
+    if (z === 8) return 2;
+    if (z === 5 || z === 13) return 3;
+    return 4;
+  }
+
+  function typicalValence(z) {
+    if (z === 1 || HALOGENS.has(z)) return 1;
+    if (z === 8 || z === 16) return 2;
+    if (z === 7 || z === 15 || z === 5 || z === 13) return 3;
+    if (z === 6 || z === 14) return 4;
+    return 2;
+  }
+
+  function autoBondFromCounts(counts, byZ) {
+    const atoms = [];
+    Object.keys(counts).map(Number).sort((a, b) => a - b).forEach(z => {
+      for (let i = 0; i < counts[z]; i++) atoms.push(z);
+    });
+    if (atoms.length <= 1) return { atoms, bonds: [] };
+    if (atoms.length === 2) {
+      const z0 = atoms[0], z1 = atoms[1];
+      let order = 1;
+      if ((z0 === 8 && z1 === 8) || (z0 === 6 && z1 === 8) || (z0 === 12 && z1 === 8)) order = 2;
+      if (z0 === 7 && z1 === 7) order = 3;
+      return { atoms, bonds: [[0, 1, order]] };
+    }
+
+    // 1. P4O6 / P4O10 adamantane-like cage
+    if (counts[15] === 4 && (counts[8] === 6 || counts[8] === 10) && atoms.length === 4 + counts[8]) {
+      return { _preset3D: buildPhosphorusOxideCage(counts[8]) };
+    }
+
+    // 2. Single-center inorganic oxoacids (e.g., H2SO4, H3PO4, HNO3, HClO4, H2CO3)
+    const hIdx = [], oIdx = [], otherIdx = [];
+    atoms.forEach((z, i) => { if (z === 1) hIdx.push(i); else if (z === 8) oIdx.push(i); else otherIdx.push(i); });
+    const oxoCenters = new Set([5, 6, 7, 14, 15, 16, 17, 24, 25, 33, 34, 35, 51, 52, 53]);
+    if (otherIdx.length === 1 && oIdx.length >= 2 && hIdx.length >= 1 && hIdx.length <= oIdx.length && oxoCenters.has(atoms[otherIdx[0]])) {
+      const cIdx = otherIdx[0];
+      let rem = maxRealValence(atoms[cIdx]);
+      const bonds = [];
+      for (let i = 0; i < hIdx.length; i++) {
+        bonds.push([cIdx, oIdx[i], 1], [oIdx[i], hIdx[i], 1]);
+        rem -= 1;
+      }
+      for (let i = hIdx.length; i < oIdx.length; i++) {
+        const remOxos = oIdx.length - i - 1;
+        const ord = (rem - 2 >= remOxos) ? 2 : 1;
+        bonds.push([cIdx, oIdx[i], ord]);
+        rem -= ord;
+      }
+      return { atoms, bonds };
+    }
+
+    // 3. Organic molecules (1+ carbons, valence-aware: C=4, N=3, O=2, H/Hal=1)
+    const cIdx = [];
+    atoms.forEach((z, i) => { if (z === 6) cIdx.push(i); });
+    if (cIdx.length >= 1) {
+      const bonds = [];
+      const used = new Array(atoms.length).fill(0);
+      const cap = i => typicalValence(atoms[i]);
+      for (let k = 1; k < cIdx.length; k++) {
+        bonds.push([cIdx[k - 1], cIdx[k], 1]);
+        used[cIdx[k - 1]]++; used[cIdx[k]]++;
+      }
+      const midHeavy = [];
+      const term = [];
+      atoms.forEach((z, i) => {
+        if (z === 6) return;
+        if (z === 1 || HALOGENS.has(z)) term.push(i); else midHeavy.push(i);
+      });
+      midHeavy.forEach(m => {
+        const orderC = atoms[m] === 8 ? [...cIdx].reverse() : cIdx;
+        const host = orderC.find(c => used[c] < cap(c)) ?? cIdx[0];
+        bonds.push([host, m, 1]);
+        used[host]++; used[m]++;
+      });
+      // Reserve one carbonyl O (if O >= 2 or unsaturated H) so C=O forms naturally in acids/amino acids/ketones
+      const oHeavy = midHeavy.filter(m => atoms[m] === 8);
+      const carbonylO = oHeavy.length >= 2 ? oHeavy[oHeavy.length - 1] : null;
+      const termHosts = [...midHeavy.filter(m => m !== carbonylO), ...cIdx, ...(carbonylO !== null ? [carbonylO] : [])];
+      term.forEach(t => {
+        const host = termHosts.find(h => used[h] < cap(h)) ?? cIdx[0];
+        bonds.push([host, t, 1]);
+        used[host]++; used[t]++;
+      });
+      // Promote unsaturated C-O -> C=O, then C-N, then C-C
+      for (let bi = 0; bi < bonds.length; bi++) {
+        const [u, v, ord] = bonds[bi];
+        if (ord >= 2) continue;
+        const zu = atoms[u], zv = atoms[v];
+        if ((zu === 6 && zv === 8) || (zu === 8 && zv === 6)) {
+          if (used[u] < cap(u) && used[v] < cap(v)) {
+            bonds[bi][2] = 2;
+            used[u]++; used[v]++;
+          }
+        }
+      }
+      for (let bi = 0; bi < bonds.length; bi++) {
+        const [u, v, ord] = bonds[bi];
+        const zu = atoms[u], zv = atoms[v];
+        if ((zu === 6 && zv === 7) || (zu === 7 && zv === 6)) {
+          const add = Math.min(3 - ord, cap(u) - used[u], cap(v) - used[v]);
+          if (add > 0) { bonds[bi][2] += add; used[u] += add; used[v] += add; }
+        }
+      }
+      for (let bi = 0; bi < bonds.length; bi++) {
+        const [u, v, ord] = bonds[bi];
+        if (atoms[u] === 6 && atoms[v] === 6) {
+          const add = Math.min(3 - ord, cap(u) - used[u], cap(v) - used[v]);
+          if (add > 0) { bonds[bi][2] += add; used[u] += add; used[v] += add; }
+        }
+      }
+      return { atoms, bonds };
+    }
+
+    // 4. Single-center or binary inorganic fallback
+    const heavy = atoms.map((z, i) => ({ z, i })).filter(a => a.z !== 1);
+    const term = atoms.map((z, i) => ({ z, i })).filter(a => a.z === 1);
+    const bonds = [];
+    if (!heavy.length) {
+      for (let i = 1; i < atoms.length; i++) bonds.push([0, i, 1]);
+      return { atoms, bonds };
+    }
+    const priority = z => {
+      if (NOBLE_GASES.has(z)) return -1;
+      if (z === 6) return 0;
+      if ([7, 14, 15, 16, 5].includes(z)) return 1;
+      if (![8, 9, 17, 35, 53].includes(z)) return 2;
+      if (z === 8) return 3;
+      return 4;
+    };
+    heavy.sort((a, b) => priority(a.z) - priority(b.z));
+    // Binary inorganic compounds with >= 2 cation/metal centers (exact match to Swift arrangeInorganicBinaryIfApplicable)
+    const distinctZ = Object.keys(counts).map(Number).filter(z => counts[z] > 0);
+    if (distinctZ.length === 2 && !counts[6] && !counts[1]) {
+      const sortedZ = distinctZ.slice().sort((a, b) => {
+        const ha = HALOGENS.has(a) ? 1 : 0, hb = HALOGENS.has(b) ? 1 : 0;
+        if (ha !== hb) return ha - hb;
+        return (byZ.get(a)?.en ?? 2.0) - (byZ.get(b)?.en ?? 2.0);
+      });
+      const catZ = sortedZ[0], anZ = sortedZ[1];
+      const catIndices = [], anIndices = [];
+      atoms.forEach((z, i) => { if (z === catZ) catIndices.push(i); else if (z === anZ) anIndices.push(i); });
+      if (catIndices.length >= 2 && anIndices.length > 0) {
+        const chalcogens = new Set([8, 16, 34, 52]);
+        const pnictogens = new Set([7, 15, 33]);
+        if (chalcogens.has(anZ)) {
+          if (catZ === 7 && catIndices.length === 2 && anIndices.length === 4) {
+            bonds.push([catIndices[0], catIndices[1], 1]);
+            bonds.push([catIndices[0], anIndices[0], 2], [catIndices[0], anIndices[1], 2]);
+            bonds.push([catIndices[1], anIndices[2], 2], [catIndices[1], anIndices[3], 2]);
+          } else {
+            const bridges = Math.min(catIndices.length - 1, anIndices.length);
+            for (let i = 0; i < bridges; i++) {
+              bonds.push([catIndices[i], anIndices[i], 1], [anIndices[i], catIndices[i + 1], 1]);
+            }
+            if (bridges < catIndices.length - 1) {
+              for (let i = bridges + 1; i < catIndices.length; i++) bonds.push([catIndices[i], anIndices[0], 1]);
+            }
+            const remOs = anIndices.slice(bridges);
+            const orderedCats = catIndices.length > 2
+              ? [catIndices[0], catIndices[catIndices.length - 1], ...catIndices.slice(1, -1)]
+              : catIndices;
+            remOs.forEach((oIdx, idx) => bonds.push([orderedCats[idx % orderedCats.length], oIdx, 2]));
+          }
+          return { atoms, bonds };
+        } else if (pnictogens.has(anZ) || HALOGENS.has(anZ)) {
+          const bridges = (HALOGENS.has(anZ) && catIndices.length === 2 && anIndices.length >= 4)
+            ? 2
+            : Math.min(catIndices.length - 1, anIndices.length);
+          if (HALOGENS.has(anZ) && catIndices.length === 2 && anIndices.length >= 4) {
+            bonds.push([catIndices[0], anIndices[0], 1], [anIndices[0], catIndices[1], 1]);
+            bonds.push([catIndices[0], anIndices[1], 1], [anIndices[1], catIndices[1], 1]);
+          } else {
+            for (let i = 0; i < bridges; i++) {
+              bonds.push([catIndices[i], anIndices[i], 1], [anIndices[i], catIndices[i + 1], 1]);
+            }
+            if (bridges < catIndices.length - 1) {
+              for (let i = bridges + 1; i < catIndices.length; i++) bonds.push([catIndices[i - 1], catIndices[i], 1]);
+            }
+          }
+          for (let i = bridges; i < anIndices.length; i++) {
+            bonds.push([catIndices[i % catIndices.length], anIndices[i], 1]);
+          }
+          return { atoms, bonds };
+        }
+      }
+    }
+    // Ternary / Polyatomic Inorganic Oxosalts & Metal Hydroxides (e.g. K2Cr2O7, K2Cr2O6, KMnO4, Na2SO4, Cu(NO3)2, Ca(OH)2)
+    const ALKALI_ALK_EARTH = new Set([3, 4, 11, 12, 19, 20, 37, 38, 55, 56, 87, 88]);
+    const OXO_CENTER_Z = new Set([5, 6, 7, 14, 15, 16, 17, 23, 24, 25, 33, 34, 35, 42, 51, 52, 53, 74]);
+    const oIndicesAll = [];
+    atoms.forEach((z, i) => { if (z === 8) oIndicesAll.push(i); });
+    const xCenters = [];
+    const mCations = [];
+    atoms.forEach((z, i) => {
+      if (z === 1 || z === 8) return;
+      if (OXO_CENTER_Z.has(z) && !ALKALI_ALK_EARTH.has(z)) xCenters.push(i);
+      else if (!HALOGENS.has(z)) mCations.push(i);
+    });
+    // Also handle ammonium salts like NH4NO3, (NH4)2SO4, NH4Cl where N is in both NH4+ and NO3- or alone
+    if (mCations.length >= 1 && oIndicesAll.length >= 1) {
+      if (xCenters.length === 0 && term.length >= oIndicesAll.length) {
+        // Metal Hydroxide: NaOH, KOH, Ca(OH)2, Cu(OH)2, Al(OH)3, Fe(OH)3
+        oIndicesAll.forEach((oIdx, idx) => {
+          bonds.push([mCations[idx % mCations.length], oIdx, 1]);
+          if (term[idx] !== undefined) bonds.push([oIdx, term[idx].i, 1]);
+        });
+        for (let k = oIndicesAll.length; k < term.length; k++) {
+          bonds.push([mCations[k % mCations.length], term[k].i, 1]);
+        }
+        return { atoms, bonds };
+      }
+      if (xCenters.length >= 1) {
+        // Oxosalt: e.g. K2Cr2O7, K2Cr2O6, KMnO4, Na2SO4, CaCO3, Cu(NO3)2, Al(NO3)3, Al2(SO4)3, NaHCO3
+        let oCursor = 0;
+        const attachedToM = new Set();
+        const isDichromate = (xCenters.length % 2 === 0) && oIndicesAll.length >= xCenters.length * 2.5 && xCenters.some(i => atoms[i] === 24 || atoms[i] === 16 || atoms[i] === 15);
+        if (isDichromate) {
+          for (let p = 0; p + 1 < xCenters.length; p += 2) {
+            if (oCursor < oIndicesAll.length) {
+              const bridgeO = oIndicesAll[oCursor++];
+              bonds.push([xCenters[p], bridgeO, 1], [bridgeO, xCenters[p + 1], 1]);
+            }
+          }
+        }
+        const startCursor = oCursor;
+        const perCenterOs = xCenters.map(() => []);
+        while (oCursor < oIndicesAll.length) {
+          const ci = (oCursor - startCursor) % xCenters.length;
+          perCenterOs[ci].push(oIndicesAll[oCursor++]);
+        }
+        // Attach H (e.g. NaHCO3, KHSO4) to separate oxygens
+        const allFlatOs = perCenterOs.flat();
+        let hIdx = 0;
+        while (hIdx < term.length && hIdx < allFlatOs.length) {
+          const oIdx = allFlatOs[hIdx++];
+          bonds.push([oIdx, term[hIdx - 1].i, 1]);
+          attachedToM.add(oIdx);
+        }
+        // Ensure EVERY oxoanion center connects to a metal cation AND EVERY metal cation connects to an oxygen
+        const mConnected = new Set();
+        xCenters.forEach((_, ci) => {
+          const os = perCenterOs[ci];
+          if (!os.length) return;
+          const mIdx = ci % mCations.length;
+          const oTarget = os.find(o => !attachedToM.has(o)) ?? os[0];
+          bonds.push([mCations[mIdx], oTarget, 1]);
+          attachedToM.add(oTarget);
+          mConnected.add(mIdx);
+          // Bridge multi-cation/multi-anion salts (e.g. Al2(SO4)3, Li2N2O2) into a single connected graph
+          if (mCations.length >= 2 && !isDichromate && ci + 1 < xCenters.length) {
+            const mNext = (ci + 1) % mCations.length;
+            const oTarget2 = os.find(o => !attachedToM.has(o)) ?? os[0];
+            bonds.push([mCations[mNext], oTarget2, 1]);
+            attachedToM.add(oTarget2);
+            mConnected.add(mNext);
+          } else if (mCations.length >= 2 && xCenters.length > mCations.length && ci === xCenters.length - 1 && os.length >= 2) {
+            const mNext = (ci + 1) % mCations.length;
+            const oTarget2 = os.find(o => !attachedToM.has(o)) ?? os[1];
+            bonds.push([mCations[mNext], oTarget2, 1]);
+            attachedToM.add(oTarget2);
+            mConnected.add(mNext);
+          }
+        });
+        let flatPos = hIdx;
+        for (let mIdx = 0; mIdx < mCations.length; mIdx++) {
+          if (mConnected.has(mIdx) || !allFlatOs.length) continue;
+          const oIdx = allFlatOs[flatPos % allFlatOs.length];
+          bonds.push([mCations[mIdx], oIdx, 1]);
+          attachedToM.add(oIdx);
+          flatPos++;
+        }
+        // Connect each oxo-center X to its oxygens (single if attached to M/H, double if terminal =O and within valence)
+        xCenters.forEach((xIdx, ci) => {
+          const xZ = atoms[xIdx];
+          const maxV = (xZ === 24 || xZ === 16 || xZ === 34 || xZ === 42 || xZ === 74) ? 6 : (xZ === 25 || xZ === 17 || xZ === 35 || xZ === 53 ? 7 : (xZ === 15 || xZ === 7 || xZ === 23 || xZ === 33 ? 5 : 4));
+          let usedV = isDichromate ? 1 : 0;
+          const os = perCenterOs[ci];
+          os.forEach((oIdx, oi) => {
+            const remOs = os.length - oi - 1;
+            const isBridgedToMH = attachedToM.has(oIdx);
+            const ord = (!isBridgedToMH && usedV + 2 + remOs <= maxV) ? 2 : 1;
+            bonds.push([xIdx, oIdx, ord]);
+            usedV += ord;
+          });
+        });
+        return { atoms, bonds };
+      }
+    }
+
+    const center = heavy[0].i;
+    for (let k = 1; k < heavy.length; k++) {
+      let ord = 1;
+      if (atoms[center] === 6 && atoms[heavy[k].i] === 8 && heavy.length <= 3) ord = 2;
+      bonds.push([center, heavy[k].i, ord]);
+    }
+    const hHosts = heavy.filter(a => !HALOGENS.has(a.z));
+    term.forEach((t, idx) => {
+      const host = hHosts.length ? hHosts[idx % hHosts.length].i : center;
+      bonds.push([host, t.i, 1]);
+    });
+    return { atoms, bonds };
+  }
+
+  function layout3D(atomsZ, bonds) {
+    const n = atomsZ.length;
+    if (n === 0) return { atoms: [], bonds: [] };
+    if (n === 1) return { atoms: [[atomsZ[0], 0, 0, 0]], bonds: [] };
+    if (n === 2) {
+      return { atoms: [[atomsZ[0], -0.75, 0, 0], [atomsZ[1], 0.75, 0, 0]], bonds };
+    }
+
+    // Build adjacency
+    const adj = Array.from({ length: n }, () => []);
+    bonds.forEach(([u, v]) => {
+      if (u < n && v < n) { adj[u].push(v); adj[v].push(u); }
+    });
+
+    // Extended BFS zigzag tetrahedral initialization (prevents long chains from collapsing into a ball)
+    const pos = Array.from({ length: n }, () => [0, 0, 0]);
+    const visited = new Uint8Array(n);
+    const parent = new Int32Array(n).fill(-1);
+    const depth = new Int32Array(n).fill(0);
+    const childDirs = [
+      [0.88, 0.42, 0.22], [0.88, -0.42, -0.22],
+      [-0.25, 0.85, -0.46], [-0.25, -0.85, 0.46],
+      [0.35, -0.35, 0.87], [-0.35, 0.35, -0.87]
+    ];
+    for (let root = 0; root < n; root++) {
+      if (visited[root]) continue;
+      const q = [root];
+      visited[root] = 1;
+      if (root > 0) pos[root] = [root * 1.5, 0, 0];
+      while (q.length) {
+        const u = q.shift();
+        const nbrs = adj[u].filter(v => !visited[v]);
+        // Heavy neighbors first so backbone extends cleanly along X-zigzag
+        nbrs.sort((a, b) => (atomsZ[a] === 1 ? 1 : 0) - (atomsZ[b] === 1 ? 1 : 0));
+        let hSlot = 0, heavySlot = 0;
+        nbrs.forEach(v => {
+          visited[v] = 1;
+          parent[v] = u;
+          depth[v] = depth[u] + 1;
+          q.push(v);
+          const len = atomsZ[v] === 1 ? 1.12 : 1.48;
+          if (atomsZ[v] !== 1 && heavySlot === 0) {
+            heavySlot++;
+            const sign = (depth[v] % 2 === 0) ? 1 : -1;
+            const zSign = (depth[v] % 3 === 0) ? 0.25 : -0.18;
+            pos[v] = [pos[u][0] + len * 0.84, pos[u][1] + sign * len * 0.50, pos[u][2] + zSign * len];
+          } else {
+            const idx = atomsZ[v] !== 1 ? (heavySlot++ + 1) : (hSlot++ + 2);
+            const d = childDirs[(idx + depth[u]) % childDirs.length];
+            const j = ((v % 7) - 3) * 0.025;
+            pos[v] = [pos[u][0] + d[0] * len + j, pos[u][1] + d[1] * len - j, pos[u][2] + d[2] * len + j * 0.5];
+          }
+        });
+      }
+    }
+
+    // Force-directed 3D relaxation (spring bonds + short-range steric repulsion)
+    const bondedSet = new Set();
+    bonds.forEach(([u, v]) => {
+      const a = Math.min(u, v), b = Math.max(u, v);
+      bondedSet.add(a * n + b);
+    });
+    const restLen = 1.45;
+    for (let iter = 0; iter < 140; iter++) {
+      const forces = Array.from({ length: n }, () => [0, 0, 0]);
+      // Short-range non-bonded repulsion (skip directly bonded pairs so C-C bonds never over-stretch)
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          if (bondedSet.has(i * n + j)) continue;
+          const dx = pos[i][0] - pos[j][0];
+          const dy = pos[i][1] - pos[j][1];
+          const dz = pos[i][2] - pos[j][2];
+          const d2 = dx * dx + dy * dy + dz * dz + 0.04;
+          if (d2 > 9.0) continue;
+          const d = Math.sqrt(d2);
+          const f = 0.62 / d2;
+          const fx = (dx / d) * f, fy = (dy / d) * f, fz = (dz / d) * f;
+          forces[i][0] += fx; forces[i][1] += fy; forces[i][2] += fz;
+          forces[j][0] -= fx; forces[j][1] -= fy; forces[j][2] -= fz;
+        }
+      }
+      // Bond springs
+      bonds.forEach(([u, v, ord]) => {
+        if (u >= n || v >= n) return;
+        const target = ord >= 2 ? 1.25 : (atomsZ[u] === 1 || atomsZ[v] === 1 ? 1.12 : restLen);
+        const dx = pos[v][0] - pos[u][0];
+        const dy = pos[v][1] - pos[u][1];
+        const dz = pos[v][2] - pos[u][2];
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.001;
+        const f = (d - target) * 0.80;
+        const fx = (dx / d) * f, fy = (dy / d) * f, fz = (dz / d) * f;
+        forces[u][0] += fx; forces[u][1] += fy; forces[u][2] += fz;
+        forces[v][0] -= fx; forces[v][1] -= fy; forces[v][2] -= fz;
+      });
+      const step = 0.25 * (1 - iter / 180);
+      for (let i = 0; i < n; i++) {
+        pos[i][0] += Math.max(-0.4, Math.min(0.4, forces[i][0] * step));
+        pos[i][1] += Math.max(-0.4, Math.min(0.4, forces[i][1] * step));
+        pos[i][2] += Math.max(-0.4, Math.min(0.4, forces[i][2] * step));
+      }
+    }
+
+    // Center at (0,0,0)
+    const mean = [0, 0, 0];
+    pos.forEach(p => { mean[0] += p[0]; mean[1] += p[1]; mean[2] += p[2]; });
+    mean[0] /= n; mean[1] /= n; mean[2] /= n;
+    return {
+      atoms: atomsZ.map((z, i) => [z, +(pos[i][0] - mean[0]).toFixed(3), +(pos[i][1] - mean[1]).toFixed(3), +(pos[i][2] - mean[2]).toFixed(3)]),
+      bonds
+    };
+  }
+
+  function createEngine(elements, speciesList, curatedList) {
+    const byZ = new Map(elements.map(e => [e.z, e]));
+    const bySym = new Map(elements.map(e => [e.sym, e]));
+    const byID = new Map(speciesList.map(s => [s.id, s]));
+
+    // Ensure every species has numeric counts
+    speciesList.forEach(s => {
+      const c = {};
+      Object.entries(s.counts || {}).forEach(([k, v]) => { c[Number(k)] = v; });
+      s.elementCounts = c;
+    });
+
+    function materializeSpecies(sp) {
+      if (sp.atoms && sp.atoms.length) return sp;
+      if (sp._graph) {
+        const built = layout3D(sp._graph.atoms, sp._graph.bonds);
+        sp.atoms = built.atoms;
+        sp.bonds = built.bonds;
+      } else {
+        const g = autoBondFromCounts(sp.elementCounts, byZ);
+        const built = g._preset3D ? g._preset3D : layout3D(g.atoms, g.bonds);
+        sp.atoms = built.atoms;
+        sp.bonds = built.bonds;
+      }
+      return sp;
+    }
+
+    function buildFromAtoms(atomsZ) {
+      const counts = {};
+      atomsZ.forEach(z => { counts[z] = (counts[z] || 0) + 1; });
+      const existing = speciesList.find(s => countsEqual(s.elementCounts, counts));
+      if (existing) {
+        const copy = JSON.parse(JSON.stringify(existing));
+        return copy;
+      }
+      const pretty = formatFormula(counts, byZ);
+      const g = autoBondFromCounts(counts, byZ);
+      const built = g._preset3D ? g._preset3D : layout3D(g.atoms, g.bonds);
+      return { formula: pretty, name: `${atomsZ.length} atoms`, atoms: built.atoms, bonds: built.bonds, elementCounts: counts };
+    }
+
+    // ---------- Formula Parser ----------
+    function parseFormulaCounts(raw) {
+      const cleaned = normSub(raw).replace(/[\s\-=≡#·]/g, "");
+      if (!cleaned) return null;
+      let idx = 0;
+      function parseNumber() {
+        let s = "";
+        while (idx < cleaned.length && /\d/.test(cleaned[idx])) s += cleaned[idx++];
+        return s ? parseInt(s, 10) : 1;
+      }
+      function parseGroup() {
+        const counts = {};
+        while (idx < cleaned.length) {
+          const c = cleaned[idx];
+          if (c === ")" || c === "]") { idx++; break; }
+          if (c === "(" || c === "[") {
+            idx++;
+            const inner = parseGroup();
+            if (!inner) return null;
+            const mult = parseNumber();
+            for (const [z, cnt] of Object.entries(inner)) counts[z] = (counts[z] || 0) + cnt * mult;
+            continue;
+          }
+          if (!/[A-Z]/.test(c)) return null;
+          let sym = c; idx++;
+          if (idx < cleaned.length && /[a-z]/.test(cleaned[idx])) sym += cleaned[idx++];
+          const el = bySym.get(sym);
+          if (!el) return null;
+          const cnt = parseNumber();
+          counts[el.z] = (counts[el.z] || 0) + cnt;
+        }
+        return counts;
+      }
+      const res = parseGroup();
+      if (!res || idx !== cleaned.length || Object.keys(res).length === 0) return null;
+      return res;
+    }
+
+    // ---------- IUPAC Parser ----------
+    function normalizeIUPACInput(raw) {
+      let s = raw.trim().toLowerCase();
+      if (!s) return "";
+      s = s.replace(/\s*,\s*/g, ",").replace(/\s*-\s*/g, "-").replace(/\s+/g, " ");
+      s = s.replace(/flouro/g, "fluoro").replace(/floro/g, "fluoro").replace(/fluro/g, "fluoro")
+        .replace(/flour/g, "fluor").replace(/sulfer/g, "sulfur").replace(/sulph/g, "sulf")
+        .replace(/aluminium/g, "aluminum").replace(/caesium/g, "cesium");
+      return s;
+    }
+
+    function buildEsterGraph(acidC, alcC) {
+      const atoms = [], bonds = [];
+      for (let i = 0; i < acidC - 1; i++) {
+        atoms.push(6);
+        if (i > 0) bonds.push([i - 1, i, 1]);
+      }
+      const cCarb = atoms.length; atoms.push(6);
+      if (acidC > 1) bonds.push([acidC - 2, cCarb, 1]);
+      const oDbl = atoms.length; atoms.push(8); bonds.push([cCarb, oDbl, 2]);
+      const oBridge = atoms.length; atoms.push(8); bonds.push([cCarb, oBridge, 1]);
+      const alcIdx = [];
+      for (let i = 0; i < alcC; i++) {
+        const idx = atoms.length; atoms.push(6); alcIdx.push(idx);
+        bonds.push([i === 0 ? oBridge : alcIdx[i - 1], idx, 1]);
+      }
+      const attachH = (cIdx, cnt) => {
+        for (let k = 0; k < cnt; k++) { const h = atoms.length; atoms.push(1); bonds.push([cIdx, h, 1]); }
+      };
+      if (acidC === 1) attachH(cCarb, 1);
+      else for (let i = 0; i < acidC - 1; i++) attachH(i, i === 0 ? 3 : 2);
+      alcIdx.forEach((cIdx, i) => attachH(cIdx, alcC === 1 ? 3 : (i === alcIdx.length - 1 ? 3 : 2)));
+      return { atoms, bonds };
+    }
+
+    function buildAliphaticGraph(opts) {
+      const { baseC, dblBonds, trpBonds, alkylBranches, halogenBranches, funcLocant, isAcid, isAlcohol, isAldehyde, isKetone, isAmine } = opts;
+      const atoms = [], bonds = [], used = {};
+      const addAtom = z => { const i = atoms.length; atoms.push(z); used[i] = 0; return i; };
+      const addBond = (u, v, ord) => { bonds.push([u, v, ord]); used[u] = (used[u] || 0) + ord; used[v] = (used[v] || 0) + ord; };
+
+      const backbone = [];
+      const multiStart = (funcLocant && funcLocant >= 1 && funcLocant < baseC) ? funcLocant - 1 : 0;
+      for (let i = 0; i < baseC; i++) {
+        const c = addAtom(6);
+        backbone.push(c);
+        if (i > 0) {
+          const isM = (i - 1 === multiStart);
+          const ord = (isM && dblBonds === 1) ? 2 : ((isM && trpBonds === 1) ? 3 : 1);
+          addBond(backbone[i - 1], c, ord);
+        }
+      }
+      const targetCarbon = (loc, fallback) => {
+        if (loc && loc >= 1 && loc <= backbone.length) {
+          const cand = backbone[loc - 1];
+          if ((4 - (used[cand] || 0)) >= 1) return cand;
+        }
+        return fallback;
+      };
+      if (isAcid && backbone.length) {
+        const cT = backbone[backbone.length - 1];
+        const o1 = addAtom(8), o2 = addAtom(8), h = addAtom(1);
+        addBond(cT, o1, 2); addBond(cT, o2, 1); addBond(o2, h, 1);
+      } else if (isAldehyde && backbone.length) {
+        const o = addAtom(8); addBond(backbone[backbone.length - 1], o, 2);
+      } else if (isKetone && backbone.length) {
+        const t = targetCarbon(funcLocant, backbone[Math.min(1, backbone.length - 1)]);
+        if (t !== undefined) { const o = addAtom(8); addBond(t, o, 2); }
+      } else if (isAlcohol && backbone.length) {
+        const t = targetCarbon(funcLocant, backbone[backbone.length - 1]);
+        if (t !== undefined) { const o = addAtom(8), h = addAtom(1); addBond(t, o, 1); addBond(o, h, 1); }
+      } else if (isAmine && backbone.length) {
+        const t = targetCarbon(funcLocant, backbone[backbone.length - 1]);
+        if (t !== undefined) { const n = addAtom(7), h1 = addAtom(1), h2 = addAtom(1); addBond(t, n, 1); addBond(n, h1, 1); addBond(n, h2, 1); }
+      }
+      for (const [bLen, loc] of alkylBranches) {
+        const fb = backbone.find(c => (4 - (used[c] || 0)) >= 1 && c !== backbone[0]) ?? backbone.find(c => (4 - (used[c] || 0)) >= 1);
+        const host = targetCarbon(loc, fb);
+        if (host !== undefined) {
+          let prev = host;
+          for (let k = 0; k < bLen; k++) { const bc = addAtom(6); addBond(prev, bc, 1); prev = bc; }
+        }
+      }
+      halogenBranches.forEach(([hz, loc], idx) => {
+        const start = backbone.length ? idx % backbone.length : 0;
+        const rotated = backbone.slice(start).concat(backbone.slice(0, start));
+        const fb = rotated.find(c => (4 - (used[c] || 0)) >= 1);
+        const host = targetCarbon(loc, fb);
+        if (host !== undefined) { const ha = addAtom(hz); addBond(host, ha, 1); }
+      });
+      const carbons = atoms.map((z, i) => z === 6 ? i : -1).filter(i => i >= 0);
+      for (const c of carbons) {
+        const rem = Math.max(0, 4 - (used[c] || 0));
+        for (let k = 0; k < rem; k++) { const h = addAtom(1); addBond(c, h, 1); }
+      }
+      return { atoms, bonds };
+    }
+
+    function parseIUPAC(raw) {
+      const trimmed = normalizeIUPACInput(raw);
+      if (!trimmed || !/[a-z]/.test(trimmed)) return null;
+
+      // 1. Pure element name
+      const elMatch = elements.find(e => e.name.toLowerCase() === trimmed);
+      if (elMatch) {
+        return materializeSpecies({
+          id: `el_${elMatch.sym}`, formula: elMatch.sym, name: elMatch.name, sub: "",
+          aliases: [trimmed], elementCounts: { [elMatch.z]: 1 }
+        });
+      }
+
+      // 2. Inorganic acids
+      if (trimmed.endsWith(" acid")) {
+        const acidTable = {
+          "hydrofluoric acid": ["HF", { 1: 1, 9: 1 }],
+          "hydrochloric acid": ["HCl", { 1: 1, 17: 1 }],
+          "hydrobromic acid": ["HBr", { 1: 1, 35: 1 }],
+          "hydroiodic acid": ["HI", { 1: 1, 53: 1 }],
+          "hydrocyanic acid": ["HCN", { 1: 1, 6: 1, 7: 1 }],
+          "hydrosulfuric acid": ["H₂S", { 1: 2, 16: 1 }],
+          "hypochlorous acid": ["HClO", { 1: 1, 17: 1, 8: 1 }],
+          "chlorous acid": ["HClO₂", { 1: 1, 17: 1, 8: 2 }],
+          "chloric acid": ["HClO₃", { 1: 1, 17: 1, 8: 3 }],
+          "perchloric acid": ["HClO₄", { 1: 1, 17: 1, 8: 4 }],
+          "nitrous acid": ["HNO₂", { 1: 1, 7: 1, 8: 2 }],
+          "nitric acid": ["HNO₃", { 1: 1, 7: 1, 8: 3 }],
+          "sulfurous acid": ["H₂SO₃", { 1: 2, 16: 1, 8: 3 }],
+          "sulfuric acid": ["H₂SO₄", { 1: 2, 16: 1, 8: 4 }],
+          "phosphorous acid": ["H₃PO₃", { 1: 3, 15: 1, 8: 3 }],
+          "phosphoric acid": ["H₃PO₄", { 1: 3, 15: 1, 8: 4 }],
+          "carbonic acid": ["H₂CO₃", { 1: 2, 6: 1, 8: 3 }],
+          "boric acid": ["H₃BO₃", { 1: 3, 5: 1, 8: 3 }],
+          "chromic acid": ["H₂CrO₄", { 1: 2, 24: 1, 8: 4 }],
+          "dichromic acid": ["H₂Cr₂O₇", { 1: 2, 24: 2, 8: 7 }],
+          "permanganic acid": ["HMnO₄", { 1: 1, 25: 1, 8: 4 }],
+          "oxalic acid": ["H₂C₂O₄", { 1: 2, 6: 2, 8: 4 }],
+          "ethanedioic acid": ["H₂C₂O₄", { 1: 2, 6: 2, 8: 4 }]
+        };
+        if (acidTable[trimmed]) {
+          const [f, c] = acidTable[trimmed];
+          const title = raw.trim().replace(/\b\w/g, m => m.toUpperCase());
+          return materializeSpecies({ id: `iupac_${f}`, formula: f, name: title, sub: "", aliases: [trimmed], elementCounts: c });
+        }
+      }
+
+      // 3. Inorganic salts & binary covalent
+      if (trimmed === "iron(ii,iii) oxide" || trimmed === "iron(ii,iii)oxide") {
+        return materializeSpecies({ id: "iupac_Fe3O4", formula: "Fe₃O₄", name: "Iron(II,III) Oxide", sub: "Magnetite", aliases: [trimmed], elementCounts: { 26: 3, 8: 4 } });
+      }
+      let norm = trimmed.replace(/\s+\(/g, "(")
+        .replace(/ dihydrogen /g, " dihydrogen_")
+        .replace(/ hydrogen /g, " hydrogen_");
+      const words = norm.split(/\s+/).filter(Boolean);
+      if (words.length === 2) {
+        const prefixes = [["deca", 10], ["dec", 10], ["nona", 9], ["non", 9], ["octa", 8], ["oct", 8], ["hepta", 7], ["hept", 7], ["hexa", 6], ["hex", 6], ["penta", 5], ["pent", 5], ["tetra", 4], ["tet", 4], ["tri", 3], ["di", 2], ["mono", 1], ["mon", 1]];
+        const stripP = w => {
+          for (const [p, n] of prefixes) if (w.startsWith(p) && w.length > p.length + 2) return [n, w.slice(p.length)];
+          return [null, w];
+        };
+        let catWord = words[0], expOx = null;
+        for (const [rom, val] of [["(viii)", 8], ["(vii)", 7], ["(vi)", 6], ["(iv)", 4], ["(v)", 5], ["(iii)", 3], ["(ii)", 2], ["(i)", 1]]) {
+          if (catWord.endsWith(rom)) { expOx = val; catWord = catWord.slice(0, -rom.length); break; }
+        }
+        const triv = { ferrous: [26, 2], ferric: [26, 3], cuprous: [29, 1], cupric: [29, 2], stannous: [50, 2], stannic: [50, 4], plumbous: [82, 2], plumbic: [82, 4] };
+        const [catMult, catBase] = stripP(catWord);
+        const wholeAn = new Set(["dichromate", "disulfate", "dihydrogen_phosphate", "diphosphate"]);
+        const [anMult, anBase] = wholeAn.has(words[1]) ? [null, words[1]] : stripP(words[1]);
+
+        let catCounts = null, catDefOx = 1;
+        if (catBase === "ammonium") { catCounts = { 7: 1, 1: 4 }; catDefOx = 1; }
+        else if (catBase === "hydronium") { catCounts = { 1: 3, 8: 1 }; catDefOx = 1; }
+        else if (triv[catBase]) { const [z, ox] = triv[catBase]; catCounts = { [z]: 1 }; catDefOx = ox; }
+        else {
+          const el = elements.find(e => e.name.toLowerCase() === catBase);
+          if (el) { catCounts = { [el.z]: 1 }; catDefOx = Math.max(1, el.val || 1); }
+        }
+        const anions = {
+          oxide: [{ 8: 1 }, 2], peroxide: [{ 8: 2 }, 2], fluoride: [{ 9: 1 }, 1], chloride: [{ 17: 1 }, 1],
+          bromide: [{ 35: 1 }, 1], iodide: [{ 53: 1 }, 1], hydride: [{ 1: 1 }, 1], sulfide: [{ 16: 1 }, 2],
+          nitride: [{ 7: 1 }, 3], phosphide: [{ 15: 1 }, 3], carbide: [{ 6: 1 }, 4], hydroxide: [{ 8: 1, 1: 1 }, 1],
+          cyanide: [{ 6: 1, 7: 1 }, 1], nitrate: [{ 7: 1, 8: 3 }, 1], nitrite: [{ 7: 1, 8: 2 }, 1],
+          sulfate: [{ 16: 1, 8: 4 }, 2], sulfite: [{ 16: 1, 8: 3 }, 2], hydrogen_sulfate: [{ 1: 1, 16: 1, 8: 4 }, 1],
+          bisulfate: [{ 1: 1, 16: 1, 8: 4 }, 1], carbonate: [{ 6: 1, 8: 3 }, 2],
+          hydrogen_carbonate: [{ 1: 1, 6: 1, 8: 3 }, 1], bicarbonate: [{ 1: 1, 6: 1, 8: 3 }, 1],
+          phosphate: [{ 15: 1, 8: 4 }, 3], hydrogen_phosphate: [{ 1: 1, 15: 1, 8: 4 }, 2],
+          dihydrogen_phosphate: [{ 1: 2, 15: 1, 8: 4 }, 1], permanganate: [{ 25: 1, 8: 4 }, 1],
+          chromate: [{ 24: 1, 8: 4 }, 2], dichromate: [{ 24: 2, 8: 7 }, 2], oxalate: [{ 6: 2, 8: 4 }, 2],
+          acetate: [{ 6: 2, 1: 3, 8: 2 }, 1], ethanoate: [{ 6: 2, 1: 3, 8: 2 }, 1]
+        };
+        if (catCounts && anions[anBase]) {
+          const [anCounts, anCharge] = anions[anBase];
+          let cCount, aCount;
+          if (anMult !== null) {
+            cCount = (catMult === null && anCharge === 2 && anMult * anCharge > 8) ? anCharge : (catMult ?? 1);
+            aCount = anMult;
+          } else {
+            const ox = expOx ?? catDefOx;
+            const g = gcd(ox, anCharge);
+            cCount = anCharge / g; aCount = ox / g;
+          }
+          const counts = {};
+          for (const [z, cnt] of Object.entries(catCounts)) counts[z] = (counts[z] || 0) + cnt * cCount;
+          for (const [z, cnt] of Object.entries(anCounts)) counts[z] = (counts[z] || 0) + cnt * aCount;
+          const pretty = formatFormula(counts, byZ);
+          const title = raw.trim().replace(/\b\w/g, m => m.toUpperCase());
+          return materializeSpecies({ id: `iupac_${pretty}`, formula: pretty, name: title, sub: "", aliases: [trimmed], elementCounts: counts });
+        }
+      }
+
+      // 4. Organic Esters
+      if (words.length === 2 && (words[1].endsWith("oate") || words[1].endsWith("ate"))) {
+        const alkylMap = { methyl: 1, ethyl: 2, propyl: 3, isopropyl: 3, butyl: 4, isobutyl: 4, "tert-butyl": 4, pentyl: 5, hexyl: 6, heptyl: 7, octyl: 8 };
+        const alcC = alkylMap[words[0]];
+        if (alcC) {
+          const trivEst = { formate: 1, acetate: 2, propionate: 3, butyrate: 4, valerate: 5, caproate: 6 };
+          let acidC = trivEst[words[1]];
+          if (!acidC && words[1].endsWith("oate")) {
+            let stem = words[1].slice(0, -4);
+            if (stem.endsWith("an")) stem = stem.slice(0, -2);
+            const roots = { meth: 1, eth: 2, prop: 3, but: 4, pent: 5, hex: 6, hept: 7, oct: 8, non: 9, dec: 10, undec: 11, dodec: 12 };
+            acidC = roots[stem];
+          }
+          if (acidC) {
+            const totalC = acidC + alcC, totalH = 2 * totalC;
+            const counts = { 6: totalC, 1: totalH, 8: 2 };
+            const pretty = formatFormula(counts, byZ);
+            const title = raw.trim().replace(/\b\w/g, m => m.toUpperCase());
+            return materializeSpecies({
+              id: `iupac_ester_${acidC}_${alcC}`, formula: pretty, name: title, sub: "", aliases: [trimmed],
+              elementCounts: counts, _graph: buildEsterGraph(acidC, alcC)
+            });
+          }
+          // Substituted esters: e.g. "ethyl 2-methylpropanoate", "methyl 4-chlorobenzoate"
+          const acidName = words[1].endsWith("oate")
+            ? words[1].slice(0, -4) + "oic acid"
+            : words[1].slice(0, -3) + "ic acid";
+          const acidSp = parseIUPAC(acidName);
+          if (acidSp && acidSp.elementCounts) {
+            const counts = Object.assign({}, acidSp.elementCounts);
+            counts[6] = (counts[6] || 0) + alcC;
+            counts[1] = (counts[1] || 0) + 2 * alcC;
+            const pretty = formatFormula(counts, byZ);
+            const title = raw.trim().replace(/\b\w/g, m => m.toUpperCase());
+            return materializeSpecies({ id: `iupac_${pretty}`, formula: pretty, name: title, sub: "", aliases: [trimmed], elementCounts: counts });
+          }
+        }
+      }
+
+      // 5. Aromatic IUPAC
+      const polyArom = {
+        naphthalene: ["C₁₀H₈", { 6: 10, 1: 8 }], anthracene: ["C₁₄H₁₀", { 6: 14, 1: 10 }],
+        phenanthrene: ["C₁₄H₁₀", { 6: 14, 1: 10 }], biphenyl: ["C₁₂H₁₀", { 6: 12, 1: 10 }],
+        xylene: ["C₈H₁₀", { 6: 8, 1: 10 }], "o-xylene": ["C₈H₁₀", { 6: 8, 1: 10 }],
+        "m-xylene": ["C₈H₁₀", { 6: 8, 1: 10 }], "p-xylene": ["C₈H₁₀", { 6: 8, 1: 10 }],
+        tetrahydrofuran: ["C₄H₈O", { 6: 4, 1: 8, 8: 1 }], thf: ["C₄H₈O", { 6: 4, 1: 8, 8: 1 }],
+        furan: ["C₄H₄O", { 6: 4, 1: 4, 8: 1 }]
+      };
+      if (polyArom[trimmed]) {
+        const [f, c] = polyArom[trimmed];
+        const title = raw.trim().replace(/\b\w/g, m => m.toUpperCase());
+        return materializeSpecies({ id: `iupac_${f}`, formula: f, name: title, sub: "", aliases: [trimmed], elementCounts: c });
+      }
+      {
+        let s = trimmed.replace(/\b\d+(,\d+)*-/g, "").replace(/-\d+(,\d+)*-/g, "").replace(/[-\s]/g, "");
+        const cores = [
+          ["benzenecarboxylicacid", { 6: 7, 1: 6, 8: 2 }], ["benzoicacid", { 6: 7, 1: 6, 8: 2 }],
+          ["benzaldehyde", { 6: 7, 1: 6, 8: 1 }], ["benzene", { 6: 6, 1: 6 }],
+          ["toluene", { 6: 7, 1: 8 }], ["phenol", { 6: 6, 1: 6, 8: 1 }],
+          ["aniline", { 6: 6, 1: 7, 7: 1 }], ["styrene", { 6: 8, 1: 8 }], ["anisole", { 6: 7, 1: 8, 8: 1 }]
+        ];
+        const core = cores.find(([suf]) => s.endsWith(suf));
+        if (core) {
+          let prefix = s.slice(0, -core[0].length);
+          const counts = { ...core[1] };
+          const mults = [["hexa", 6], ["penta", 5], ["tetra", 4], ["tri", 3], ["di", 2]];
+          const subs = [
+            ["methyl", m => { counts[6] = (counts[6] || 0) + m; counts[1] = (counts[1] || 0) + 2 * m; }],
+            ["ethyl", m => { counts[6] = (counts[6] || 0) + 2 * m; counts[1] = (counts[1] || 0) + 4 * m; }],
+            ["fluoro", m => { counts[9] = (counts[9] || 0) + m; counts[1] = (counts[1] || 0) - m; }],
+            ["chloro", m => { counts[17] = (counts[17] || 0) + m; counts[1] = (counts[1] || 0) - m; }],
+            ["bromo", m => { counts[35] = (counts[35] || 0) + m; counts[1] = (counts[1] || 0) - m; }],
+            ["iodo", m => { counts[53] = (counts[53] || 0) + m; counts[1] = (counts[1] || 0) - m; }],
+            ["hydroxy", m => { counts[8] = (counts[8] || 0) + m; }],
+            ["amino", m => { counts[7] = (counts[7] || 0) + m; counts[1] = (counts[1] || 0) + m; }],
+            ["nitro", m => { counts[7] = (counts[7] || 0) + m; counts[8] = (counts[8] || 0) + 2 * m; counts[1] = (counts[1] || 0) - m; }],
+            ["methoxy", m => { counts[6] = (counts[6] || 0) + m; counts[1] = (counts[1] || 0) + 2 * m; counts[8] = (counts[8] || 0) + m; }]
+          ];
+          let ok = true;
+          while (prefix.length) {
+            let hit = false;
+            for (const [sub, apply] of subs) {
+              let mult = 1;
+              for (const [mp, mv] of mults) {
+                if (prefix.startsWith(mp + sub)) { prefix = prefix.slice((mp + sub).length); mult = mv; hit = true; break; }
+              }
+              if (!hit && prefix.startsWith(sub)) { prefix = prefix.slice(sub.length); hit = true; }
+              if (hit) { apply(mult); break; }
+            }
+            if (!hit) { ok = false; break; }
+          }
+          if (ok && (counts[1] || 0) >= 0) {
+            const pretty = formatFormula(counts, byZ);
+            const title = raw.trim().replace(/\b\w/g, m => m.toUpperCase());
+            return materializeSpecies({ id: `iupac_${pretty}`, formula: pretty, name: title, sub: "", aliases: [trimmed], elementCounts: counts });
+          }
+        }
+      }
+
+      // 6. Aliphatic Organic IUPAC
+      const trivAlip = {
+        fluoroform: ["CHF₃", { 6: 1, 1: 1, 9: 3 }], chloroform: ["CHCl₃", { 6: 1, 1: 1, 17: 3 }],
+        bromoform: ["CHBr₃", { 6: 1, 1: 1, 35: 3 }], iodoform: ["CHI₃", { 6: 1, 1: 1, 53: 3 }],
+        "carbon tetrachloride": ["CCl₄", { 6: 1, 17: 4 }], isobutane: ["C₄H₁₀", { 6: 4, 1: 10 }],
+        isopentane: ["C₅H₁₂", { 6: 5, 1: 12 }], neopentane: ["C₅H₁₂", { 6: 5, 1: 12 }],
+        acetylene: ["C₂H₂", { 6: 2, 1: 2 }], ethylene: ["C₂H₄", { 6: 2, 1: 4 }],
+        propylene: ["C₃H₆", { 6: 3, 1: 6 }], isoprene: ["C₅H₈", { 6: 5, 1: 8 }],
+        formaldehyde: ["CH₂O", { 6: 1, 1: 2, 8: 1 }], acetaldehyde: ["C₂H₄O", { 6: 2, 1: 4, 8: 1 }],
+        acetone: ["C₃H₆O", { 6: 3, 1: 6, 8: 1 }], "formic acid": ["HCOOH", { 6: 1, 1: 2, 8: 2 }],
+        "acetic acid": ["CH₃COOH", { 6: 2, 1: 4, 8: 2 }], "propionic acid": ["C₃H₆O₂", { 6: 3, 1: 6, 8: 2 }],
+        isopropanol: ["C₃H₈O", { 6: 3, 1: 8, 8: 1 }], "isopropyl alcohol": ["C₃H₈O", { 6: 3, 1: 8, 8: 1 }],
+        isobutanol: ["C₄H₁₀O", { 6: 4, 1: 10, 8: 1 }], "sec-butanol": ["C₄H₁₀O", { 6: 4, 1: 10, 8: 1 }],
+        "tert-butanol": ["C₄H₁₀O", { 6: 4, 1: 10, 8: 1 }], sugar: ["C₁₂H₂₂O₁₁", { 6: 12, 1: 22, 8: 11 }],
+        methylamine: ["CH₅N", { 6: 1, 1: 5, 7: 1 }], ethylamine: ["C₂H₇N", { 6: 2, 1: 7, 7: 1 }],
+        propylamine: ["C₃H₉N", { 6: 3, 1: 9, 7: 1 }], butylamine: ["C₄H₁₁N", { 6: 4, 1: 11, 7: 1 }],
+        pentylamine: ["C₅H₁₃N", { 6: 5, 1: 13, 7: 1 }], hexylamine: ["C₆H₁₅N", { 6: 6, 1: 15, 7: 1 }],
+        dimethylamine: ["C₂H₇N", { 6: 2, 1: 7, 7: 1 }], diethylamine: ["C₄H₁₁N", { 6: 4, 1: 11, 7: 1 }],
+        trimethylamine: ["C₃H₉N", { 6: 3, 1: 9, 7: 1 }], triethylamine: ["C₆H₁₅N", { 6: 6, 1: 15, 7: 1 }],
+        formamide: ["CH₃NO", { 6: 1, 1: 3, 7: 1, 8: 1 }], acetamide: ["C₂H₅NO", { 6: 2, 1: 5, 7: 1, 8: 1 }],
+        propionamide: ["C₃H₇NO", { 6: 3, 1: 7, 7: 1, 8: 1 }], butyramide: ["C₄H₉NO", { 6: 4, 1: 9, 7: 1, 8: 1 }],
+        "tartaric acid": ["C₄H₆O₆", { 6: 4, 1: 6, 8: 6 }], "maleic acid": ["C₄H₄O₄", { 6: 4, 1: 4, 8: 4 }],
+        "fumaric acid": ["C₄H₄O₄", { 6: 4, 1: 4, 8: 4 }], "succinic acid": ["C₄H₆O₄", { 6: 4, 1: 6, 8: 4 }],
+        "malonic acid": ["C₃H₄O₄", { 6: 3, 1: 4, 8: 4 }], "adipic acid": ["C₆H₁₀O₄", { 6: 6, 1: 10, 8: 4 }],
+        "acrylic acid": ["C₃H₄O₂", { 6: 3, 1: 4, 8: 2 }], "methacrylic acid": ["C₄H₆O₂", { 6: 4, 1: 6, 8: 2 }],
+        "vinyl chloride": ["C₂H₃Cl", { 6: 2, 1: 3, 17: 1 }],
+        "dimethyl ether": ["C₂H₆O", { 6: 2, 1: 6, 8: 1 }], "diethyl ether": ["C₄H₁₀O", { 6: 4, 1: 10, 8: 1 }],
+        "ethyl methyl ether": ["C₃H₈O", { 6: 3, 1: 8, 8: 1 }],
+        "methyl tert-butyl ether": ["C₅H₁₂O", { 6: 5, 1: 12, 8: 1 }], mtbe: ["C₅H₁₂O", { 6: 5, 1: 12, 8: 1 }]
+      };
+      if (trivAlip[trimmed]) {
+        const [f, c] = trivAlip[trimmed];
+        const title = raw.trim().replace(/\b\w/g, m => m.toUpperCase());
+        return materializeSpecies({ id: `iupac_${f}`, formula: f, name: title, sub: "", aliases: [trimmed], elementCounts: c });
+      }
+
+      let s = trimmed;
+      for (const [old, rep] of [["oic anhydride", "oicanhydride"], ["oic acid", "oicacid"], ["dioic acid", "dioicacid"], ["oyl chloride", "oylchloride"], ["oyl bromide", "oylbromide"]]) {
+        if (s.endsWith(old)) { s = s.slice(0, -old.length) + rep; break; }
+      }
+      s = s.replace(/\s+/g, "");
+      const mults = [["hexa", 6], ["penta", 5], ["tetra", 4], ["tri", 3], ["di", 2]];
+      let extraC = 0, extraH = 0, extraO = 0, extraN = 0, extraS = 0;
+      const halogens = {}, alkylBranches = [], halogenBranches = [];
+      let pendingLocs = [];
+
+      const consumeLocs = () => {
+        while (s.startsWith("-")) s = s.slice(1);
+        const m = s.match(/^[n\d]+(,[n\d]+)*-/);
+        if (m) {
+          pendingLocs = m[0].slice(0, -1).split(",").map(x => parseInt(x, 10)).filter(n => !isNaN(n));
+          s = s.slice(m[0].length);
+        }
+      };
+
+      const subPats = [
+        ["tertbutyl", (m, locs) => { extraC += 4 * m; for (let i = 0; i < m; i++) alkylBranches.push([4, locs[i] ?? null]); }],
+        ["isobutyl", (m, locs) => { extraC += 4 * m; for (let i = 0; i < m; i++) alkylBranches.push([4, locs[i] ?? null]); }],
+        ["isopropyl", (m, locs) => { extraC += 3 * m; for (let i = 0; i < m; i++) alkylBranches.push([3, locs[i] ?? null]); }],
+        ["methyl", (m, locs) => { extraC += m; for (let i = 0; i < m; i++) alkylBranches.push([1, locs[i] ?? null]); }],
+        ["ethyl", (m, locs) => { extraC += 2 * m; for (let i = 0; i < m; i++) alkylBranches.push([2, locs[i] ?? null]); }],
+        ["propyl", (m, locs) => { extraC += 3 * m; for (let i = 0; i < m; i++) alkylBranches.push([3, locs[i] ?? null]); }],
+        ["butyl", (m, locs) => { extraC += 4 * m; for (let i = 0; i < m; i++) alkylBranches.push([4, locs[i] ?? null]); }],
+        ["fluoro", (m, locs) => { halogens[9] = (halogens[9] || 0) + m; extraH -= m; for (let i = 0; i < m; i++) halogenBranches.push([9, locs[i] ?? null]); }],
+        ["chloro", (m, locs) => { halogens[17] = (halogens[17] || 0) + m; extraH -= m; for (let i = 0; i < m; i++) halogenBranches.push([17, locs[i] ?? null]); }],
+        ["bromo", (m, locs) => { halogens[35] = (halogens[35] || 0) + m; extraH -= m; for (let i = 0; i < m; i++) halogenBranches.push([35, locs[i] ?? null]); }],
+        ["iodo", (m, locs) => { halogens[53] = (halogens[53] || 0) + m; extraH -= m; for (let i = 0; i < m; i++) halogenBranches.push([53, locs[i] ?? null]); }],
+        ["hydroxy", m => { extraO += m; }],
+        ["amino", m => { extraN += m; extraH += m; }],
+        ["nitro", m => { extraN += m; extraO += 2 * m; extraH -= m; }],
+        ["cyano", m => { extraC += m; extraN += m; extraH -= 2 * m; }],
+        ["oxo", m => { extraO += m; extraH -= 2 * m; }],
+        ["methoxy", m => { extraC += m; extraO += m; }],
+        ["ethoxy", m => { extraC += 2 * m; extraO += m; }]
+      ];
+
+      let changed = true;
+      while (changed) {
+        changed = false;
+        consumeLocs();
+        for (const [sub, apply] of subPats) {
+          let mult = 1, hit = false;
+          for (const [mp, mv] of mults) {
+            if (s.startsWith(mp + sub)) { s = s.slice((mp + sub).length); mult = mv; hit = true; break; }
+          }
+          if (!hit && s.startsWith(sub)) { s = s.slice(sub.length); hit = true; }
+          if (hit) { apply(mult, pendingLocs); pendingLocs = []; changed = true; break; }
+        }
+      }
+
+      let funcLocant = pendingLocs[0] ?? null;
+      const infixM = s.match(/-(\d+)(?:,\d+)*-(?:ol|one|amine|en|yn)/);
+      if (infixM) funcLocant = parseInt(infixM[1], 10);
+      s = s.replace(/\b[n\d]+(,[n\d]+)*-/g, "").replace(/-\d+(,\d+)*-/g, "").replace(/-/g, "");
+
+      let isCyclo = false;
+      if (s.startsWith("cyclo")) { isCyclo = true; s = s.slice(5); }
+
+      const roots = [
+        ["eicos", 20], ["dodec", 12], ["undec", 11], ["meth", 1], ["eth", 2], ["prop", 3],
+        ["but", 4], ["pent", 5], ["hex", 6], ["hept", 7], ["oct", 8], ["non", 9], ["dec", 10]
+      ];
+      const rMatch = roots.find(([r]) => s.startsWith(r));
+      if (!rMatch) return null;
+      const baseC = rMatch[1];
+      s = s.slice(rMatch[0].length);
+      if (s.startsWith("a") && !s.startsWith("an") && !s.startsWith("al")) s = s.slice(1);
+
+      let dblBonds = 0, trpBonds = 0;
+      if (s.startsWith("an")) s = s.slice(2);
+      else if (s.startsWith("trien")) { dblBonds = 3; s = s.slice(5); }
+      else if (s.startsWith("dien")) { dblBonds = 2; s = s.slice(4); }
+      else if (s.startsWith("en")) { dblBonds = 1; s = s.slice(2); }
+      else if (s.startsWith("diyn")) { trpBonds = 2; s = s.slice(4); }
+      else if (s.startsWith("yn")) { trpBonds = 1; s = s.slice(2); }
+      else return null;
+
+      if (s.startsWith("e") && s.length > 1) s = s.slice(1);
+
+      let funcO = 0, funcN = 0, funcS = 0, funcCl = 0, funcBr = 0, funcHDelta = 0;
+      let isAcid = false, isAldehyde = false, isKetone = false, isAlcohol = false, isAmine = false;
+      if (s === "e" || s === "") {}
+      else if (s === "ol") { funcO = 1; isAlcohol = true; }
+      else if (s === "diol") { funcO = 2; }
+      else if (s === "triol") { funcO = 3; }
+      else if (s === "al") { funcO = 1; funcHDelta = -2; isAldehyde = true; }
+      else if (s === "dial") { funcO = 2; funcHDelta = -4; }
+      else if (s === "one") { funcO = 1; funcHDelta = -2; isKetone = true; }
+      else if (s === "dione") { funcO = 2; funcHDelta = -4; }
+      else if (s === "oicacid") { funcO = 2; funcHDelta = -2; isAcid = true; }
+      else if (s === "dioicacid") { funcO = 4; funcHDelta = -4; }
+      else if (s === "amine") { funcN = 1; funcHDelta = 1; isAmine = true; }
+      else if (s === "diamine") { funcN = 2; funcHDelta = 2; }
+      else if (s === "amide") { funcN = 1; funcO = 1; funcHDelta = -1; }
+      else if (s === "thiol") { funcS = 1; }
+      else if (s === "nitrile") { funcN = 1; funcHDelta = -3; }
+      else if (s === "oylchloride") { funcO = 1; funcCl = 1; funcHDelta = -3; }
+      else if (s === "oylbromide") { funcO = 1; funcBr = 1; funcHDelta = -3; }
+      else return null;
+
+      const totalC = baseC + extraC;
+      const totalH = 2 * totalC + 2 - (isCyclo ? 2 : 0) - 2 * dblBonds - 4 * trpBonds + extraH + funcHDelta;
+      if (totalC < 1 || totalH < 0) return null;
+
+      const counts = { 6: totalC };
+      if (totalH > 0) counts[1] = totalH;
+      if (extraO + funcO > 0) counts[8] = extraO + funcO;
+      if (extraN + funcN > 0) counts[7] = extraN + funcN;
+      if (extraS + funcS > 0) counts[16] = extraS + funcS;
+      if (funcCl > 0) halogens[17] = (halogens[17] || 0) + funcCl;
+      if (funcBr > 0) halogens[35] = (halogens[35] || 0) + funcBr;
+      for (const [z, cnt] of Object.entries(halogens)) if (cnt > 0) counts[Number(z)] = (counts[Number(z)] || 0) + cnt;
+
+      const pretty = formatFormula(counts, byZ);
+      const title = raw.trim().replace(/\b\w/g, m => m.toUpperCase());
+      const canGraph = !isCyclo && extraO === 0 && extraN === 0 && extraS === 0 && (dblBonds + trpBonds <= 1) && totalC <= 12
+        && (funcO === 0 || isAcid || isAlcohol || isAldehyde || isKetone) && (funcN === 0 || isAmine) && funcCl === 0 && funcBr === 0;
+
+      const sp = {
+        id: `iupac_${pretty}_${s}`, formula: pretty, name: title, sub: "", aliases: [trimmed], elementCounts: counts
+      };
+      if (canGraph) {
+        sp._graph = buildAliphaticGraph({ baseC, dblBonds, trpBonds, alkylBranches, halogenBranches, funcLocant, isAcid, isAlcohol, isAldehyde, isKetone, isAmine });
+      }
+      return materializeSpecies(sp);
+    }
+
+    // ---------- Master Resolve ----------
+    function resolve(rawInput) {
+      const trimmed = (rawInput || "").trim();
+      if (!trimmed) return null;
+
+      // Case-sensitive 2-letter element symbols: Co vs CO, Hf vs HF, No vs NO
+      if (trimmed.length === 2 && /^[A-Z][a-z]$/.test(trimmed)) {
+        const el = bySym.get(trimmed);
+        if (el) {
+          const ec = { [el.z]: 1 };
+          const existing = speciesList.find(s => countsEqual(s.elementCounts, ec));
+          if (existing) return existing;
+          return materializeSpecies({ id: el.sym, formula: el.sym, name: el.name, sub: "", aliases: [el.sym.toLowerCase(), el.name.toLowerCase()], elementCounts: ec });
+        }
+      }
+
+      const normAlias = normSub(trimmed).toLowerCase().replace(/\s+/g, "").replace(/–/g, "-");
+      const exact = speciesList.find(s =>
+        (s.aliases && s.aliases.some(a => normSub(a).toLowerCase().replace(/\s+/g, "").replace(/–/g, "-") === normAlias)) ||
+        s.id.toLowerCase() === normAlias ||
+        s.name.toLowerCase() === trimmed.toLowerCase()
+      );
+      if (exact) return exact;
+
+      const iupac = parseIUPAC(trimmed);
+      if (iupac) return iupac;
+
+      const counts = parseFormulaCounts(trimmed);
+      if (counts) {
+        const existing = speciesList.find(s => countsEqual(s.elementCounts, counts));
+        if (existing) return existing;
+        const pretty = formatFormula(counts, byZ);
+        return materializeSpecies({ id: `custom_${pretty}`, formula: pretty, name: pretty, sub: "", aliases: [trimmed.toLowerCase()], elementCounts: counts });
+      }
+
+      if (normAlias.length >= 4) {
+        const partial = speciesList.find(s => s.name.toLowerCase().includes(trimmed.toLowerCase()));
+        if (partial) return partial;
+      }
+      return null;
+    }
+
+    // ---------- Reaction Engine (Curated + 5 General Solvers + No Reaction) ----------
+    const CATIONS = [
+      { key: "NH4", formula: "NH₄", name: "Ammonium", charge: 1, counts: { 7: 1, 1: 4 } },
+      { key: "H", formula: "H", name: "Hydrogen", charge: 1, counts: { 1: 1 } },
+      { key: "Li", formula: "Li", name: "Lithium", charge: 1, counts: { 3: 1 } },
+      { key: "Na", formula: "Na", name: "Sodium", charge: 1, counts: { 11: 1 } },
+      { key: "K", formula: "K", name: "Potassium", charge: 1, counts: { 19: 1 } },
+      { key: "Ag", formula: "Ag", name: "Silver", charge: 1, counts: { 47: 1 } },
+      { key: "Mg", formula: "Mg", name: "Magnesium", charge: 2, counts: { 12: 1 } },
+      { key: "Ca", formula: "Ca", name: "Calcium", charge: 2, counts: { 20: 1 } },
+      { key: "Ba", formula: "Ba", name: "Barium", charge: 2, counts: { 56: 1 } },
+      { key: "Zn", formula: "Zn", name: "Zinc", charge: 2, counts: { 30: 1 } },
+      { key: "Cu", formula: "Cu", name: "Copper(II)", charge: 2, counts: { 29: 1 } },
+      { key: "Pb", formula: "Pb", name: "Lead(II)", charge: 2, counts: { 82: 1 } },
+      { key: "Fe", formula: "Fe", name: "Iron", charge: 2, counts: { 26: 1 } },
+      { key: "Al", formula: "Al", name: "Aluminum", charge: 3, counts: { 13: 1 } }
+    ];
+    const ANIONS = [
+      { key: "CH3COO", formula: "CH₃COO", name: "Acetate", charge: 1, counts: { 6: 2, 1: 3, 8: 2 } },
+      { key: "HCO3", formula: "HCO₃", name: "Bicarbonate", charge: 1, counts: { 1: 1, 6: 1, 8: 3 } },
+      { key: "OH", formula: "OH", name: "Hydroxide", charge: 1, counts: { 8: 1, 1: 1 } },
+      { key: "NO3", formula: "NO₃", name: "Nitrate", charge: 1, counts: { 7: 1, 8: 3 } },
+      { key: "SO4", formula: "SO₄", name: "Sulfate", charge: 2, counts: { 16: 1, 8: 4 } },
+      { key: "CO3", formula: "CO₃", name: "Carbonate", charge: 2, counts: { 6: 1, 8: 3 } },
+      { key: "PO4", formula: "PO₄", name: "Phosphate", charge: 3, counts: { 15: 1, 8: 4 } },
+      { key: "Cl", formula: "Cl", name: "Chloride", charge: 1, counts: { 17: 1 } },
+      { key: "Br", formula: "Br", name: "Bromide", charge: 1, counts: { 35: 1 } },
+      { key: "I", formula: "I", name: "Iodide", charge: 1, counts: { 53: 1 } },
+      { key: "F", formula: "F", name: "Fluoride", charge: 1, counts: { 9: 1 } },
+      { key: "S", formula: "S", name: "Sulfide", charge: 2, counts: { 16: 1 } }
+    ];
+
+    function decomposeIonic(sp) {
+      const ec = sp.elementCounts;
+      for (const cat of CATIONS) {
+        for (const an of ANIONS) {
+          const catOx = (cat.key === "Fe" && (ec[17] === 3 || ec[8] === 3 || ec[8] === 9)) ? 3 : cat.charge;
+          const g = gcd(catOx, an.charge);
+          const cCount = an.charge / g, aCount = catOx / g;
+          const exp = {};
+          for (const [z, cnt] of Object.entries(cat.counts)) exp[z] = (exp[z] || 0) + cnt * cCount;
+          for (const [z, cnt] of Object.entries(an.counts)) exp[z] = (exp[z] || 0) + cnt * aCount;
+          if (countsEqual(exp, ec)) {
+            const resCat = (catOx === 3 && cat.key === "Fe")
+              ? { key: "Fe3", formula: "Fe", name: "Iron(III)", charge: 3, counts: { 26: 1 } }
+              : cat;
+            return { cation: resCat, catCount: cCount, anion: an, anCount: aCount };
+          }
+        }
+      }
+      return null;
+    }
+
+    function isInsoluble(catKey, anKey) {
+      if (anKey === "OH" && !["Na", "K", "Li", "Ba", "Ca", "NH4", "H"].includes(catKey)) return true;
+      if (anKey === "CO3" && !["Na", "K", "Li", "NH4", "H"].includes(catKey)) return true;
+      if (anKey === "PO4" && !["Na", "K", "Li", "NH4", "H"].includes(catKey)) return true;
+      if (anKey === "S" && !["Na", "K", "Li", "NH4", "Ca", "Ba", "Mg", "H"].includes(catKey)) return true;
+      if (["Cl", "Br", "I"].includes(anKey) && ["Ag", "Pb"].includes(catKey)) return true;
+      if (anKey === "SO4" && ["Ba", "Pb", "Ca", "Ag"].includes(catKey)) return true;
+      return false;
+    }
+
+    function makeIonicSpecies(cat, an) {
+      const g = gcd(cat.charge, an.charge);
+      const cCount = an.charge / g, aCount = cat.charge / g;
+      const counts = {};
+      for (const [z, cnt] of Object.entries(cat.counts)) counts[z] = (counts[z] || 0) + cnt * cCount;
+      for (const [z, cnt] of Object.entries(an.counts)) counts[z] = (counts[z] || 0) + cnt * aCount;
+      const precip = isInsoluble(cat.key, an.key);
+      const existing = speciesList.find(s => countsEqual(s.elementCounts, counts));
+      if (existing) return { species: existing, isPrecipitate: precip };
+
+      const catStr = (Object.keys(cat.counts).length > 1 && cCount > 1) ? `(${cat.formula})${toSub(cCount)}` : `${cat.formula}${toSub(cCount)}`;
+      const anStr = (Object.keys(an.counts).length > 1 && aCount > 1) ? `(${an.formula})${toSub(aCount)}` : `${an.formula}${toSub(aCount)}`;
+      const formula = (cat.key === "H" && an.key === "CH3COO") ? "CH₃COOH" : `${catStr}${anStr}`;
+      const name = (cat.key === "H" && an.key === "OH") ? "Water" : `${cat.name} ${an.name}`;
+      const sp = materializeSpecies({ id: `ionic_${cat.key}_${an.key}`, formula, name, sub: "", aliases: [], elementCounts: counts });
+      return { species: sp, isPrecipitate: precip };
+    }
+
+    const METAL_RANK = {
+      19: [{ key: "K", formula: "K", name: "Potassium", charge: 1, counts: { 19: 1 } }, 11],
+      11: [{ key: "Na", formula: "Na", name: "Sodium", charge: 1, counts: { 11: 1 } }, 10],
+      3:  [{ key: "Li", formula: "Li", name: "Lithium", charge: 1, counts: { 3: 1 } }, 9],
+      20: [{ key: "Ca", formula: "Ca", name: "Calcium", charge: 2, counts: { 20: 1 } }, 8],
+      56: [{ key: "Ba", formula: "Ba", name: "Barium", charge: 2, counts: { 56: 1 } }, 8],
+      12: [{ key: "Mg", formula: "Mg", name: "Magnesium", charge: 2, counts: { 12: 1 } }, 7],
+      13: [{ key: "Al", formula: "Al", name: "Aluminum", charge: 3, counts: { 13: 1 } }, 6],
+      30: [{ key: "Zn", formula: "Zn", name: "Zinc", charge: 2, counts: { 30: 1 } }, 5],
+      26: [{ key: "Fe", formula: "Fe", name: "Iron(II)", charge: 2, counts: { 26: 1 } }, 4],
+      82: [{ key: "Pb", formula: "Pb", name: "Lead(II)", charge: 2, counts: { 82: 1 } }, 3],
+      29: [{ key: "Cu", formula: "Cu", name: "Copper(II)", charge: 2, counts: { 29: 1 } }, 1],
+      47: [{ key: "Ag", formula: "Ag", name: "Silver", charge: 1, counts: { 47: 1 } }, 0]
+    };
+    const RANK_BY_KEY = { K: 11, Na: 10, Li: 9, Ca: 8, Ba: 8, Mg: 7, Al: 6, Zn: 5, Fe: 4, Pb: 3, H: 2, Cu: 1, Ag: 0 };
+
+    function singleElementSpecies(z) {
+      const counts = { [z]: 1 };
+      const ex = speciesList.find(s => countsEqual(s.elementCounts, counts));
+      if (ex) return ex;
+      const el = byZ.get(z);
+      return materializeSpecies({ id: `elem_${el?.sym || z}`, formula: el?.sym || `X${z}`, name: el?.name || `X${z}`, sub: "", aliases: [], elementCounts: counts });
+    }
+
+    function predictReaction(reactants) {
+      if (!reactants || !reactants.length) return null;
+      const idSet = new Set(reactants.map(r => r.id));
+
+      // 1. Curated
+      for (const rx of curatedList) {
+        if (rx.reactants.length === idSet.size && rx.reactants.every(id => idSet.has(id))) {
+          return {
+            equation: rx.eq,
+            reactionType: rx.type,
+            conditions: rx.cond,
+            notes: rx.notes,
+            reactantCoefficients: rx.rCoeffs,
+            products: rx.products.map(p => ({ species: byID.get(p.id) || resolve(p.id), coefficient: p.coeff })).filter(p => p.species)
+          };
+        }
+      }
+
+      // 2. General Hydrocarbon / Alcohol Combustion
+      if (reactants.length === 2 && idSet.has("O2")) {
+        const fuel = reactants.find(r => r.id !== "O2");
+        const c = fuel.elementCounts[6] || 0, h = fuel.elementCounts[1] || 0, o = fuel.elementCounts[8] || 0;
+        const onlyCHO = Object.keys(fuel.elementCounts).every(z => [6, 1, 8].includes(Number(z)));
+        if (onlyCHO && c >= 1 && h >= 2) {
+          const fourO2 = 4 * c + h - 2 * o;
+          if (fourO2 > 0) {
+            let fC = 4, oC = fourO2, cC = 4 * c, wC = 2 * h;
+            const g = gcd(gcd(fC, oC), gcd(cC, wC));
+            fC /= g; oC /= g; cC /= g; wC /= g;
+            return {
+              equation: `${fC > 1 ? fC + " " : ""}${fuel.formula} + ${oC > 1 ? oC + " " : ""}O₂ → ${cC > 1 ? cC + " " : ""}CO₂ + ${wC > 1 ? wC + " " : ""}H₂O`,
+              reactionType: "Complete Combustion",
+              conditions: "Ignition / Excess O₂",
+              notes: `Balanced complete combustion of ${fuel.name} producing carbon dioxide and water.`,
+              reactantCoefficients: { [fuel.id]: fC, O2: oC },
+              products: [{ species: byID.get("CO2"), coefficient: cC }, { species: byID.get("H2O"), coefficient: wC }]
+            };
+          }
+        }
+      }
+
+      // 3. General Fischer Esterification
+      if (reactants.length === 2) {
+        const isAcid = sp => {
+          const c = sp.elementCounts[6] || 0, h = sp.elementCounts[1] || 0, o = sp.elementCounts[8] || 0;
+          const only = Object.keys(sp.elementCounts).every(z => [6, 1, 8].includes(Number(z)));
+          if (!only || c < 1 || o !== 2 || h !== 2 * c) return null;
+          if (sp.name.toLowerCase().includes("acid") || sp.id.toLowerCase().includes("cooh")) return c;
+          return null;
+        };
+        const isAlc = sp => {
+          const c = sp.elementCounts[6] || 0, h = sp.elementCounts[1] || 0, o = sp.elementCounts[8] || 0;
+          const only = Object.keys(sp.elementCounts).every(z => [6, 1, 8].includes(Number(z)));
+          if (!only || c < 1 || o !== 1 || h !== 2 * c + 2) return null;
+          if (sp.name.toLowerCase().endsWith("ol") || sp.name.toLowerCase().includes("alcohol") || sp.id.toLowerCase().includes("oh")) return c;
+          return null;
+        };
+        let acid, alc, acC, alC;
+        if ((acC = isAcid(reactants[0])) && (alC = isAlc(reactants[1]))) { acid = reactants[0]; alc = reactants[1]; }
+        else if ((acC = isAcid(reactants[1])) && (alC = isAlc(reactants[0]))) { acid = reactants[1]; alc = reactants[0]; }
+        if (acid && alc) {
+          const eC = acC + alC, eH = 2 * eC;
+          const alkylNames = ["", "Methyl", "Ethyl", "Propyl", "Butyl", "Pentyl", "Hexyl"];
+          const alkanoateNames = ["", "Formate", "Acetate", "Propanoate", "Butanoate", "Pentanoate", "Hexanoate"];
+          const eName = `${alkylNames[alC] || `C${alC}`} ${alkanoateNames[acC] || `C${acC}-oate`}`;
+          const acidPre = acC === 1 ? "H" : (acC === 2 ? "CH₃" : `C${toSub(acC - 1)}H${toSub(2 * acC - 1)}`);
+          const alcSuf = alC === 1 ? "CH₃" : `C${toSub(alC)}H${toSub(2 * alC + 1)}`;
+          const ester = materializeSpecies({
+            id: `ester_${acC}_${alC}`, formula: `${acidPre}COO${alcSuf}`, name: eName, sub: "", aliases: [],
+            elementCounts: { 6: eC, 1: eH, 8: 2 }, _graph: buildEsterGraph(acC, alC)
+          });
+          return {
+            equation: `${acid.formula} + ${alc.formula} ⇌ ${ester.formula} + H₂O`,
+            reactionType: "Fischer Esterification",
+            conditions: "Conc. H₂SO₄ Catalyst, Heat (Δ)",
+            notes: `${acid.name} and ${alc.name} condense to form ${eName} and water.`,
+            reactantCoefficients: { [acid.id]: 1, [alc.id]: 1 },
+            products: [{ species: ester, coefficient: 1 }, { species: byID.get("H2O"), coefficient: 1 }]
+          };
+        }
+      }
+
+      // 4. General Double Displacement
+      if (reactants.length === 2) {
+        const d1 = decomposeIonic(reactants[0]), d2 = decomposeIonic(reactants[1]);
+        if (d1 && d2 && d1.cation.key !== d2.cation.key && d1.anion.key !== d2.anion.key) {
+          const p1 = makeIonicSpecies(d1.cation, d2.anion);
+          const p2 = makeIonicSpecies(d2.cation, d1.anion);
+          const q1 = d1.catCount * d1.cation.charge, q2 = d2.catCount * d2.cation.charge;
+          const totQ = lcm(q1, q2);
+          let c1 = totQ / q1, c2 = totQ / q2;
+          const u1 = (d1.cation.charge * d2.anion.charge) / gcd(d1.cation.charge, d2.anion.charge);
+          const u2 = (d2.cation.charge * d1.anion.charge) / gcd(d2.cation.charge, d1.anion.charge);
+          let k1 = totQ / u1, k2 = totQ / u2;
+          const gA = gcd(gcd(c1, c2), gcd(k1, k2));
+          c1 /= gA; c2 /= gA; k1 /= gA; k2 /= gA;
+
+          const pList = [];
+          const expand = (sp, coeff, isPrecip, cKey, aKey) => {
+            if (cKey === "H" && (aKey === "CO3" || aKey === "HCO3")) {
+              pList.push({ species: byID.get("H2O"), coefficient: coeff, suffix: "" });
+              pList.push({ species: byID.get("CO2"), coefficient: coeff, suffix: "↑" });
+            } else if (cKey === "NH4" && aKey === "OH") {
+              pList.push({ species: byID.get("NH3"), coefficient: coeff, suffix: "↑" });
+              pList.push({ species: byID.get("H2O"), coefficient: coeff, suffix: "" });
+            } else {
+              pList.push({ species: sp, coefficient: coeff, suffix: isPrecip ? "↓" : "" });
+            }
+          };
+          expand(p1.species, k1, p1.isPrecipitate, d1.cation.key, d2.anion.key);
+          expand(p2.species, k2, p2.isPrecipitate, d2.cation.key, d1.anion.key);
+
+          const isNeut = (d1.cation.key === "H" && d2.anion.key === "OH") || (d2.cation.key === "H" && d1.anion.key === "OH");
+          const hasGas = pList.some(x => x.suffix === "↑"), hasPrecip = pList.some(x => x.suffix === "↓");
+          return {
+            equation: `${c1 > 1 ? c1 + " " : ""}${reactants[0].formula} + ${c2 > 1 ? c2 + " " : ""}${reactants[1].formula} → ${pList.map(x => `${x.coefficient > 1 ? x.coefficient + " " : ""}${x.species.formula}${x.suffix}`).join(" + ")}`,
+            reactionType: isNeut ? "Acid–Base Neutralization" : (hasPrecip ? "Double Displacement / Precipitation" : (hasGas ? "Double Displacement / Gas Evolution" : "Double Displacement")),
+            conditions: "Aqueous, Room Temp",
+            notes: `Ion-exchange reaction swapping ${d1.cation.name} and ${d2.cation.name} partners.`,
+            reactantCoefficients: { [reactants[0].id]: c1, [reactants[1].id]: c2 },
+            products: pList.map(x => ({ species: x.species, coefficient: x.coefficient }))
+          };
+        }
+      }
+
+      // 5. Metal + Water
+      if (reactants.length === 2) {
+        const wCounts = { 1: 2, 8: 1 };
+        const water = reactants.find(r => countsEqual(r.elementCounts, wCounts));
+        const metal = reactants.find(r => r !== water && Object.keys(r.elementCounts).length === 1);
+        if (water && metal) {
+          const z = Number(Object.keys(metal.elementCounts)[0]);
+          const entry = METAL_RANK[z];
+          if (metal.elementCounts[z] === 1 && entry && entry[1] >= 8) {
+            const v = entry[0].charge;
+            const oh = { key: "OH", formula: "OH", name: "Hydroxide", charge: 1, counts: { 8: 1, 1: 1 } };
+            const { species: hyd } = makeIonicSpecies(entry[0], oh);
+            let mC = 2, wC = 2 * v, hC = 2, h2C = v;
+            const g = gcd(gcd(mC, wC), gcd(hC, h2C));
+            mC /= g; wC /= g; hC /= g; h2C /= g;
+            return {
+              equation: `${mC > 1 ? mC + " " : ""}${metal.formula} + ${wC > 1 ? wC + " " : ""}H₂O → ${hC > 1 ? hC + " " : ""}${hyd.formula} + ${h2C > 1 ? h2C + " " : ""}H₂↑`,
+              reactionType: "Single Displacement (Metal + Water)",
+              conditions: "Room Temp (Exothermic)",
+              notes: `${metal.name} reacts vigorously with water to form ${hyd.name.toLowerCase()} and hydrogen gas.`,
+              reactantCoefficients: { [metal.id]: mC, [water.id]: wC },
+              products: [{ species: hyd, coefficient: hC }, { species: byID.get("H2"), coefficient: h2C }]
+            };
+          }
+        }
+      }
+
+      // 6. Metal + Acid
+      if (reactants.length === 2) {
+        for (const [m, acid] of [[reactants[0], reactants[1]], [reactants[1], reactants[0]]]) {
+          const keys = Object.keys(m.elementCounts).map(Number);
+          if (keys.length === 1 && m.elementCounts[keys[0]] === 1 && METAL_RANK[keys[0]] && METAL_RANK[keys[0]][1] > 2) {
+            const d = decomposeIonic(acid);
+            if (d && d.cation.key === "H" && d.anion.key !== "OH" && d.anion.key !== "NO3") {
+              const entry = METAL_RANK[keys[0]][0];
+              const vM = entry.charge, vA = d.anion.charge, gv = gcd(vM, vA);
+              const x = vA / gv, y = vM / gv;
+              let sC = (y * vA) % 2 === 0 ? 1 : 2, mC = sC * x, aC = sC * y, h2C = (sC * y * vA) / 2;
+              const gA = gcd(gcd(mC, aC), gcd(sC, h2C));
+              mC /= gA; aC /= gA; sC /= gA; h2C /= gA;
+              const { species: salt, isPrecipitate } = makeIonicSpecies(entry, d.anion);
+              return {
+                equation: `${mC > 1 ? mC + " " : ""}${m.formula} + ${aC > 1 ? aC + " " : ""}${acid.formula} → ${sC > 1 ? sC + " " : ""}${salt.formula}${isPrecipitate ? "↓" : ""} + ${h2C > 1 ? h2C + " " : ""}H₂↑`,
+                reactionType: "Single Displacement (Metal + Acid)",
+                conditions: "Aqueous",
+                notes: `${m.name} is above hydrogen in the activity series and displaces H₂ from ${acid.name.toLowerCase()}.`,
+                reactantCoefficients: { [m.id]: mC, [acid.id]: aC },
+                products: [{ species: salt, coefficient: sC }, { species: byID.get("H2"), coefficient: h2C }]
+              };
+            }
+          }
+        }
+      }
+
+      // 7. Halogen Displacement
+      if (reactants.length === 2) {
+        const HAL = {
+          9:  [{ key: "F", formula: "F", name: "Fluoride", charge: 1, counts: { 9: 1 } }, 4],
+          17: [{ key: "Cl", formula: "Cl", name: "Chloride", charge: 1, counts: { 17: 1 } }, 3],
+          35: [{ key: "Br", formula: "Br", name: "Bromide", charge: 1, counts: { 35: 1 } }, 2],
+          53: [{ key: "I", formula: "I", name: "Iodide", charge: 1, counts: { 53: 1 } }, 1]
+        };
+        for (const [hal, salt] of [[reactants[0], reactants[1]], [reactants[1], reactants[0]]]) {
+          const keys = Object.keys(hal.elementCounts).map(Number);
+          if (keys.length === 1 && hal.elementCounts[keys[0]] === 2 && HAL[keys[0]]) {
+            const d = decomposeIonic(salt);
+            const yKeys = d ? Object.keys(d.anion.counts).map(Number) : [];
+            if (d && d.cation.key !== "H" && yKeys.length === 1 && HAL[yKeys[0]] && HAL[keys[0]][1] > HAL[yKeys[0]][1]) {
+              const v = d.cation.charge;
+              let hC = v % 2 === 0 ? v / 2 : v, sC = v % 2 === 0 ? 1 : 2, nsC = sC, y2C = hC;
+              const g = gcd(hC, sC);
+              hC /= g; sC /= g; nsC /= g; y2C /= g;
+              const { species: newSalt, isPrecipitate } = makeIonicSpecies(d.cation, HAL[keys[0]][0]);
+              const y2 = speciesList.find(s => countsEqual(s.elementCounts, { [yKeys[0]]: 2 })) || byID.get("I2");
+              return {
+                equation: `${hC > 1 ? hC + " " : ""}${hal.formula} + ${sC > 1 ? sC + " " : ""}${salt.formula} → ${nsC > 1 ? nsC + " " : ""}${newSalt.formula}${isPrecipitate ? "↓" : ""} + ${y2C > 1 ? y2C + " " : ""}${y2.formula}`,
+                reactionType: "Halogen Single Displacement",
+                conditions: "Aqueous, Room Temp",
+                notes: `More reactive ${hal.name.toLowerCase()} oxidizes ${d.anion.name.toLowerCase()} to elemental ${y2.name.toLowerCase()}.`,
+                reactantCoefficients: { [hal.id]: hC, [salt.id]: sC },
+                products: [{ species: newSalt, coefficient: nsC }, { species: y2, coefficient: y2C }]
+              };
+            }
+          }
+        }
+      }
+
+      // 8. Metal + Salt Single Displacement
+      if (reactants.length === 2) {
+        for (const [m1, salt] of [[reactants[0], reactants[1]], [reactants[1], reactants[0]]]) {
+          const keys = Object.keys(m1.elementCounts).map(Number);
+          if (keys.length === 1 && m1.elementCounts[keys[0]] === 1 && METAL_RANK[keys[0]]) {
+            const d = decomposeIonic(salt);
+            if (d && d.cation.key !== "H" && d.cation.key !== "NH4" && RANK_BY_KEY[d.cation.key] !== undefined && METAL_RANK[keys[0]][1] > RANK_BY_KEY[d.cation.key]) {
+              const z2 = Number(Object.keys(d.cation.counts)[0]);
+              const { species: newSalt, isPrecipitate } = makeIonicSpecies(METAL_RANK[keys[0]][0], d.anion);
+              const dispM = singleElementSpecies(z2);
+              const g1 = gcd(METAL_RANK[keys[0]][0].charge, d.anion.charge);
+              const c1 = d.anion.charge / g1, a1 = METAL_RANK[keys[0]][0].charge / g1;
+              const totA = lcm(a1, d.anCount);
+              let sC = totA / d.anCount, nsC = totA / a1, m1C = nsC * c1, m2C = sC * d.catCount;
+              const gA = gcd(gcd(m1C, sC), gcd(nsC, m2C));
+              m1C /= gA; sC /= gA; nsC /= gA; m2C /= gA;
+              return {
+                equation: `${m1C > 1 ? m1C + " " : ""}${m1.formula} + ${sC > 1 ? sC + " " : ""}${salt.formula} → ${nsC > 1 ? nsC + " " : ""}${newSalt.formula}${isPrecipitate ? "↓" : ""} + ${m2C > 1 ? m2C + " " : ""}${dispM.formula}`,
+                reactionType: "Single Displacement (Redox)",
+                conditions: "Aqueous",
+                notes: `${m1.name} is more reactive than ${dispM.name.toLowerCase()} and displaces it from solution.`,
+                reactantCoefficients: { [m1.id]: m1C, [salt.id]: sC },
+                products: [{ species: newSalt, coefficient: nsC }, { species: dispM, coefficient: m2C }]
+              };
+            }
+          }
+        }
+      }
+
+      // 9. Oxide Reduction by Active Metal
+      if (reactants.length === 2) {
+        const TARGET_RANKS = { 6: 2, 14: 2, 25: 3, 26: 4, 30: 5, 82: 3, 29: 1, 47: 0 };
+        for (const [m, ox] of [[reactants[0], reactants[1]], [reactants[1], reactants[0]]]) {
+          const mKeys = Object.keys(m.elementCounts).map(Number);
+          const oxKeys = Object.keys(ox.elementCounts).map(Number);
+          if (mKeys.length === 1 && m.elementCounts[mKeys[0]] === 1 && METAL_RANK[mKeys[0]] && METAL_RANK[mKeys[0]][1] >= 6 && oxKeys.length === 2 && ox.elementCounts[8] >= 1) {
+            const zE = oxKeys.find(k => k !== 8), p = ox.elementCounts[zE], q = ox.elementCounts[8];
+            if (TARGET_RANKS[zE] !== undefined && METAL_RANK[mKeys[0]][1] > TARGET_RANKS[zE]) {
+              const vM = METAL_RANK[mKeys[0]][0].charge, gv = gcd(vM, 2);
+              const x = 2 / gv, y = vM / gv;
+              const moCounts = { [mKeys[0]]: x, 8: y };
+              const moFormula = formatFormula(moCounts, byZ);
+              const moSp = speciesList.find(s => countsEqual(s.elementCounts, moCounts)) || materializeSpecies({ id: `oxide_${moFormula}`, formula: moFormula, name: `${m.name} Oxide`, sub: "", aliases: [], elementCounts: moCounts });
+              const redEl = singleElementSpecies(zE);
+              const totO = lcm(q, y);
+              let oC = totO / q, moC = totO / y, mC = moC * x, eC = oC * p;
+              const gA = gcd(gcd(mC, oC), gcd(moC, eC));
+              mC /= gA; oC /= gA; moC /= gA; eC /= gA;
+              return {
+                equation: `${mC > 1 ? mC + " " : ""}${m.formula} + ${oC > 1 ? oC + " " : ""}${ox.formula} → ${moC > 1 ? moC + " " : ""}${moSp.formula} + ${eC > 1 ? eC + " " : ""}${redEl.formula}`,
+                reactionType: "Oxide Reduction (Redox)",
+                conditions: "Ignition / High Temperature (Δ)",
+                notes: `${m.name} reduces ${ox.name.toLowerCase()} to elemental ${redEl.name.toLowerCase()} and ${moSp.name.toLowerCase()}.`,
+                reactantCoefficients: { [m.id]: mC, [ox.id]: oC },
+                products: [{ species: moSp, coefficient: moC }, { species: redEl, coefficient: eC }]
+              };
+            }
+          }
+        }
+      }
+
+      // 10. Direct Binary Synthesis
+      if (reactants.length === 2) {
+        const [r1, r2] = reactants;
+        const k1 = Object.keys(r1.elementCounts).map(Number), k2 = Object.keys(r2.elementCounts).map(Number);
+        const reactiveNonmetals = new Set([1, 6, 7, 8, 9, 15, 16, 17, 35, 53]);
+        if (k1.length === 1 && k2.length === 1 && k1[0] !== k2[0]) {
+          const z1 = k1[0], z2 = k2[0], c1 = r1.elementCounts[z1], c2 = r2.elementCounts[z2];
+          const v1 = byZ.get(z1)?.val || 0, v2 = byZ.get(z2)?.val || 0;
+          if (v1 > 0 && v2 > 0 && (reactiveNonmetals.has(z1) || reactiveNonmetals.has(z2))) {
+            const gv = gcd(v1, v2), sub1 = v2 / gv, sub2 = v1 / gv;
+            const pCounts = { [z1]: sub1, [z2]: sub2 };
+            const pFormula = formatFormula(pCounts, byZ);
+            const pSp = speciesList.find(s => countsEqual(s.elementCounts, pCounts)) || materializeSpecies({ id: `synth_${pFormula}`, formula: pFormula, name: pFormula, sub: "", aliases: [], elementCounts: pCounts });
+            const l1 = lcm(c1, sub1) / c1, kA = (l1 * c1) / sub1;
+            const l2 = lcm(c2, sub2) / c2, kB = (l2 * c2) / sub2;
+            const k = lcm(kA, kB);
+            const aC = (k * sub1) / c1, bC = (k * sub2) / c2;
+            return {
+              equation: `${aC > 1 ? aC + " " : ""}${r1.formula} + ${bC > 1 ? bC + " " : ""}${r2.formula} → ${k > 1 ? k + " " : ""}${pSp.formula}`,
+              reactionType: "Direct Binary Synthesis",
+              conditions: "Heat / Catalyst",
+              notes: `Stoichiometric combination based on typical valences (${v1} and ${v2}).`,
+              reactantCoefficients: { [r1.id]: aC, [r2.id]: bC },
+              products: [{ species: pSp, coefficient: k }]
+            };
+          }
+        }
+      }
+
+      // 11. Unreactive -> No Reaction
+      return {
+        equation: `${reactants.map(r => r.formula).join(" + ")} → No Reaction`,
+        reactionType: "No Reaction",
+        conditions: "Unreactive Under Standard Conditions",
+        notes: "No chemical reaction occurs between these substances under standard conditions.",
+        reactantCoefficients: Object.fromEntries(reactants.map(r => [r.id, 1])),
+        products: []
+      };
+    }
+
+    // ---------- Beaker Phenomenon Analyzer ----------
+    const GAS_IDS = new Set(["H2", "O2", "N2", "CO2", "CO", "NH3", "Cl2", "NO2", "N2O", "C2H2", "SO2", "H2S"]);
+
+    function solidColor(list) {
+      for (const sp of list) {
+        if (["Fe2O3", "Fe(OH)3"].includes(sp.id)) return "#ad4024";
+        if (["CuO", "C", "MnO2"].includes(sp.id)) return "#2e3038";
+        if (sp.id === "KMnO4") return "#6b1a85";
+        if (sp.id === "K2MnO4") return "#246b42";
+        if (sp.id === "Cu") return "#cc6e33";
+        if (sp.id === "Fe") return "#7a828f";
+        if (["Mg", "Al", "Zn", "Na", "K", "Ca", "Ag", "Pb", "Si"].includes(sp.id)) return "#c7cfd9";
+        if (sp.id === "S") return "#ebd12e";
+        if (["MgO", "Al2O3", "SiO2", "CaCO3", "CaO", "NH4NO3", "NaCl"].includes(sp.id)) return "#f0f2f7";
+        if (sp.id === "PbI2") return "#f5cc1f";
+      }
+      return null;
+    }
+
+    function solutionColor(list) {
+      for (const sp of list) {
+        if (sp.id === "KMnO4" || sp.formula.includes("MnO₄")) return "rgba(143, 36, 173, 0.68)";
+        if (sp.id === "K2MnO4") return "rgba(36, 138, 87, 0.62)";
+        if (sp.formula.includes("Cr₂O₇")) return "rgba(245, 122, 26, 0.66)";
+        if ((sp.elementCounts[29] || 0) > 0 && Object.keys(sp.elementCounts).length > 1 && sp.id !== "CuO" && sp.id !== "Cu(OH)2") return "rgba(41, 158, 240, 0.55)";
+        if (sp.id === "FeCl3" || sp.id === "Fe(NO3)3" || ((sp.elementCounts[26] || 0) > 0 && (sp.elementCounts[17] || 0) === 3)) return "rgba(219, 148, 41, 0.55)";
+        if (sp.id === "FeSO4" || sp.id === "FeCl2" || ((sp.elementCounts[26] || 0) > 0 && Object.keys(sp.elementCounts).length > 1 && sp.id !== "Fe2O3" && sp.id !== "Fe(OH)3")) return "rgba(133, 209, 158, 0.50)";
+        if (sp.id === "Br2") return "rgba(184, 61, 20, 0.65)";
+        if (sp.id === "I2") return "rgba(163, 92, 26, 0.65)";
+        if (sp.id === "Cl2") return "rgba(199, 230, 107, 0.45)";
+      }
+      return null;
+    }
+
+    function gasTint(list) {
+      for (const sp of list) {
+        if (sp.id === "Cl2") return "rgba(194, 230, 97, 0.28)";
+        if (sp.id === "NO2") return "rgba(189, 87, 31, 0.32)";
+        if (sp.id === "Br2") return "rgba(184, 66, 20, 0.32)";
+      }
+      return "rgba(217, 235, 250, 0.16)";
+    }
+
+    function inferPrePhase(reactants) {
+      if (!reactants.length) return "Aqueous";
+      const ids = new Set(reactants.map(r => r.id));
+      if (["H2O", "HCl", "NaOH", "H2SO4", "AgNO3", "CuSO4", "KI"].some(id => ids.has(id))) return "Aqueous";
+      if (reactants.every(r => GAS_IDS.has(r.id) || ["CH4", "C2H6", "C3H8", "C2H4", "C2H2", "O2", "F2", "Br2"].includes(r.id))) return "Gas Phase";
+      if (reactants.some(r => solidColor([r]) !== null) && !ids.has("H2O")) return "Solid / Thermal";
+      return "Aqueous";
+    }
+
+    function analyzePhenomenon(reactants, outcome) {
+      if (!outcome) {
+        const phaseMode = inferPrePhase(reactants);
+        const initLiq = solutionColor(reactants) || "rgba(199, 230, 250, 0.42)";
+        return {
+          phaseMode, initialSolutionColor: initLiq, finalSolutionColor: initLiq,
+          initialSolidColor: solidColor(reactants), finalSolidColor: solidColor(reactants),
+          gasFillColor: gasTint(reactants), precipitateColor: null, precipitateLabel: null,
+          gasColor: null, gasLabel: null, isExothermic: false, isHeated: false, hasSparks: false, flameColor: null,
+          observations: reactants.length ? [phaseMode, "Ready to React"] : [],
+          summary: reactants.length ? "Click React to simulate phase behavior, color changes, precipitates, or gas evolution." : "Add reactants and click React to simulate the reaction vessel."
+        };
+      }
+      const eq = outcome.equation, typeL = outcome.reactionType.toLowerCase(), condL = outcome.conditions.toLowerCase();
+      const prodSp = outcome.products.map(p => p.species);
+      if (typeL.includes("no reaction") || !prodSp.length) {
+        const phaseMode = inferPrePhase(reactants);
+        const initLiq = solutionColor(reactants) || "rgba(199, 230, 250, 0.42)";
+        return {
+          phaseMode, initialSolutionColor: initLiq, finalSolutionColor: initLiq,
+          initialSolidColor: solidColor(reactants), finalSolidColor: solidColor(reactants),
+          gasFillColor: gasTint(reactants), precipitateColor: null, precipitateLabel: null,
+          gasColor: null, gasLabel: null, isExothermic: false, isHeated: false, hasSparks: false, flameColor: null,
+          observations: [phaseMode, "No Reaction"], summary: outcome.notes
+        };
+      }
+
+      let phaseMode = "Aqueous";
+      const hasSolidR = reactants.some(r => solidColor([r]) !== null);
+      if (condL.includes("aqueous") || typeL.includes("metal + water") || typeL.includes("neutralization") || typeL.includes("precipitation") || typeL.includes("fermentation") || typeL.includes("disproportionation") || typeL.includes("halogen")) phaseMode = "Aqueous";
+      else if (typeL.includes("esterification") || typeL.includes("saponification") || reactants.some(r => ["H2O2", "C2H5OH", "CH3COOH"].includes(r.id))) phaseMode = "Liquid";
+      else if (typeL.includes("thermite") || typeL.includes("carbothermal") || typeL.includes("oxide reduction") || typeL.includes("thermal decomposition") || typeL.includes("water–gas")) phaseMode = "Solid / Thermal";
+      else if (typeL.includes("combustion")) phaseMode = hasSolidR ? "Solid / Thermal" : "Gas Phase";
+      else if (typeL.includes("binary synthesis") && hasSolidR) phaseMode = "Solid / Thermal";
+      else if (reactants.every(r => GAS_IDS.has(r.id) || ["CH4", "C2H6", "C3H8", "C4H10", "C2H4", "C2H2", "C4H6", "O2", "F2", "CH3Cl"].includes(r.id))) phaseMode = "Gas Phase";
+      else if (hasSolidR && !reactants.some(r => ["H2O", "HCl", "H2SO4", "NaOH"].includes(r.id))) phaseMode = "Solid / Thermal";
+
+      const initLiq = solutionColor(reactants) || "rgba(199, 230, 250, 0.42)";
+      const finalLiq = solutionColor(prodSp) || initLiq;
+      const initSol = solidColor(reactants);
+      const finalSol = solidColor(prodSp) || (phaseMode === "Solid / Thermal" ? initSol : null);
+      const gTint = gasTint(reactants.concat(prodSp));
+
+      let precipColor = null, precipLabel = null;
+      if (phaseMode === "Aqueous" || phaseMode === "Liquid") {
+        if (eq.includes("↓") || prodSp.some(s => ["C", "Si", "Fe", "Cu", "Ag", "Pb", "Zn", "MgO", "Al2O3", "MnO2"].includes(s.id))) {
+          for (const sp of prodSp) {
+            if (sp.id === "PbI2") { precipColor = "#f5cc1f"; precipLabel = "PbI₂"; break; }
+            if (sp.id === "Cu(OH)2") { precipColor = "#2e9ef5"; precipLabel = sp.formula; break; }
+            if (sp.id === "Fe(OH)3") { precipColor = "#ad421f"; precipLabel = sp.formula; break; }
+            if (sp.id === "Cu") { precipColor = "#d17033"; precipLabel = "Cu"; break; }
+            if (sp.id === "Ag") { precipColor = "#c7d1e0"; precipLabel = "Ag"; break; }
+            if (sp.id === "Fe") { precipColor = "#6b7380"; precipLabel = "Fe"; break; }
+            if (sp.id === "C") { precipColor = "#292e38"; precipLabel = "C"; break; }
+            if (sp.id === "MnO2") { precipColor = "#3d3833"; precipLabel = "MnO₂"; break; }
+            if (eq.includes(`${sp.formula}↓`) || ["MgO", "Al2O3", "AgCl", "BaSO4", "CaCO3"].includes(sp.id)) {
+              precipColor = "#f2f5fa"; precipLabel = sp.formula; break;
+            }
+          }
+        }
+      }
+
+      let gasColor = null, gasLabel = null;
+      if (eq.includes("↑") || prodSp.some(s => GAS_IDS.has(s.id))) {
+        const gs = prodSp.find(s => GAS_IDS.has(s.id));
+        if (gs) {
+          gasColor = gs.id === "NO2" ? "#b8571f" : (gs.id === "Cl2" ? "#b8e05c" : "#ffffff");
+          gasLabel = gs.formula;
+        }
+      }
+
+      const isComb = typeL.includes("combustion") || typeL.includes("thermite");
+      const hasAlkW = typeL.includes("metal + water");
+      const isNeut = typeL.includes("neutralization");
+      const isHeated = condL.includes("heat") || condL.includes("Δ") || condL.includes("furnace") || condL.includes("800") || condL.includes("240") || condL.includes("400");
+      const isExothermic = isComb || hasAlkW || isNeut || condL.includes("exothermic") || condL.includes("spark");
+      const hasSparks = typeL.includes("thermite") || (isComb && reactants.some(r => ["Mg", "Fe", "Na", "Al"].includes(r.id))) || hasAlkW;
+      let flameColor = null;
+      if (isComb || hasAlkW) {
+        if (reactants.some(r => r.id === "Mg") || typeL.includes("thermite")) flameColor = "#ffffff";
+        else if (reactants.some(r => r.id === "K")) flameColor = "#c77af5";
+        else if (reactants.some(r => r.id === "Na")) flameColor = "#ffc729";
+        else if (reactants.some(r => r.id === "Cu")) flameColor = "#38d973";
+        else flameColor = "#ff8524";
+      }
+
+      const obs = [phaseMode];
+      if ((phaseMode === "Aqueous" || phaseMode === "Liquid") && initLiq !== finalLiq) obs.push("Color Change");
+      if (phaseMode === "Solid / Thermal" && initSol && finalSol && initSol !== finalSol) obs.push("Solid Color Shift");
+      if (precipLabel) obs.push(`Precipitate (${precipLabel})`);
+      if (gasLabel) obs.push((phaseMode === "Aqueous" || phaseMode === "Liquid") ? `Gas Bubbles (${gasLabel})` : `Gas Evolved (${gasLabel})`);
+      if (isExothermic) obs.push(isComb ? "Exothermic / Flame" : "Exothermic (ΔH < 0)");
+      else if (isHeated) obs.push("Heated (Δ)");
+      if (obs.length === 1) obs.push(phaseMode === "Gas Phase" ? "Gas Mixture" : "Reaction Complete");
+
+      return {
+        phaseMode, initialSolutionColor: initLiq, finalSolutionColor: finalLiq,
+        initialSolidColor: initSol, finalSolidColor: finalSol,
+        gasFillColor: gTint, precipitateColor: precipColor, precipitateLabel: precipLabel,
+        gasColor, gasLabel, isExothermic, isHeated, hasSparks, flameColor,
+        observations: obs, summary: outcome.notes
+      };
+    }
+
+    function suggestions(query) {
+      const q = (query || "").trim();
+      if (!q) return [];
+      const lower = q.toLowerCase();
+      const norm = normSub(q).toLowerCase().replace(/\s+/g, "").replace(/–/g, "-");
+      const matches = speciesList.filter(s =>
+        s.formula.toLowerCase().includes(lower) ||
+        s.name.toLowerCase().includes(lower) ||
+        (s.sub && s.sub.toLowerCase().includes(lower)) ||
+        (s.aliases && s.aliases.some(a => normSub(a).toLowerCase().replace(/\s+/g, "").replace(/–/g, "-").includes(norm)))
+      );
+      const resolved = resolve(q);
+      if (resolved && !matches.some(m => m.id === resolved.id || m.name.toLowerCase() === resolved.name.toLowerCase())) {
+        matches.unshift(resolved);
+      }
+      const rank = m => {
+        const nl = m.name.toLowerCase();
+        if (nl === lower || m.id.toLowerCase() === norm) return 0;
+        if (nl.startsWith(lower) || m.id.toLowerCase().startsWith(norm)) return 1;
+        return 2;
+      };
+      matches.sort((a, b) => rank(a) - rank(b));
+      return matches.slice(0, 8);
+    }
+
+    // ---------- Atomic Structure (Aufbau + Ground-State Exceptions + Isotopes) ----------
+    const AUFBAU_ORDER = [
+      [1, 0], [2, 0], [2, 1], [3, 0], [3, 1], [4, 0], [3, 2], [4, 1],
+      [5, 0], [4, 2], [5, 1], [6, 0], [4, 3], [5, 2], [6, 1], [7, 0], [5, 3], [6, 2], [7, 1]
+    ];
+    const AUFBAU_EXCEPTIONS = {
+      24: { "4s": 1, "3d": 5 }, 29: { "4s": 1, "3d": 10 }, 41: { "5s": 1, "4d": 4 },
+      42: { "5s": 1, "4d": 5 }, 44: { "5s": 1, "4d": 7 }, 45: { "5s": 1, "4d": 8 },
+      46: { "5s": 0, "4d": 10 }, 47: { "5s": 1, "4d": 10 },
+      57: { "6s": 2, "4f": 0, "5d": 1 }, 58: { "6s": 2, "4f": 1, "5d": 1 }, 64: { "6s": 2, "4f": 7, "5d": 1 },
+      78: { "6s": 1, "5d": 9 }, 79: { "6s": 1, "5d": 10 },
+      89: { "7s": 2, "5f": 0, "6d": 1 }, 90: { "7s": 2, "5f": 0, "6d": 2 },
+      91: { "7s": 2, "5f": 2, "6d": 1 }, 92: { "7s": 2, "5f": 3, "6d": 1 },
+      93: { "7s": 2, "5f": 4, "6d": 1 }, 96: { "7s": 2, "5f": 7, "6d": 1 },
+      103: { "7s": 2, "5f": 14, "6d": 0, "7p": 1 }
+    };
+    const L_LETTERS = ["s", "p", "d", "f"];
+    const L_COLORS = ["#0d9ee0", "#576beb", "#eb8f29", "#d64dad"];
+    const SUP_DIGITS = ["⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"];
+    const toSup = n => String(n).split("").map(c => SUP_DIGITS[Number(c)] ?? c).join("");
+
+    function getSubshells(atomicNumber, electronCount) {
+      let rem = Math.max(0, Math.min(electronCount, 118));
+      if (!rem) return [];
+      const map = new Map();
+      for (const [n, l] of AUFBAU_ORDER) {
+        if (rem <= 0) break;
+        const cap = 2 * (2 * l + 1);
+        const take = Math.min(rem, cap);
+        const label = `${n}${L_LETTERS[l]}`;
+        map.set(label, { n, l, label, count: take, capacity: cap, color: L_COLORS[l] });
+        rem -= take;
+      }
+      if (electronCount === atomicNumber && AUFBAU_EXCEPTIONS[atomicNumber]) {
+        for (const [lbl, cnt] of Object.entries(AUFBAU_EXCEPTIONS[atomicNumber])) {
+          const n = parseInt(lbl[0], 10);
+          const l = L_LETTERS.indexOf(lbl.slice(1));
+          if (cnt === 0) map.delete(lbl);
+          else map.set(lbl, { n, l, label: lbl, count: cnt, capacity: 2 * (2 * l + 1), color: L_COLORS[l] });
+        }
+      }
+      return [...map.values()]
+        .sort((a, b) => (a.n !== b.n ? a.n - b.n : a.l - b.l))
+        .map(s => Object.assign({}, s, { formatted: `${s.label}${toSup(s.count)}` }));
+    }
+
+    function getShells(subshells) {
+      const letters = ["", "K", "L", "M", "N", "O", "P", "Q"];
+      const byN = new Map();
+      subshells.forEach(s => byN.set(s.n, (byN.get(s.n) || 0) + s.count));
+      return [...byN.keys()].sort((a, b) => a - b).map(n => ({ shell: n, letter: letters[n] || `n${n}`, count: byN.get(n) }));
+    }
+
+    const CURATED_ISOTOPES = {
+      1: [[1, "Protium", "99.98% • Stable", false], [2, "Deuterium", "0.02% • Stable", false], [3, "Tritium", "Radioactive (t½ 12.3 y)", true]],
+      2: [[3, "Helium-3", "0.0001% • Stable", false], [4, "Helium-4", "99.999% • Stable", false]],
+      3: [[6, "Lithium-6", "7.6% • Stable", false], [7, "Lithium-7", "92.4% • Stable", false]],
+      5: [[10, "Boron-10", "19.9% • Stable", false], [11, "Boron-11", "80.1% • Stable", false]],
+      6: [[12, "Carbon-12", "98.9% • Stable", false], [13, "Carbon-13", "1.1% • Stable (NMR)", false], [14, "Carbon-14", "Radioactive (t½ 5,730 y)", true]],
+      7: [[14, "Nitrogen-14", "99.6% • Stable", false], [15, "Nitrogen-15", "0.4% • Stable", false]],
+      8: [[16, "Oxygen-16", "99.76% • Stable", false], [17, "Oxygen-17", "0.04% • Stable", false], [18, "Oxygen-18", "0.20% • Stable", false]],
+      11: [[22, "Sodium-22", "Radioactive (t½ 2.6 y)", true], [23, "Sodium-23", "100% • Stable", false], [24, "Sodium-24", "Radioactive (t½ 15 h)", true]],
+      15: [[31, "Phosphorus-31", "100% • Stable", false], [32, "Phosphorus-32", "Radioactive (t½ 14.3 d)", true]],
+      17: [[35, "Chlorine-35", "75.8% • Stable", false], [37, "Chlorine-37", "24.2% • Stable", false]],
+      19: [[39, "Potassium-39", "93.3% • Stable", false], [40, "Potassium-40", "Radioactive (t½ 1.25 Gy)", true], [41, "Potassium-41", "6.7% • Stable", false]],
+      26: [[54, "Iron-54", "5.8% • Stable", false], [56, "Iron-56", "91.8% • Stable", false], [57, "Iron-57", "2.1% • Stable", false]],
+      27: [[59, "Cobalt-59", "100% • Stable", false], [60, "Cobalt-60", "Radioactive (t½ 5.27 y)", true]],
+      29: [[63, "Copper-63", "69.2% • Stable", false], [65, "Copper-65", "30.8% • Stable", false]],
+      35: [[79, "Bromine-79", "50.7% • Stable", false], [81, "Bromine-81", "49.3% • Stable", false]],
+      53: [[127, "Iodine-127", "100% • Stable", false], [131, "Iodine-131", "Radioactive (t½ 8.0 d)", true]],
+      79: [[197, "Gold-197", "100% • Stable", false], [198, "Gold-198", "Radioactive (t½ 2.7 d)", true]],
+      82: [[206, "Lead-206", "24.1% • Stable", false], [207, "Lead-207", "22.1% • Stable", false], [208, "Lead-208", "52.4% • Stable", false]],
+      92: [[234, "Uranium-234", "0.005% • Radioactive", true], [235, "Uranium-235", "0.72% • Fissile", true], [238, "Uranium-238", "99.27% • Radioactive", true]]
+    };
+
+    function getIsotopes(el) {
+      if (CURATED_ISOTOPES[el.z]) {
+        return CURATED_ISOTOPES[el.z].map(([massNumber, name, note, isRadioactive]) => ({
+          massNumber, name, note, isRadioactive, supLabel: `${toSup(massNumber)}${el.sym}`
+        }));
+      }
+      const baseM = Math.max(el.z, Math.round(el.mass));
+      const isRad = el.z >= 84 || el.z === 43 || el.z === 61;
+      const list = [];
+      if (baseM - 1 >= el.z) {
+        list.push({ massNumber: baseM - 1, name: `${el.name}-${baseM - 1}`, note: isRad ? "Radioactive" : "Light Isotope", isRadioactive: isRad, supLabel: `${toSup(baseM - 1)}${el.sym}` });
+      }
+      list.push({ massNumber: baseM, name: `${el.name}-${baseM}`, note: isRad ? "Most Stable (Radioactive)" : "Primary Isotope", isRadioactive: isRad, supLabel: `${toSup(baseM)}${el.sym}` });
+      list.push({ massNumber: baseM + 1, name: `${el.name}-${baseM + 1}`, note: isRad ? "Radioactive" : "Heavy Isotope", isRadioactive: isRad, supLabel: `${toSup(baseM + 1)}${el.sym}` });
+      return list;
+    }
+
+    return {
+      resolve, suggestions, predictReaction, analyzePhenomenon, layout3D, buildFromAtoms, formatFormula, parseFormulaCounts,
+      atomic: { getSubshells, getShells, getIsotopes, toSup }
+    };
+  }
+
+  if (typeof window !== "undefined") {
+    window.createChemEngine = createEngine;
+  }
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = { createEngine };
+  }
+})();

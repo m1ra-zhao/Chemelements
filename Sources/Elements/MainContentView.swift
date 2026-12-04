@@ -2,7 +2,7 @@ import Combine
 import SwiftUI
 
 private func graphik(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-    Font.custom("Graphik", size: size).weight(weight)
+    Font.system(size: size, weight: weight)
 }
 
 final class AppNavigationStore: ObservableObject {
@@ -12,7 +12,11 @@ final class AppNavigationStore: ObservableObject {
 struct MainContentView: View {
     @ObservedObject var navStore: AppNavigationStore
     @ObservedObject var tableStore: PeriodicTableStore
+    @ObservedObject var formulasConstantsStore: FormulasConstantsStore
+    @ObservedObject var atomicStructureStore: AtomicStructureStore
     @ObservedObject var moleculeStore: MoleculeBuilderStore
+    @ObservedObject var reactionStore: ReactionStore
+    @ObservedObject var spectrumStore: SpectrumStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var sectionNamespace
 
@@ -27,13 +31,53 @@ struct MainContentView: View {
                 switch navStore.activeSection {
                 case .dataTables:
                     PeriodicTableView(store: tableStore)
+                case .formulasConstants:
+                    FormulasConstantsView(store: formulasConstantsStore)
+                case .atomicStructure:
+                    AtomicStructureView(store: atomicStructureStore)
                 case .moleculeBuilder:
                     MoleculeBuilderView(store: moleculeStore)
+                case .reactions:
+                    ReactionsView(
+                        store: reactionStore,
+                        moleculeStore: moleculeStore,
+                        onOpenInBuilder: { sourceStore in
+                            loadIntoMoleculeBuilder(from: sourceStore)
+                        }
+                    )
+                case .spectrum:
+                    SpectrumView(store: spectrumStore)
                 }
             }
         }
         .preferredColorScheme(.light)
         .frame(minWidth: 1180, minHeight: 760)
+    }
+
+    private func loadIntoMoleculeBuilder(from source: MoleculeBuilderStore) {
+        moleculeStore.clear()
+        let srcCx = max(source.canvasSize.width * 0.5, 260)
+        let srcCy = max(source.canvasSize.height * 0.5, 220)
+        let dstCx = max(moleculeStore.canvasSize.width * 0.5, 260)
+        let dstCy = max(moleculeStore.canvasSize.height * 0.5, 220)
+        var idMap: [UUID: UUID] = [:]
+        for atom in source.atoms {
+            let newAtom = MoleculeAtom(
+                atomicNumber: atom.atomicNumber,
+                position: CGPoint(x: dstCx + (atom.position.x - srcCx), y: dstCy + (atom.position.y - srcCy)),
+                z: atom.z
+            )
+            idMap[atom.id] = newAtom.id
+            moleculeStore.atoms.append(newAtom)
+        }
+        for bond in source.bonds {
+            if let u = idMap[bond.fromAtomID], let v = idMap[bond.toAtomID] {
+                moleculeStore.bonds.append(MoleculeBond(fromAtomID: u, toAtomID: v, order: bond.order))
+            }
+        }
+        moleculeStore.displayMode = reactionStore.displayMode
+        moleculeStore.cameraResetCounter += 1
+        navStore.activeSection = .moleculeBuilder
     }
 
     private var sectionSwitcherBar: some View {
@@ -80,3 +124,17 @@ struct MainContentView: View {
         .padding(.bottom, 4)
     }
 }
+
+#if canImport(PreviewsMacros)
+#Preview {
+    MainContentView(
+        navStore: AppNavigationStore(),
+        tableStore: PeriodicTableStore(),
+        formulasConstantsStore: FormulasConstantsStore(),
+        atomicStructureStore: AtomicStructureStore(),
+        moleculeStore: MoleculeBuilderStore(),
+        reactionStore: ReactionStore(),
+        spectrumStore: SpectrumStore()
+    )
+}
+#endif
