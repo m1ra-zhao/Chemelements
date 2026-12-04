@@ -332,6 +332,22 @@
       return;
     }
 
+    if ((fcActiveTab === "thermodynamic" || fcActiveTab === "combustion") && window.IB_DATA_TABLES && window.IB_DATA_TABLES[fcActiveTab]) {
+      const spec = window.IB_DATA_TABLES[fcActiveTab];
+      const filtered = spec.rows.filter(r => !q || r.some(c => c.toLowerCase().includes(q)));
+      const mid = Math.ceil(filtered.length / 2);
+      const leftSpec = { ...spec, rows: filtered.slice(0, mid) };
+      const rightSpec = { ...spec, title: `${spec.title} (cont.)`, rows: filtered.slice(mid) };
+      if (splitEl) splitEl.style.display = "none";
+      if (tablePanel) tablePanel.style.display = "none";
+      if (multiSplit) {
+        multiSplit.style.display = "grid";
+        document.getElementById("fcMultiLeft").innerHTML = buildTableCardHtml(leftSpec, "");
+        document.getElementById("fcMultiRight").innerHTML = buildTableCardHtml(rightSpec, "");
+      }
+      return;
+    }
+
     if (fcActiveTab !== "formulasConstants" && window.IB_DATA_TABLES && window.IB_DATA_TABLES[fcActiveTab]) {
       const spec = window.IB_DATA_TABLES[fcActiveTab];
       const rows = spec.rows.filter(r => !q || r.some(c => c.toLowerCase().includes(q)));
@@ -1585,18 +1601,29 @@
         }
       });
     } else if (asMode === "subshells") {
-      const vis = asHighlightSub ? st.subshells.filter(s => s.label === asHighlightSub) : st.subshells.filter(s => s.n >= Math.max(1, maxN - 1));
+      let vis;
+      if (asHighlightSub) {
+        vis = st.subshells.filter(s => s.label === asHighlightSub);
+      } else {
+        const byL = new Map();
+        st.subshells.forEach(s => {
+          const prev = byL.get(s.l);
+          if (!prev || s.n >= prev.n) byL.set(s.l, s);
+        });
+        vis = [0, 1, 2, 3].map(l => byL.get(l)).filter(Boolean);
+      }
       vis.forEach(sub => {
-        const sR = 1.05 + (sub.n - 1) * 0.42;
+        const baseR = 1.05 + (sub.n - 1) * 0.42;
+        const sR = sub.l === 0 ? baseR : Math.max(baseR, 1.55) * 1.08;
         const tips = [];
         if (sub.l === 0) {
           const p = project3D(0, 0, 0, cx, cy, scale);
           const rPx = sR * 0.92 * scale;
-          drawList.push({ depth: p.depth - 0.1, draw: () => {
+          drawList.push({ depth: p.depth - 0.5, draw: () => {
             const g = ctx.createRadialGradient(p.x - rPx * 0.2, p.y - rPx * 0.2, 2, p.x, p.y, rPx);
-            g.addColorStop(0, hexToRgba(sub.color, 0.08)); g.addColorStop(1, hexToRgba(sub.color, 0.26));
+            g.addColorStop(0, hexToRgba(sub.color, 0.03)); g.addColorStop(1, hexToRgba(sub.color, 0.14));
             ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, rPx, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = hexToRgba(sub.color, 0.35); ctx.lineWidth = 1; ctx.stroke();
+            ctx.strokeStyle = hexToRgba(sub.color, 0.28); ctx.lineWidth = 1; ctx.stroke();
           }});
           tips.push([sR * 0.92, 0, 0], [-sR * 0.92, 0, 0]);
         } else {
@@ -1609,12 +1636,13 @@
             const ux = d[0]/len, uy = d[1]/len, uz = d[2]/len;
             const th = asAnimPhase * 0.4;
             const rx = ux * Math.cos(th) - uz * Math.sin(th), rz = ux * Math.sin(th) + uz * Math.cos(th);
-            const lp = project3D(rx * sR * 0.75, uy * sR * 0.75, rz * sR * 0.75, cx, cy, scale);
-            const lR = Math.max(8, sR * 0.38 * scale);
+            const lp = project3D(rx * sR * 0.72, uy * sR * 0.72, rz * sR * 0.72, cx, cy, scale);
+            const lR = Math.max(11, sR * 0.38 * scale);
             drawList.push({ depth: lp.depth, draw: () => {
-              const g = ctx.createRadialGradient(lp.x, lp.y, 1, lp.x, lp.y, lR);
-              g.addColorStop(0, hexToRgba(sub.color, 0.42)); g.addColorStop(1, hexToRgba(sub.color, 0.04));
+              const g = ctx.createRadialGradient(lp.x - lR * 0.2, lp.y - lR * 0.2, 1, lp.x, lp.y, lR);
+              g.addColorStop(0, hexToRgba(sub.color, 0.56)); g.addColorStop(1, hexToRgba(sub.color, 0.16));
               ctx.fillStyle = g; ctx.beginPath(); ctx.arc(lp.x, lp.y, lR, 0, Math.PI * 2); ctx.fill();
+              ctx.strokeStyle = hexToRgba(sub.color, 0.52); ctx.lineWidth = 1.1; ctx.stroke();
             }});
             tips.push([rx * sR * 1.05, uy * sR * 1.05, rz * sR * 1.05]);
           });

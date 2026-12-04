@@ -384,8 +384,21 @@ struct FormulasConstantsView: View {
                 }
                 .frame(maxHeight: .infinity)
             } else if let spec = IBDataTablesCatalog.spec(for: store.selectedTab) {
-                IBDataTableDetailView(spec: spec, searchQuery: store.searchQuery)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if store.selectedTab == .thermodynamic || store.selectedTab == .combustion {
+                    let mid = (spec.rows.count + 1) / 2
+                    let leftSpec = IBDataTableSpec(title: spec.title, subtitle: spec.subtitle, columns: spec.columns, rows: Array(spec.rows.prefix(mid)))
+                    let rightSpec = IBDataTableSpec(title: "\(spec.title) (cont.)", subtitle: spec.subtitle, columns: spec.columns, rows: Array(spec.rows.dropFirst(mid)))
+                    HStack(alignment: .top, spacing: 16) {
+                        IBDataTableDetailView(spec: leftSpec, searchQuery: store.searchQuery)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        IBDataTableDetailView(spec: rightSpec, searchQuery: store.searchQuery)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .frame(maxHeight: .infinity)
+                } else {
+                    IBDataTableDetailView(spec: spec, searchQuery: store.searchQuery)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             } else {
                 HStack(alignment: .top, spacing: 16) {
                     formulasBlock

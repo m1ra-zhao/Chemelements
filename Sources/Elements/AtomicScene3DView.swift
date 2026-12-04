@@ -271,26 +271,35 @@ struct AtomicScene3DView: NSViewRepresentable {
         let subs = store.subshells
         guard !subs.isEmpty else { return }
 
-        // Show either the selected subshell or the highest-n / valence subshells (up to 4) so it stays crisp and readable
+        // Show either the selected subshell or the highest-n subshell of each orbital type (s, p, d, f)
         let visibleSubs: [SubshellOccupancy]
         if let hl = store.highlightedSubshell, let found = subs.first(where: { $0.label == hl }) {
             visibleSubs = [found]
         } else {
-            let maxN = subs.map(\.n).max() ?? 1
-            visibleSubs = subs.filter { $0.n >= max(1, maxN - 1) }
+            var byL: [Int: SubshellOccupancy] = [:]
+            for sub in subs {
+                if let prev = byL[sub.l] {
+                    if sub.n >= prev.n { byL[sub.l] = sub }
+                } else {
+                    byL[sub.l] = sub
+                }
+            }
+            visibleSubs = [0, 1, 2, 3].compactMap { byL[$0] }
         }
 
         let orbitalContainer = SCNNode()
         for sub in visibleSubs {
-            let scaleR: CGFloat = 1.05 + CGFloat(sub.n - 1) * 0.42
+            let baseR: CGFloat = 1.05 + CGFloat(sub.n - 1) * 0.42
+            let scaleR: CGFloat = sub.l == 0 ? baseR : max(baseR, 1.55) * 1.08
             let nsCol = NSColor(sub.color)
 
             let lobeMat = SCNMaterial()
             lobeMat.lightingModel = .physicallyBased
-            lobeMat.diffuse.contents = nsCol.withAlphaComponent(0.30)
-            lobeMat.emission.contents = nsCol.withAlphaComponent(0.14)
+            lobeMat.diffuse.contents = nsCol.withAlphaComponent(sub.l == 0 ? 0.11 : 0.48)
+            lobeMat.emission.contents = nsCol.withAlphaComponent(sub.l == 0 ? 0.04 : 0.22)
             lobeMat.isDoubleSided = true
             lobeMat.transparencyMode = .dualLayer
+            lobeMat.writesToDepthBuffer = (sub.l != 0)
 
             let eGeo = SCNSphere(radius: 0.11)
             eGeo.segmentCount = 20
