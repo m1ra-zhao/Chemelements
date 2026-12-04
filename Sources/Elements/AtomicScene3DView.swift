@@ -295,11 +295,11 @@ struct AtomicScene3DView: NSViewRepresentable {
 
             let lobeMat = SCNMaterial()
             lobeMat.lightingModel = .physicallyBased
-            lobeMat.diffuse.contents = nsCol.withAlphaComponent(sub.l == 0 ? 0.11 : 0.48)
-            lobeMat.emission.contents = nsCol.withAlphaComponent(sub.l == 0 ? 0.04 : 0.22)
+            lobeMat.diffuse.contents = nsCol.withAlphaComponent(sub.l == 0 ? 0.10 : 0.52)
+            lobeMat.emission.contents = nsCol.withAlphaComponent(sub.l == 0 ? 0.03 : 0.24)
             lobeMat.isDoubleSided = true
-            lobeMat.transparencyMode = .dualLayer
-            lobeMat.writesToDepthBuffer = (sub.l != 0)
+            lobeMat.transparencyMode = .aOne
+            lobeMat.writesToDepthBuffer = false
 
             let eGeo = SCNSphere(radius: 0.11)
             eGeo.segmentCount = 20

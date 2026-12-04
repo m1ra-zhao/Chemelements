@@ -384,7 +384,7 @@ struct FormulasConstantsView: View {
                 }
                 .frame(maxHeight: .infinity)
             } else if let spec = IBDataTablesCatalog.spec(for: store.selectedTab) {
-                if store.selectedTab == .thermodynamic || store.selectedTab == .combustion {
+                if store.selectedTab == .thermodynamic || store.selectedTab == .combustion || store.selectedTab == .lattice {
                     let mid = (spec.rows.count + 1) / 2
                     let leftSpec = IBDataTableSpec(title: spec.title, subtitle: spec.subtitle, columns: spec.columns, rows: Array(spec.rows.prefix(mid)))
                     let rightSpec = IBDataTableSpec(title: "\(spec.title) (cont.)", subtitle: spec.subtitle, columns: spec.columns, rows: Array(spec.rows.dropFirst(mid)))

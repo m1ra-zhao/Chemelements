@@ -332,7 +332,7 @@
       return;
     }
 
-    if ((fcActiveTab === "thermodynamic" || fcActiveTab === "combustion") && window.IB_DATA_TABLES && window.IB_DATA_TABLES[fcActiveTab]) {
+    if ((fcActiveTab === "thermodynamic" || fcActiveTab === "combustion" || fcActiveTab === "lattice") && window.IB_DATA_TABLES && window.IB_DATA_TABLES[fcActiveTab]) {
       const spec = window.IB_DATA_TABLES[fcActiveTab];
       const filtered = spec.rows.filter(r => !q || r.some(c => c.toLowerCase().includes(q)));
       const mid = Math.ceil(filtered.length / 2);
@@ -1627,9 +1627,10 @@
           }});
           tips.push([sR * 0.92, 0, 0], [-sR * 0.92, 0, 0]);
         } else {
+          const cnt = sub.count || 0;
           const dirs = sub.l === 1
-            ? [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].slice(0, Math.min(3, Math.max(1, sub.electrons)) * 2)
-            : (sub.l === 2 ? [[1,1,0],[-1,-1,0],[1,-1,0],[-1,1,0],[0,1,1],[0,-1,-1],[0,1,-1],[0,-1,1]].slice(0, sub.electrons > 4 ? 8 : 4)
+            ? [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].slice(0, Math.min(3, Math.max(1, cnt)) * 2)
+            : (sub.l === 2 ? [[1,1,0],[-1,-1,0],[1,-1,0],[-1,1,0],[0,1,1],[0,-1,-1],[0,1,-1],[0,-1,1]].slice(0, cnt > 4 ? 8 : 4)
               : [[1,1,1],[-1,-1,-1],[1,-1,-1],[-1,1,-1],[1,1,-1],[-1,-1,1],[1,-1,1],[-1,1,1]]);
           dirs.forEach(d => {
             const len = Math.hypot(d[0], d[1], d[2]) || 1;
@@ -1647,7 +1648,7 @@
             tips.push([rx * sR * 1.05, uy * sR * 1.05, rz * sR * 1.05]);
           });
         }
-        for (let i = 0; i < sub.electrons && tips.length; i++) {
+        for (let i = 0; i < (sub.count || 0) && tips.length; i++) {
           const t = tips[i % tips.length];
           const j = i >= tips.length ? 0.14 : 0;
           const ep = project3D(t[0] + j, t[1] - j, t[2] + j, cx, cy, scale);
