@@ -281,14 +281,62 @@
     });
   }
 
+  function buildTableCardHtml(spec, q, flexStyle = "flex:1;min-height:0;") {
+    const rows = spec.rows.filter(r => !q || r.some(c => c.toLowerCase().includes(q)));
+    return `
+      <div class="glass-panel panel-col" style="${flexStyle}">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">${spec.title}</h2>
+            <div style="font:400 11px var(--font-sans);color:rgba(0,0,0,0.55);margin-top:2px;">${spec.subtitle}</div>
+          </div>
+          <span class="badge-cyan">${rows.length} entries</span>
+        </div>
+        <div class="fc-table-wrap">
+          <table class="fc-data-table">
+            <thead><tr>${spec.columns.map(c => `<th>${c}</th>`).join("")}</tr></thead>
+            <tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
   function renderFormulasConstants() {
     const q = document.getElementById("fcSearch").value.trim().toLowerCase();
     const splitEl = document.getElementById("fcMainSplit");
     const tablePanel = document.getElementById("fcDataTablePanel");
+    const multiSplit = document.getElementById("fcMultiTableSplit");
+
+    if (fcActiveTab === "bondLengthsEnthalpies" && window.IB_DATA_TABLES) {
+      if (splitEl) splitEl.style.display = "none";
+      if (tablePanel) tablePanel.style.display = "none";
+      if (multiSplit) {
+        multiSplit.style.display = "grid";
+        document.getElementById("fcMultiLeft").innerHTML = buildTableCardHtml(window.IB_DATA_TABLES.bondLengths, q);
+        document.getElementById("fcMultiRight").innerHTML = buildTableCardHtml(window.IB_DATA_TABLES.bondEnthalpies, q);
+      }
+      return;
+    }
+
+    if (fcActiveTab === "spectra" && window.IB_DATA_TABLES) {
+      if (splitEl) splitEl.style.display = "none";
+      if (tablePanel) tablePanel.style.display = "none";
+      if (multiSplit) {
+        multiSplit.style.display = "grid";
+        document.getElementById("fcMultiLeft").innerHTML =
+          buildTableCardHtml(window.IB_DATA_TABLES.infrared, q, "flex:1.4;min-height:0;") +
+          buildTableCardHtml(window.IB_DATA_TABLES.massSpec, q, "flex:1;min-height:0;");
+        document.getElementById("fcMultiRight").innerHTML = buildTableCardHtml(window.IB_DATA_TABLES.nmr, q);
+      }
+      return;
+    }
+
     if (fcActiveTab !== "formulasConstants" && window.IB_DATA_TABLES && window.IB_DATA_TABLES[fcActiveTab]) {
       const spec = window.IB_DATA_TABLES[fcActiveTab];
       const rows = spec.rows.filter(r => !q || r.some(c => c.toLowerCase().includes(q)));
       if (splitEl) splitEl.style.display = "none";
+      if (multiSplit) multiSplit.style.display = "none";
       if (tablePanel) {
         tablePanel.style.display = "flex";
         document.getElementById("fcTableTitle").textContent = spec.title;
@@ -303,6 +351,7 @@
     }
     if (splitEl) splitEl.style.display = "grid";
     if (tablePanel) tablePanel.style.display = "none";
+    if (multiSplit) multiSplit.style.display = "none";
 
     const fList = FORMULAS.filter(f => !q || f.title.toLowerCase().includes(q) || f.cat.toLowerCase().includes(q) || f.copy.toLowerCase().includes(q));
     const cList = CONSTANTS.filter(([n, s, v]) => !q || n.toLowerCase().includes(q) || s.toLowerCase().includes(q) || v.toLowerCase().includes(q));

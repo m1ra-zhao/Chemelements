@@ -2,16 +2,12 @@ import SwiftUI
 
 enum DataBookletTab: String, CaseIterable, Identifiable {
     case formulasConstants = "Formulas & Constants"
-    case bondLengths = "Bond Lengths"
-    case bondEnthalpies = "Bond Enthalpies"
+    case bondLengthsEnthalpies = "Bond Lengths & Enthalpies"
     case thermodynamic = "Thermodynamic Data"
     case combustion = "Enthalpies of Combustion"
     case lattice = "Lattice Enthalpies"
     case reductionPotentials = "Standard Reduction Potentials"
-    case infrared = "Infrared Data"
-    case nmr = "¹H NMR Data"
-    case massSpec = "Mass Spectral Fragments Lost"
-    case uncertainties = "Uncertainties"
+    case spectra = "Spectra (IR, ¹H NMR, MS)"
 
     var id: String { rawValue }
 }
@@ -24,12 +20,7 @@ struct IBDataTableSpec {
 }
 
 enum IBDataTablesCatalog {
-    static func spec(for tab: DataBookletTab) -> IBDataTableSpec? {
-        switch tab {
-        case .formulasConstants:
-            return nil
-        case .bondLengths:
-            return IBDataTableSpec(
+    static let bondLengthsSpec = IBDataTableSpec(
                 title: "11. Covalent or average covalent bond lengths",
                 subtitle: "IB Chemistry Data Booklet (First assessment 2025, Version 1.1) — Length / 10⁻¹² m (pm)",
                 columns: ["Bond", "Length / 10⁻¹² m", "Bond Type"],
@@ -111,8 +102,8 @@ enum IBDataTablesCatalog {
                     ["S = S", "189", "Multiple (Double)"]
                 ]
             )
-        case .bondEnthalpies:
-            return IBDataTableSpec(
+
+    static let bondEnthalpiesSpec = IBDataTableSpec(
                 title: "12. Bond enthalpies or average bond enthalpies at 298.15 K",
                 subtitle: "IB Chemistry Data Booklet (First assessment 2025, Version 1.1) — Enthalpy / kJ mol⁻¹",
                 columns: ["Bond", "Enthalpy / kJ mol⁻¹", "Bond Type"],
@@ -191,6 +182,11 @@ enum IBDataTablesCatalog {
                     ["S = S", "429", "Multiple (Double)"]
                 ]
             )
+
+    static func spec(for tab: DataBookletTab) -> IBDataTableSpec? {
+        switch tab {
+        case .formulasConstants, .bondLengthsEnthalpies, .spectra:
+            return nil
         case .thermodynamic:
             return IBDataTableSpec(
                 title: "13. Thermodynamic data (selected compounds)",
@@ -377,78 +373,67 @@ enum IBDataTablesCatalog {
                     ["½F₂(g) + e⁻ ⇌ F⁻(aq)", "+2.87"]
                 ]
             )
-        case .infrared:
-            return IBDataTableSpec(
-                title: "20. Infrared data",
-                subtitle: "Characteristic ranges for infrared absorption due to stretching vibrations in organic molecules",
-                columns: ["Bond", "Types of organic molecules", "Wavenumber / cm⁻¹", "Intensity"],
-                rows: [
-                    ["C — I", "iodoalkanes", "490–620", "strong"],
-                    ["C — Br", "bromoalkanes", "500–600", "strong"],
-                    ["C — Cl", "chloroalkanes", "600–800", "strong"],
-                    ["C — F", "fluoroalkanes", "1000–1400", "strong"],
-                    ["C — O", "alcohols, esters, ethers", "1050–1410", "strong"],
-                    ["C = C", "alkenes", "1620–1680", "medium-weak; multiple bands"],
-                    ["C = O", "aldehydes, ketones, carboxylic acids and esters", "1700–1750", "strong"],
-                    ["C ≡ C", "alkynes", "2100–2260", "variable"],
-                    ["O — H", "carboxylic acids (with hydrogen bonding)", "2500–3000", "strong, very broad"],
-                    ["C — H", "alkanes, alkenes, arenes", "2850–3090", "strong"],
-                    ["O — H", "alcohols and phenols (with hydrogen bonding)", "3200–3600", "strong, broad"],
-                    ["N — H", "primary amines", "3300–3500", "medium; two bands"]
-                ]
-            )
-        case .nmr:
-            return IBDataTableSpec(
-                title: "21. ¹H NMR data",
-                subtitle: "Typical proton chemical shift values (δ) relative to tetramethylsilane (TMS)",
-                columns: ["Type of proton", "Chemical shift / ppm"],
-                rows: [
-                    ["—CH₃", "0.9–1.0"],
-                    ["—CH₂—R", "1.3–1.4"],
-                    ["—CHR₂", "1.5"],
-                    ["RO—C(=O)—CH₂—", "2.0–2.5"],
-                    ["R—C(=O)—CH₂—", "2.2–2.7"],
-                    ["Ar—CH₃ (benzene ring—CH₃)", "2.5–3.5"],
-                    ["—C≡C—H", "1.8–3.1"],
-                    ["—CH₂—Hal (Hal = F, Cl, Br, I)", "3.5–4.4"],
-                    ["R—O—CH₂—", "3.3–3.7"],
-                    ["R—C(=O)—O—CH₂—", "3.7–4.8"],
-                    ["R—C(=O)—O—H (carboxylic acid)", "9.0–13.0"],
-                    ["R—O—H (alcohol)", "1.0–6.0"],
-                    ["—CH=CH₂", "4.5–6.0"],
-                    ["Ar—OH (phenol)", "4.0–12.0"],
-                    ["Ar—H (aromatic ring)", "6.9–9.0"],
-                    ["R—C(=O)—H (aldehyde)", "9.4–10.0"]
-                ]
-            )
-        case .massSpec:
-            return IBDataTableSpec(
-                title: "22. Mass spectral fragments lost",
-                subtitle: "IB Chemistry Data Booklet (First assessment 2025, Version 1.1)",
-                columns: ["Mass lost (Mᵣ)", "Possible neutral fragment lost"],
-                rows: [
-                    ["15", "•CH₃"],
-                    ["17", "•OH"],
-                    ["18", "H₂O"],
-                    ["28", "CH₂=CH₂,  CO"],
-                    ["29", "•CH₂CH₃,  •CHO"],
-                    ["31", "•OCH₃"],
-                    ["45", "•COOH"]
-                ]
-            )
-        case .uncertainties:
-            return IBDataTableSpec(
-                title: "23. Uncertainties",
-                subtitle: "Uncertainty propagation formulae (IB Chemistry Data Booklet, First assessment 2025)",
-                columns: ["Relationship", "Uncertainty Propagation"],
-                rows: [
-                    ["If  y = a ± b", "then:  Δy = Δa + Δb"],
-                    ["If  y = ab / c", "then:  Δy / y = Δa / a + Δb / b + Δc / c"],
-                    ["If  y = aⁿ", "then:  Δy / y = | n · (Δa / a) |"]
-                ]
-            )
         }
     }
+
+    static let infraredSpec = IBDataTableSpec(
+        title: "20. Infrared data",
+        subtitle: "Characteristic ranges for infrared absorption due to stretching vibrations in organic molecules",
+        columns: ["Bond", "Types of organic molecules", "Wavenumber / cm⁻¹", "Intensity"],
+        rows: [
+            ["C — I", "iodoalkanes", "490–620", "strong"],
+            ["C — Br", "bromoalkanes", "500–600", "strong"],
+            ["C — Cl", "chloroalkanes", "600–800", "strong"],
+            ["C — F", "fluoroalkanes", "1000–1400", "strong"],
+            ["C — O", "alcohols, esters, ethers", "1050–1410", "strong"],
+            ["C = C", "alkenes", "1620–1680", "medium-weak; multiple bands"],
+            ["C = O", "aldehydes, ketones, carboxylic acids and esters", "1700–1750", "strong"],
+            ["C ≡ C", "alkynes", "2100–2260", "variable"],
+            ["O — H", "carboxylic acids (with hydrogen bonding)", "2500–3000", "strong, very broad"],
+            ["C — H", "alkanes, alkenes, arenes", "2850–3090", "strong"],
+            ["O — H", "alcohols and phenols (with hydrogen bonding)", "3200–3600", "strong, broad"],
+            ["N — H", "primary amines", "3300–3500", "medium; two bands"]
+        ]
+    )
+
+    static let nmrSpec = IBDataTableSpec(
+        title: "21. ¹H NMR data",
+        subtitle: "Typical proton chemical shift values (δ) relative to tetramethylsilane (TMS)",
+        columns: ["Type of proton", "Chemical shift / ppm"],
+        rows: [
+            ["—CH₃", "0.9–1.0"],
+            ["—CH₂—R", "1.3–1.4"],
+            ["—CHR₂", "1.5"],
+            ["RO—C(=O)—CH₂—", "2.0–2.5"],
+            ["R—C(=O)—CH₂—", "2.2–2.7"],
+            ["Ar—CH₃ (benzene ring—CH₃)", "2.5–3.5"],
+            ["—C≡C—H", "1.8–3.1"],
+            ["—CH₂—Hal (Hal = F, Cl, Br, I)", "3.5–4.4"],
+            ["R—O—CH₂—", "3.3–3.7"],
+            ["R—C(=O)—O—CH₂—", "3.7–4.8"],
+            ["R—C(=O)—O—H (carboxylic acid)", "9.0–13.0"],
+            ["R—O—H (alcohol)", "1.0–6.0"],
+            ["—CH=CH₂", "4.5–6.0"],
+            ["Ar—OH (phenol)", "4.0–12.0"],
+            ["Ar—H (aromatic ring)", "6.9–9.0"],
+            ["R—C(=O)—H (aldehyde)", "9.4–10.0"]
+        ]
+    )
+
+    static let massSpecSpec = IBDataTableSpec(
+        title: "22. Mass spectral fragments lost",
+        subtitle: "IB Chemistry Data Booklet (First assessment 2025, Version 1.1)",
+        columns: ["Mass lost (Mᵣ)", "Possible neutral fragment lost"],
+        rows: [
+            ["15", "•CH₃"],
+            ["17", "•OH"],
+            ["18", "H₂O"],
+            ["28", "CH₂=CH₂,  CO"],
+            ["29", "•CH₂CH₃,  •CHO"],
+            ["31", "•OCH₃"],
+            ["45", "•COOH"]
+        ]
+    )
 }
 
 struct IBDataTableDetailView: View {

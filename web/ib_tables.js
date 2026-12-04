@@ -1,15 +1,11 @@
 window.IB_DATA_TABS = [
   { id: "formulasConstants", label: "Formulas & Constants" },
-  { id: "bondLengths", label: "Bond Lengths" },
-  { id: "bondEnthalpies", label: "Bond Enthalpies" },
+  { id: "bondLengthsEnthalpies", label: "Bond Lengths & Enthalpies" },
   { id: "thermodynamic", label: "Thermodynamic Data" },
   { id: "combustion", label: "Enthalpies of Combustion" },
   { id: "lattice", label: "Lattice Enthalpies" },
   { id: "reductionPotentials", label: "Standard Reduction Potentials" },
-  { id: "infrared", label: "Infrared Data" },
-  { id: "nmr", label: "¹H NMR Data" },
-  { id: "massSpec", label: "Mass Spectral Fragments Lost" },
-  { id: "uncertainties", label: "Uncertainties" }
+  { id: "spectra", label: "Spectra (IR, ¹H NMR, MS)" }
 ];
 
 window.IB_DATA_TABLES = {

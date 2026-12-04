@@ -361,7 +361,29 @@ struct FormulasConstantsView: View {
                 .padding(.vertical, 2)
             }
 
-            if let spec = IBDataTablesCatalog.spec(for: store.selectedTab) {
+            if store.selectedTab == .bondLengthsEnthalpies {
+                HStack(alignment: .top, spacing: 16) {
+                    IBDataTableDetailView(spec: IBDataTablesCatalog.bondLengthsSpec, searchQuery: store.searchQuery)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    IBDataTableDetailView(spec: IBDataTablesCatalog.bondEnthalpiesSpec, searchQuery: store.searchQuery)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .frame(maxHeight: .infinity)
+            } else if store.selectedTab == .spectra {
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(spacing: 14) {
+                        IBDataTableDetailView(spec: IBDataTablesCatalog.infraredSpec, searchQuery: store.searchQuery)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        IBDataTableDetailView(spec: IBDataTablesCatalog.massSpecSpec, searchQuery: store.searchQuery)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    IBDataTableDetailView(spec: IBDataTablesCatalog.nmrSpec, searchQuery: store.searchQuery)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .frame(maxHeight: .infinity)
+            } else if let spec = IBDataTablesCatalog.spec(for: store.selectedTab) {
                 IBDataTableDetailView(spec: spec, searchQuery: store.searchQuery)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
