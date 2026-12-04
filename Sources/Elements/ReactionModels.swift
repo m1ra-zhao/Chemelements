@@ -2011,6 +2011,33 @@ enum ReactionEngine {
             if r0.elementCounts == [7: 1, 1: 5, 6: 1, 8: 3] {
                 return ReactionOutcome(equation: "NH₄HCO₃ → NH₃↑ + H₂O + CO₂↑", reactionType: "Thermal Decomposition", conditions: "Heat (> 60 °C)", notes: "Ammonium bicarbonate decomposes completely into ammonia, water vapor, and carbon dioxide.", reactantCoefficients: [r0.id: 1], products: [(s("NH3"), 1), (s("H2O"), 1), (s("CO2"), 1)])
             }
+            if r0.elementCounts == [47: 1, 7: 1, 8: 3] {
+                return ReactionOutcome(equation: "2 AgNO₃ → 2 Ag + 2 NO₂↑ + O₂↑", reactionType: "Thermal Decomposition", conditions: "Heat (> 440 °C)", notes: "Silver nitrate decomposes on heating to metallic silver, nitrogen dioxide, and oxygen gas.", reactantCoefficients: [r0.id: 2], products: [(s("Ag"), 2), (s("NO2"), 2), (s("O2"), 1)])
+            }
+            if r0.elementCounts == [29: 1, 7: 2, 8: 6] {
+                return ReactionOutcome(equation: "2 Cu(NO₃)₂ → 2 CuO + 4 NO₂↑ + O₂↑", reactionType: "Thermal Decomposition", conditions: "Heat (Δ)", notes: "Copper(II) nitrate decomposes into black copper(II) oxide, brown NO₂ gas, and oxygen.", reactantCoefficients: [r0.id: 2], products: [(s("CuO"), 2), (s("NO2"), 4), (s("O2"), 1)])
+            }
+            if r0.elementCounts == [82: 1, 7: 2, 8: 6] {
+                return ReactionOutcome(equation: "2 Pb(NO₃)₂ → 2 PbO + 4 NO₂↑ + O₂↑", reactionType: "Thermal Decomposition", conditions: "Heat (Δ)", notes: "Lead(II) nitrate crackles on heating to yield lead(II) oxide, nitrogen dioxide, and oxygen.", reactantCoefficients: [r0.id: 2], products: [(s("PbO"), 2), (s("NO2"), 4), (s("O2"), 1)])
+            }
+            if r0.elementCounts == [19: 1, 7: 1, 8: 3] {
+                return ReactionOutcome(equation: "2 KNO₃ → 2 KNO₂ + O₂↑", reactionType: "Thermal Decomposition", conditions: "Heat (> 400 °C)", notes: "Potassium nitrate decomposes on strong heating to potassium nitrite and oxygen gas.", reactantCoefficients: [r0.id: 2], products: [(s("KNO2"), 2), (s("O2"), 1)])
+            }
+            if r0.elementCounts == [11: 1, 7: 1, 8: 3] {
+                return ReactionOutcome(equation: "2 NaNO₃ → 2 NaNO₂ + O₂↑", reactionType: "Thermal Decomposition", conditions: "Heat (> 380 °C)", notes: "Sodium nitrate decomposes on heating to sodium nitrite and oxygen gas.", reactantCoefficients: [r0.id: 2], products: [(s("NaNO2"), 2), (s("O2"), 1)])
+            }
+            if r0.elementCounts == [12: 1, 6: 1, 8: 3] {
+                return ReactionOutcome(equation: "MgCO₃ → MgO + CO₂↑", reactionType: "Thermal Decomposition", conditions: "Heat (> 350 °C)", notes: "Magnesium carbonate decomposes upon heating into magnesium oxide and carbon dioxide.", reactantCoefficients: [r0.id: 1], products: [(s("MgO"), 1), (s("CO2"), 1)])
+            }
+            if r0.elementCounts == [12: 1, 8: 2, 1: 2] {
+                return ReactionOutcome(equation: "Mg(OH)₂ → MgO + H₂O", reactionType: "Thermal Decomposition", conditions: "Heat (> 350 °C)", notes: "Magnesium hydroxide dehydrates on heating to form magnesium oxide and steam.", reactantCoefficients: [r0.id: 1], products: [(s("MgO"), 1), (s("H2O"), 1)])
+            }
+            if r0.elementCounts == [13: 1, 8: 3, 1: 3] {
+                return ReactionOutcome(equation: "2 Al(OH)₃ → Al₂O₃ + 3 H₂O", reactionType: "Thermal Decomposition", conditions: "Calcination (Heat Δ)", notes: "Aluminium hydroxide dehydrates upon heating to form alumina and water.", reactantCoefficients: [r0.id: 2], products: [(s("Al2O3"), 1), (s("H2O"), 3)])
+            }
+            if r0.elementCounts == [7: 2, 1: 8, 6: 1, 8: 3] {
+                return ReactionOutcome(equation: "(NH₄)₂CO₃ → 2 NH₃↑ + H₂O + CO₂↑", reactionType: "Thermal Decomposition", conditions: "Gentle Heat (> 60 °C)", notes: "Ammonium carbonate decomposes completely into ammonia, water, and carbon dioxide.", reactantCoefficients: [r0.id: 1], products: [(s("NH3"), 2), (s("H2O"), 1), (s("CO2"), 1)])
+            }
         }
 
         // General hydrocarbon / alcohol complete combustion: CxHy(Oz) + O2 -> CO2 + H2O
@@ -2219,6 +2246,48 @@ enum ReactionEngine {
             if let si = findC([14: 1]), let naoh = hasNaOH {
                 return ReactionOutcome(equation: "\(si.formula) + 2 \(naoh.formula) + H₂O → Na₂SiO₃ + 2 H₂↑", reactionType: "Metalloid + Strong Base (Redox)", conditions: "Warm Aqueous NaOH", notes: "Silicon dissolves in aqueous sodium hydroxide to form sodium silicate and hydrogen gas.", reactantCoefficients: [si.id: 1, naoh.id: 2], products: [(s("Na2SiO3"), 1), (s("H2"), 2)])
             }
+            if let sio2 = findC([14: 1, 8: 2]), let hf = findC([1: 1, 9: 1]) {
+                return ReactionOutcome(equation: "\(sio2.formula) + 4 \(hf.formula) → SiF₄↑ + 2 H₂O", reactionType: "Glass Etching (Oxide + HF)", conditions: "Room Temperature", notes: "Hydrofluoric acid attacks silicon dioxide to form volatile silicon tetrafluoride gas and water.", reactantCoefficients: [sio2.id: 1, hf.id: 4], products: [(s("SiF4"), 1), (s("H2O"), 2)])
+            }
+            if let sio2 = findC([14: 1, 8: 2]), let naoh = hasNaOH {
+                return ReactionOutcome(equation: "\(sio2.formula) + 2 \(naoh.formula) → Na₂SiO₃ + H₂O", reactionType: "Acidic Oxide + Strong Base", conditions: "Concentrated NaOH, Heat", notes: "Silicon dioxide slowly dissolves in hot concentrated sodium hydroxide to form sodium silicate.", reactantCoefficients: [sio2.id: 1, naoh.id: 2], products: [(s("Na2SiO3"), 1), (s("H2O"), 1)])
+            }
+            if let fe3o4 = findC([26: 3, 8: 4]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(fe3o4.formula) + 8 \(hcl.formula) → FeCl₂ + 2 FeCl₃ + 4 H₂O", reactionType: "Mixed-Valence Oxide + Acid", conditions: "Warm Aqueous", notes: "Magnetite dissolves in hydrochloric acid to form both iron(II) and iron(III) chlorides.", reactantCoefficients: [fe3o4.id: 1, hcl.id: 8], products: [(s("FeCl2"), 1), (s("FeCl3"), 2), (s("H2O"), 4)])
+            }
+            if let fe3o4 = findC([26: 3, 8: 4]), let co = findC([6: 1, 8: 1]) {
+                return ReactionOutcome(equation: "\(fe3o4.formula) + 4 \(co.formula) → 3 Fe + 4 CO₂↑", reactionType: "Blast Furnace Reduction", conditions: "High Heat (Δ)", notes: "Carbon monoxide reduces magnetite to metallic iron and carbon dioxide.", reactantCoefficients: [fe3o4.id: 1, co.id: 4], products: [(s("Fe"), 3), (s("CO2"), 4)])
+            }
+            if let cr2o3 = findC([24: 2, 8: 3]), let al = findC([13: 1]) {
+                return ReactionOutcome(equation: "\(cr2o3.formula) + 2 \(al.formula) → 2 Cr + Al₂O₃", reactionType: "Aluminothermic Reduction (Thermite)", conditions: "Ignition", notes: "Aluminium reduces chromium(III) oxide to metallic chromium and alumina.", reactantCoefficients: [cr2o3.id: 1, al.id: 2], products: [(s("Cr"), 2), (s("Al2O3"), 1)])
+            }
+            if let na2o2 = findC([11: 2, 8: 2]), let so2 = hasSO2 {
+                return ReactionOutcome(equation: "\(na2o2.formula) + \(so2.formula) → Na₂SO₄", reactionType: "Peroxide + SO₂ (Redox)", conditions: "Room Temperature", notes: "Sodium peroxide oxidizes sulfur dioxide to sodium sulfate.", reactantCoefficients: [na2o2.id: 1, so2.id: 1], products: [(s("Na2SO4"), 1)])
+            }
+            if let cao = findC([20: 1, 8: 1]), let so2 = hasSO2 {
+                return ReactionOutcome(equation: "\(cao.formula) + \(so2.formula) → CaSO₃", reactionType: "Flue-Gas Desulfurization", conditions: "Heat", notes: "Calcium oxide scrubs sulfur dioxide gas to form calcium sulfite.", reactantCoefficients: [cao.id: 1, so2.id: 1], products: [(s("CaSO3"), 1)])
+            }
+            if let caoh2 = findC([20: 1, 8: 2, 1: 2]), let cl2 = findC([17: 2]) {
+                return ReactionOutcome(equation: "2 \(caoh2.formula) + 2 \(cl2.formula) → CaCl₂ + Ca(ClO)₂ + 2 H₂O", reactionType: "Disproportionation (Bleaching Powder)", conditions: "Room Temperature", notes: "Chlorine reacts with slaked lime to produce bleaching powder (calcium hypochlorite and chloride).", reactantCoefficients: [caoh2.id: 2, cl2.id: 2], products: [(s("CaCl2"), 1), (s("Ca(ClO)2"), 1), (s("H2O"), 2)])
+            }
+            if let cl2 = findC([17: 2]), let koh = findC([19: 1, 8: 1, 1: 1]) {
+                return ReactionOutcome(equation: "\(cl2.formula) + 2 \(koh.formula) → KCl + KClO + H₂O", reactionType: "Disproportionation (Redox)", conditions: "Cold Aqueous", notes: "Chlorine disproportionates in cold potassium hydroxide to form potassium chloride and hypochlorite.", reactantCoefficients: [cl2.id: 1, koh.id: 2], products: [(s("KCl"), 1), (s("KClO"), 1), (s("H2O"), 1)])
+            }
+            if let nh3 = findC([7: 1, 1: 3]), let h3po4 = findC([1: 3, 15: 1, 8: 4]) {
+                return ReactionOutcome(equation: "3 \(nh3.formula) + \(h3po4.formula) → (NH₄)₃PO₄", reactionType: "Acid–Base Neutralization (Synthesis)", conditions: "Aqueous", notes: "Ammonia neutralizes phosphoric acid to form ammonium phosphate.", reactantCoefficients: [nh3.id: 3, h3po4.id: 1], products: [(s("(NH4)3PO4"), 1)])
+            }
+            if let h2s = findC([1: 2, 16: 1]), let cl2 = findC([17: 2]) {
+                return ReactionOutcome(equation: "\(h2s.formula) + \(cl2.formula) → 2 HCl + S↓", reactionType: "Redox (Halogen Oxidation)", conditions: "Room Temperature", notes: "Chlorine oxidizes hydrogen sulfide to precipitate elemental sulfur and form HCl.", reactantCoefficients: [h2s.id: 1, cl2.id: 1], products: [(s("HCl"), 2), (s("S"), 1)])
+            }
+            if let ki = findC([19: 1, 53: 1]), let fecl3 = findC([26: 1, 17: 3]) {
+                return ReactionOutcome(equation: "2 \(ki.formula) + 2 \(fecl3.formula) → 2 FeCl₂ + I₂ + 2 KCl", reactionType: "Redox (Iodide Oxidation)", conditions: "Aqueous", notes: "Iron(III) chloride oxidizes iodide ions to iodine while reducing to iron(II) chloride.", reactantCoefficients: [ki.id: 2, fecl3.id: 2], products: [(s("FeCl2"), 2), (s("I2"), 1), (s("KCl"), 2)])
+            }
+            if let no = findC([7: 1, 8: 1]), let co = findC([6: 1, 8: 1]) {
+                return ReactionOutcome(equation: "2 \(no.formula) + 2 \(co.formula) → N₂↑ + 2 CO₂↑", reactionType: "Catalytic Converter Redox", conditions: "Pt / Rh Catalyst, Heat", notes: "Nitric oxide and carbon monoxide react over a catalytic converter to form nitrogen and carbon dioxide.", reactantCoefficients: [no.id: 2, co.id: 2], products: [(s("N2"), 1), (s("CO2"), 2)])
+            }
+            if let ch4 = findC([6: 1, 1: 4]), let w = hasWater {
+                return ReactionOutcome(equation: "\(ch4.formula) + \(w.formula) → CO↑ + 3 H₂↑", reactionType: "Steam Methane Reforming", conditions: "Ni Catalyst, 800 °C", notes: "Methane reacts with steam at high temperature to produce synthesis gas (CO and H₂).", reactantCoefficients: [ch4.id: 1, w.id: 1], products: [(s("CO"), 1), (s("H2"), 3)])
+            }
             if let al = findC([13: 1]), let naoh = hasNaOH {
                 return ReactionOutcome(equation: "2 \(al.formula) + 2 \(naoh.formula) + 2 H₂O → 2 NaAlO₂ + 3 H₂↑", reactionType: "Amphoteric Metal + Strong Base", conditions: "Aqueous NaOH", notes: "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.", reactantCoefficients: [al.id: 2, naoh.id: 2], products: [(s("NaAlO2"), 2), (s("H2"), 3)])
             }
@@ -2230,6 +2299,9 @@ enum ReactionEngine {
             }
             if let si = findC([14: 1]), let naoh = findC([11: 1, 8: 1, 1: 1]), let w = findC([1: 2, 8: 1]) {
                 return ReactionOutcome(equation: "\(si.formula) + 2 \(naoh.formula) + \(w.formula) → Na₂SiO₃ + 2 H₂↑", reactionType: "Metalloid + Strong Base (Redox)", conditions: "Warm Aqueous NaOH", notes: "Silicon dissolves in aqueous sodium hydroxide to form sodium silicate and hydrogen gas.", reactantCoefficients: [si.id: 1, naoh.id: 2, w.id: 1], products: [(s("Na2SiO3"), 1), (s("H2"), 2)])
+            }
+            if let nh3 = findC([7: 1, 1: 3]), let co2 = findC([6: 1, 8: 2]), let w = findC([1: 2, 8: 1]) {
+                return ReactionOutcome(equation: "\(nh3.formula) + \(co2.formula) + \(w.formula) → NH₄HCO₃", reactionType: "Solvay Process Step (Synthesis)", conditions: "Aqueous, Room Temp", notes: "Ammonia, carbon dioxide, and water combine to form ammonium bicarbonate.", reactantCoefficients: [nh3.id: 1, co2.id: 1, w.id: 1], products: [(s("NH4HCO3"), 1)])
             }
         }
 

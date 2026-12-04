@@ -856,7 +856,8 @@
         xylene: ["C₈H₁₀", { 6: 8, 1: 10 }], "o-xylene": ["C₈H₁₀", { 6: 8, 1: 10 }],
         "m-xylene": ["C₈H₁₀", { 6: 8, 1: 10 }], "p-xylene": ["C₈H₁₀", { 6: 8, 1: 10 }],
         tetrahydrofuran: ["C₄H₈O", { 6: 4, 1: 8, 8: 1 }], thf: ["C₄H₈O", { 6: 4, 1: 8, 8: 1 }],
-        furan: ["C₄H₄O", { 6: 4, 1: 4, 8: 1 }]
+        furan: ["C₄H₄O", { 6: 4, 1: 4, 8: 1 }], quinoline: ["C₉H₇N", { 6: 9, 1: 7, 7: 1 }],
+        indole: ["C₈H₇N", { 6: 8, 1: 7, 7: 1 }], pyrrole: ["C₄H₅N", { 6: 4, 1: 5, 7: 1 }]
       };
       if (polyArom[trimmed]) {
         const [f, c] = polyArom[trimmed];
@@ -946,6 +947,27 @@
         ethylenediamine: ["C₂H₈N₂", { 6: 2, 1: 8, 7: 2 }],
         catechol: ["C₆H₆O₂", { 6: 6, 1: 6, 8: 2 }],
         hydroquinone: ["C₆H₆O₂", { 6: 6, 1: 6, 8: 2 }],
+        melatonin: ["C₁₃H₁₆N₂O₂", { 6: 13, 1: 16, 7: 2, 8: 2 }],
+        adrenaline: ["C₉H₁₃NO₃", { 6: 9, 1: 13, 7: 1, 8: 3 }],
+        epinephrine: ["C₉H₁₃NO₃", { 6: 9, 1: 13, 7: 1, 8: 3 }],
+        histamine: ["C₅H₉N₃", { 6: 5, 1: 9, 7: 3 }],
+        acetylcholine: ["C₇H₁₆NO₂", { 6: 7, 1: 16, 7: 1, 8: 2 }],
+        cholesterol: ["C₂₇H₄₆O", { 6: 27, 1: 46, 8: 1 }],
+        vanillin: ["C₈H₈O₃", { 6: 8, 1: 8, 8: 3 }],
+        menthol: ["C₁₀H₂₀O", { 6: 10, 1: 20, 8: 1 }],
+        camphor: ["C₁₀H₁₆O", { 6: 10, 1: 16, 8: 1 }],
+        cinnamaldehyde: ["C₉H₈O", { 6: 9, 1: 8, 8: 1 }],
+        limonene: ["C₁₀H₁₆", { 6: 10, 1: 16 }],
+        thiourea: ["CH₄N₂S", { 6: 1, 1: 4, 7: 2, 16: 1 }],
+        melamine: ["C₃H₆N₆", { 6: 3, 1: 6, 7: 6 }],
+        guanidine: ["CH₅N₃", { 6: 1, 1: 5, 7: 3 }],
+        hydroxylamine: ["NH₂OH", { 7: 1, 1: 3, 8: 1 }],
+        phosgene: ["COCl₂", { 6: 1, 8: 1, 17: 2 }],
+        acrylonitrile: ["C₃H₃N", { 6: 3, 1: 3, 7: 1 }],
+        acrylamide: ["C₃H₅NO", { 6: 3, 1: 5, 7: 1, 8: 1 }],
+        "ethylene oxide": ["C₂H₄O", { 6: 2, 1: 4, 8: 1 }],
+        oxirane: ["C₂H₄O", { 6: 2, 1: 4, 8: 1 }],
+        epichlorohydrin: ["C₃H₅ClO", { 6: 3, 1: 5, 17: 1, 8: 1 }],
         formaldehyde: ["CH₂O", { 6: 1, 1: 2, 8: 1 }], acetaldehyde: ["C₂H₄O", { 6: 2, 1: 4, 8: 1 }],
         acetone: ["C₃H₆O", { 6: 3, 1: 6, 8: 1 }], "formic acid": ["HCOOH", { 6: 1, 1: 2, 8: 2 }],
         "acetic acid": ["CH₃COOH", { 6: 2, 1: 4, 8: 2 }], "propionic acid": ["C₃H₆O₂", { 6: 3, 1: 6, 8: 2 }],
@@ -1319,6 +1341,96 @@
             products: [{ species: byID.get("NH3"), coefficient: 1 }, { species: byID.get("H2O"), coefficient: 1 }, { species: byID.get("CO2"), coefficient: 1 }]
           };
         }
+        if (countsEqual(r0.elementCounts, { 47: 1, 7: 1, 8: 3 })) {
+          return {
+            equation: "2 AgNO₃ → 2 Ag + 2 NO₂↑ + O₂↑",
+            reactionType: "Thermal Decomposition",
+            conditions: "Heat (> 440 °C)",
+            notes: "Silver nitrate decomposes on heating to metallic silver, nitrogen dioxide, and oxygen gas.",
+            reactantCoefficients: { [r0.id]: 2 },
+            products: [{ species: resolve("Ag"), coefficient: 2 }, { species: byID.get("NO2"), coefficient: 2 }, { species: byID.get("O2"), coefficient: 1 }]
+          };
+        }
+        if (countsEqual(r0.elementCounts, { 29: 1, 7: 2, 8: 6 })) {
+          return {
+            equation: "2 Cu(NO₃)₂ → 2 CuO + 4 NO₂↑ + O₂↑",
+            reactionType: "Thermal Decomposition",
+            conditions: "Heat (Δ)",
+            notes: "Copper(II) nitrate decomposes into black copper(II) oxide, brown NO₂ gas, and oxygen.",
+            reactantCoefficients: { [r0.id]: 2 },
+            products: [{ species: byID.get("CuO"), coefficient: 2 }, { species: byID.get("NO2"), coefficient: 4 }, { species: byID.get("O2"), coefficient: 1 }]
+          };
+        }
+        if (countsEqual(r0.elementCounts, { 82: 1, 7: 2, 8: 6 })) {
+          return {
+            equation: "2 Pb(NO₃)₂ → 2 PbO + 4 NO₂↑ + O₂↑",
+            reactionType: "Thermal Decomposition",
+            conditions: "Heat (Δ)",
+            notes: "Lead(II) nitrate crackles on heating to yield lead(II) oxide, nitrogen dioxide, and oxygen.",
+            reactantCoefficients: { [r0.id]: 2 },
+            products: [{ species: resolve("PbO"), coefficient: 2 }, { species: byID.get("NO2"), coefficient: 4 }, { species: byID.get("O2"), coefficient: 1 }]
+          };
+        }
+        if (countsEqual(r0.elementCounts, { 19: 1, 7: 1, 8: 3 })) {
+          return {
+            equation: "2 KNO₃ → 2 KNO₂ + O₂↑",
+            reactionType: "Thermal Decomposition",
+            conditions: "Heat (> 400 °C)",
+            notes: "Potassium nitrate decomposes on strong heating to potassium nitrite and oxygen gas.",
+            reactantCoefficients: { [r0.id]: 2 },
+            products: [{ species: resolve("KNO2"), coefficient: 2 }, { species: byID.get("O2"), coefficient: 1 }]
+          };
+        }
+        if (countsEqual(r0.elementCounts, { 11: 1, 7: 1, 8: 3 })) {
+          return {
+            equation: "2 NaNO₃ → 2 NaNO₂ + O₂↑",
+            reactionType: "Thermal Decomposition",
+            conditions: "Heat (> 380 °C)",
+            notes: "Sodium nitrate decomposes on heating to sodium nitrite and oxygen gas.",
+            reactantCoefficients: { [r0.id]: 2 },
+            products: [{ species: resolve("NaNO2"), coefficient: 2 }, { species: byID.get("O2"), coefficient: 1 }]
+          };
+        }
+        if (countsEqual(r0.elementCounts, { 12: 1, 6: 1, 8: 3 })) {
+          return {
+            equation: "MgCO₃ → MgO + CO₂↑",
+            reactionType: "Thermal Decomposition",
+            conditions: "Heat (> 350 °C)",
+            notes: "Magnesium carbonate decomposes upon heating into magnesium oxide and carbon dioxide.",
+            reactantCoefficients: { [r0.id]: 1 },
+            products: [{ species: byID.get("MgO"), coefficient: 1 }, { species: byID.get("CO2"), coefficient: 1 }]
+          };
+        }
+        if (countsEqual(r0.elementCounts, { 12: 1, 8: 2, 1: 2 })) {
+          return {
+            equation: "Mg(OH)₂ → MgO + H₂O",
+            reactionType: "Thermal Decomposition",
+            conditions: "Heat (> 350 °C)",
+            notes: "Magnesium hydroxide dehydrates on heating to form magnesium oxide and steam.",
+            reactantCoefficients: { [r0.id]: 1 },
+            products: [{ species: byID.get("MgO"), coefficient: 1 }, { species: byID.get("H2O"), coefficient: 1 }]
+          };
+        }
+        if (countsEqual(r0.elementCounts, { 13: 1, 8: 3, 1: 3 })) {
+          return {
+            equation: "2 Al(OH)₃ → Al₂O₃ + 3 H₂O",
+            reactionType: "Thermal Decomposition",
+            conditions: "Calcination (Heat Δ)",
+            notes: "Aluminium hydroxide dehydrates upon heating to form alumina and water.",
+            reactantCoefficients: { [r0.id]: 2 },
+            products: [{ species: resolve("Al2O3"), coefficient: 1 }, { species: byID.get("H2O"), coefficient: 3 }]
+          };
+        }
+        if (countsEqual(r0.elementCounts, { 7: 2, 1: 8, 6: 1, 8: 3 })) {
+          return {
+            equation: "(NH₄)₂CO₃ → 2 NH₃↑ + H₂O + CO₂↑",
+            reactionType: "Thermal Decomposition",
+            conditions: "Gentle Heat (> 60 °C)",
+            notes: "Ammonium carbonate decomposes completely into ammonia, water, and carbon dioxide.",
+            reactantCoefficients: { [r0.id]: 1 },
+            products: [{ species: byID.get("NH3"), coefficient: 2 }, { species: byID.get("H2O"), coefficient: 1 }, { species: byID.get("CO2"), coefficient: 1 }]
+          };
+        }
       }
       if (reactants.length === 2 && idSet.has("C2H4") && idSet.has("Br2")) {
         const prod = resolve("1,2-dibromoethane");
@@ -1551,7 +1663,68 @@
           const na2sio3Prod = resolve("Na2SiO3");
           return mkOut(`${siElem.formula} + 2 ${hasNaOH.formula} + H₂O → Na₂SiO₃ + 2 H₂↑`, "Metalloid + Strong Base (Redox)", "Warm Aqueous NaOH", "Silicon dissolves in aqueous sodium hydroxide to form sodium silicate and hydrogen gas.", { [siElem.id]: 1, [hasNaOH.id]: 2 }, [[na2sio3Prod, 1], ["H2", 2]]);
         }
+        const hf = findByCounts({ 1: 1, 9: 1 });
+        if (sio2 && hf) {
+          const sif4 = resolve("SiF4");
+          return mkOut(`${sio2.formula} + 4 ${hf.formula} → SiF₄↑ + 2 H₂O`, "Glass Etching (Oxide + HF)", "Room Temperature", "Hydrofluoric acid attacks silicon dioxide to form volatile silicon tetrafluoride gas and water.", { [sio2.id]: 1, [hf.id]: 4 }, [[sif4, 1], ["H2O", 2]]);
+        }
+        if (sio2 && hasNaOH) {
+          const na2sio3Prod = resolve("Na2SiO3");
+          return mkOut(`${sio2.formula} + 2 ${hasNaOH.formula} → Na₂SiO₃ + H₂O`, "Acidic Oxide + Strong Base", "Concentrated NaOH, Heat", "Silicon dioxide slowly dissolves in hot concentrated sodium hydroxide to form sodium silicate.", { [sio2.id]: 1, [hasNaOH.id]: 2 }, [[na2sio3Prod, 1], ["H2O", 1]]);
+        }
+        const fe3o4 = findByCounts({ 26: 3, 8: 4 });
+        if (fe3o4 && hasHCl) {
+          const fecl3Prod = resolve("FeCl3");
+          return mkOut(`${fe3o4.formula} + 8 ${hasHCl.formula} → FeCl₂ + 2 FeCl₃ + 4 H₂O`, "Mixed-Valence Oxide + Acid", "Warm Aqueous", "Magnetite dissolves in hydrochloric acid to form both iron(II) and iron(III) chlorides.", { [fe3o4.id]: 1, [hasHCl.id]: 8 }, [["FeCl2", 1], [fecl3Prod, 2], ["H2O", 4]]);
+        }
+        const co = findByCounts({ 6: 1, 8: 1 });
+        if (fe3o4 && co) {
+          return mkOut(`${fe3o4.formula} + 4 ${co.formula} → 3 Fe + 4 CO₂↑`, "Blast Furnace Reduction", "High Heat (Δ)", "Carbon monoxide reduces magnetite to metallic iron and carbon dioxide.", { [fe3o4.id]: 1, [co.id]: 4 }, [["Fe", 3], ["CO2", 4]]);
+        }
+        const cr2o3 = findByCounts({ 24: 2, 8: 3 });
         const alElem = findByCounts({ 13: 1 });
+        if (cr2o3 && alElem) {
+          const cr = resolve("Cr");
+          return mkOut(`${cr2o3.formula} + 2 ${alElem.formula} → 2 Cr + Al₂O₃`, "Aluminothermic Reduction (Thermite)", "Ignition", "Aluminium reduces chromium(III) oxide to metallic chromium and alumina.", { [cr2o3.id]: 1, [alElem.id]: 2 }, [[cr, 2], ["Al2O3", 1]]);
+        }
+        if (na2o2 && hasSO2) {
+          return mkOut(`${na2o2.formula} + ${hasSO2.formula} → Na₂SO₄`, "Peroxide + SO₂ (Redox)", "Room Temperature", "Sodium peroxide oxidizes sulfur dioxide to sodium sulfate.", { [na2o2.id]: 1, [hasSO2.id]: 1 }, [["Na2SO4", 1]]);
+        }
+        if (cao && hasSO2) {
+          const caso3 = resolve("CaSO3");
+          return mkOut(`${cao.formula} + ${hasSO2.formula} → CaSO₃`, "Flue-Gas Desulfurization", "Heat", "Calcium oxide scrubs sulfur dioxide gas to form calcium sulfite.", { [cao.id]: 1, [hasSO2.id]: 1 }, [[caso3, 1]]);
+        }
+        const caoh2 = findByCounts({ 20: 1, 8: 2, 1: 2 });
+        if (caoh2 && cl2) {
+          const caclo2Prod = resolve("Ca(ClO)2");
+          return mkOut(`2 ${caoh2.formula} + 2 ${cl2.formula} → CaCl₂ + Ca(ClO)₂ + 2 H₂O`, "Disproportionation (Bleaching Powder)", "Room Temperature", "Chlorine reacts with slaked lime to produce bleaching powder (calcium hypochlorite and chloride).", { [caoh2.id]: 2, [cl2.id]: 2 }, [["CaCl2", 1], [caclo2Prod, 1], ["H2O", 2]]);
+        }
+        const koh = findByCounts({ 19: 1, 8: 1, 1: 1 });
+        if (cl2 && koh) {
+          const kcl = resolve("KCl"), kclo = resolve("KClO");
+          return mkOut(`${cl2.formula} + 2 ${koh.formula} → KCl + KClO + H₂O`, "Disproportionation (Redox)", "Cold Aqueous", "Chlorine disproportionates in cold potassium hydroxide to form potassium chloride and hypochlorite.", { [cl2.id]: 1, [koh.id]: 2 }, [[kcl, 1], [kclo, 1], ["H2O", 1]]);
+        }
+        const h3po4 = findByCounts({ 1: 3, 15: 1, 8: 4 });
+        if (nh3 && h3po4) {
+          const nh43po4 = resolve("(NH4)3PO4");
+          return mkOut(`3 ${nh3.formula} + ${h3po4.formula} → (NH₄)₃PO₄`, "Acid–Base Neutralization (Synthesis)", "Aqueous", "Ammonia neutralizes phosphoric acid to form ammonium phosphate.", { [nh3.id]: 3, [h3po4.id]: 1 }, [[nh43po4, 1]]);
+        }
+        if (h2s && cl2) {
+          return mkOut(`${h2s.formula} + ${cl2.formula} → 2 HCl + S↓`, "Redox (Halogen Oxidation)", "Room Temperature", "Chlorine oxidizes hydrogen sulfide to precipitate elemental sulfur and form HCl.", { [h2s.id]: 1, [cl2.id]: 1 }, [["HCl", 2], ["S", 1]]);
+        }
+        const ki = findByCounts({ 19: 1, 53: 1 });
+        if (ki && fecl3) {
+          const kcl = resolve("KCl");
+          return mkOut(`2 ${ki.formula} + 2 ${fecl3.formula} → 2 FeCl₂ + I₂ + 2 KCl`, "Redox (Iodide Oxidation)", "Aqueous", "Iron(III) chloride oxidizes iodide ions to iodine while reducing to iron(II) chloride.", { [ki.id]: 2, [fecl3.id]: 2 }, [["FeCl2", 2], ["I2", 1], [kcl, 2]]);
+        }
+        const noElem = findByCounts({ 7: 1, 8: 1 });
+        if (noElem && co) {
+          return mkOut(`2 ${noElem.formula} + 2 ${co.formula} → N₂↑ + 2 CO₂↑`, "Catalytic Converter Redox", "Pt / Rh Catalyst, Heat", "Nitric oxide and carbon monoxide react over a catalytic converter to form nitrogen and carbon dioxide.", { [noElem.id]: 2, [co.id]: 2 }, [["N2", 1], ["CO2", 2]]);
+        }
+        const ch4 = findByCounts({ 6: 1, 1: 4 });
+        if (ch4 && hasWater) {
+          return mkOut(`${ch4.formula} + ${hasWater.formula} → CO↑ + 3 H₂↑`, "Steam Methane Reforming", "Ni Catalyst, 800 °C", "Methane reacts with steam at high temperature to produce synthesis gas (CO and H₂).", { [ch4.id]: 1, [hasWater.id]: 1 }, [["CO", 1], ["H2", 3]]);
+        }
         if (alElem && hasNaOH) {
           const naalo2 = resolve("NaAlO2");
           return mkOut(`2 ${alElem.formula} + 2 ${hasNaOH.formula} + 2 H₂O → 2 NaAlO₂ + 3 H₂↑`, "Amphoteric Metal + Strong Base", "Aqueous NaOH", "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.", { [alElem.id]: 2, [hasNaOH.id]: 2 }, [[naalo2, 2], ["H2", 3]]);
@@ -1581,6 +1754,18 @@
             notes: "Silicon dissolves in aqueous sodium hydroxide to form sodium silicate and hydrogen gas.",
             reactantCoefficients: { [siElem.id]: 1, [naoh.id]: 2, [w.id]: 1 },
             products: [{ species: na2sio3Prod, coefficient: 1 }, { species: byID.get("H2"), coefficient: 2 }]
+          };
+        }
+        const nh3 = findByCounts({ 7: 1, 1: 3 }), co2 = findByCounts({ 6: 1, 8: 2 });
+        if (nh3 && co2 && w) {
+          const nh4hco3 = resolve("NH4HCO3");
+          return {
+            equation: `${nh3.formula} + ${co2.formula} + ${w.formula} → NH₄HCO₃`,
+            reactionType: "Solvay Process Step (Synthesis)",
+            conditions: "Aqueous, Room Temp",
+            notes: "Ammonia, carbon dioxide, and water combine to form ammonium bicarbonate.",
+            reactantCoefficients: { [nh3.id]: 1, [co2.id]: 1, [w.id]: 1 },
+            products: [{ species: nh4hco3, coefficient: 1 }]
           };
         }
       }
