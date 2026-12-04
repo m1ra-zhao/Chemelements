@@ -2106,6 +2106,24 @@ enum ReactionEngine {
             if let cah2 = findC([20: 1, 1: 2]), let w = hasWater {
                 return ReactionOutcome(equation: "\(cah2.formula) + 2 \(w.formula) → Ca(OH)₂ + 2 H₂↑", reactionType: "Hydride Hydrolysis (Redox)", conditions: "Room Temperature", notes: "Calcium hydride reacts with water to produce calcium hydroxide and hydrogen gas.", reactantCoefficients: [cah2.id: 1, w.id: 2], products: [(s("Ca(OH)2"), 1), (s("H2"), 2)])
             }
+            if let kmno4 = findC([19: 1, 25: 1, 8: 4]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "2 \(kmno4.formula) + 16 \(hcl.formula) → 2 KCl + 2 MnCl₂ + 5 Cl₂↑ + 8 H₂O", reactionType: "Redox (Chlorine Gas Preparation)", conditions: "Conc. HCl, Room Temp", notes: "Potassium permanganate oxidizes concentrated hydrochloric acid to evolve chlorine gas.", reactantCoefficients: [kmno4.id: 2, hcl.id: 16], products: [(s("KCl"), 2), (s("MnCl2"), 2), (s("Cl2"), 5), (s("H2O"), 8)])
+            }
+            if let cu = findC([29: 1]), let hno3 = findC([1: 1, 7: 1, 8: 3]) {
+                return ReactionOutcome(equation: "\(cu.formula) + 4 \(hno3.formula) → Cu(NO₃)₂ + 2 NO₂↑ + 2 H₂O", reactionType: "Redox (Oxidizing Acid)", conditions: "Conc. HNO₃", notes: "Copper reacts with concentrated nitric acid to form copper(II) nitrate, brown NO₂ gas, and water.", reactantCoefficients: [cu.id: 1, hno3.id: 4], products: [(s("Cu(NO3)2"), 1), (s("NO2"), 2), (s("H2O"), 2)])
+            }
+            if let cuo = findC([29: 1, 8: 1]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "\(cuo.formula) + \(h2so4.formula) → CuSO₄ + H₂O", reactionType: "Acid–Base (Oxide + Acid)", conditions: "Warm Aqueous", notes: "Copper(II) oxide dissolves in sulfuric acid to form blue copper(II) sulfate solution.", reactantCoefficients: [cuo.id: 1, h2so4.id: 1], products: [(s("CuSO4"), 1), (s("H2O"), 1)])
+            }
+            if let fe2o3 = findC([26: 2, 8: 3]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(fe2o3.formula) + 6 \(hcl.formula) → 2 FeCl₃ + 3 H₂O", reactionType: "Acid–Base (Rust Removal)", conditions: "Aqueous", notes: "Iron(III) oxide reacts with hydrochloric acid to form yellow-brown iron(III) chloride solution.", reactantCoefficients: [fe2o3.id: 1, hcl.id: 6], products: [(s("FeCl3"), 2), (s("H2O"), 3)])
+            }
+            if let nh3 = findC([7: 1, 1: 3]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "2 \(nh3.formula) + \(h2so4.formula) → (NH₄)₂SO₄", reactionType: "Acid–Base Neutralization (Synthesis)", conditions: "Aqueous / Gas", notes: "Ammonia reacts with sulfuric acid to form ammonium sulfate fertilizer.", reactantCoefficients: [nh3.id: 2, h2so4.id: 1], products: [(s("(NH4)2SO4"), 1)])
+            }
+            if let nh3 = findC([7: 1, 1: 3]), let hno3 = findC([1: 1, 7: 1, 8: 3]) {
+                return ReactionOutcome(equation: "\(nh3.formula) + \(hno3.formula) → NH₄NO₃", reactionType: "Acid–Base Neutralization (Synthesis)", conditions: "Aqueous / Gas", notes: "Ammonia reacts with nitric acid to form ammonium nitrate.", reactantCoefficients: [nh3.id: 1, hno3.id: 1], products: [(s("NH4NO3"), 1)])
+            }
         }
 
         // General Double Displacement (Metathesis): C1A1 + C2A2 -> C1A2 + C2A1

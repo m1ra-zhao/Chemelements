@@ -915,6 +915,8 @@
         bromoform: ["CHBr₃", { 6: 1, 1: 1, 35: 3 }], iodoform: ["CHI₃", { 6: 1, 1: 1, 53: 3 }],
         "carbon tetrachloride": ["CCl₄", { 6: 1, 17: 4 }], isobutane: ["C₄H₁₀", { 6: 4, 1: 10 }],
         isopentane: ["C₅H₁₂", { 6: 5, 1: 12 }], neopentane: ["C₅H₁₂", { 6: 5, 1: 12 }],
+        isobutene: ["C₄H₈", { 6: 4, 1: 8 }], isobutylene: ["C₄H₈", { 6: 4, 1: 8 }],
+        "sodium benzoate": ["C₆H₅COONa", { 6: 7, 1: 5, 8: 2, 11: 1 }],
         acetylene: ["C₂H₂", { 6: 2, 1: 2 }], ethylene: ["C₂H₄", { 6: 2, 1: 4 }],
         propylene: ["C₃H₆", { 6: 3, 1: 6 }], isoprene: ["C₅H₈", { 6: 5, 1: 8 }],
         alanine: ["C₃H₇NO₂", { 6: 3, 1: 7, 7: 1, 8: 2 }], valine: ["C₅H₁₁NO₂", { 6: 5, 1: 11, 7: 1, 8: 2 }],
@@ -1351,6 +1353,33 @@
         if (nah && hasWater) return mkOut(`${nah.formula} + ${hasWater.formula} → NaOH + H₂↑`, "Hydride Hydrolysis (Redox)", "Room Temperature", "Sodium hydride reacts vigorously with water to produce sodium hydroxide and hydrogen gas.", { [nah.id]: 1, [hasWater.id]: 1 }, [["NaOH", 1], ["H2", 1]]);
         const cah2 = findByCounts({ 20: 1, 1: 2 });
         if (cah2 && hasWater) return mkOut(`${cah2.formula} + 2 ${hasWater.formula} → Ca(OH)₂ + 2 H₂↑`, "Hydride Hydrolysis (Redox)", "Room Temperature", "Calcium hydride reacts with water to produce calcium hydroxide and hydrogen gas.", { [cah2.id]: 1, [hasWater.id]: 2 }, [["Ca(OH)2", 1], ["H2", 2]]);
+        const kmno4 = findByCounts({ 19: 1, 25: 1, 8: 4 });
+        if (kmno4 && hasHCl) {
+          const kcl = resolve("KCl"), mncl2 = resolve("MnCl2");
+          return mkOut(`2 ${kmno4.formula} + 16 ${hasHCl.formula} → 2 KCl + 2 MnCl₂ + 5 Cl₂↑ + 8 H₂O`, "Redox (Chlorine Gas Preparation)", "Conc. HCl, Room Temp", "Potassium permanganate oxidizes concentrated hydrochloric acid to evolve chlorine gas.", { [kmno4.id]: 2, [hasHCl.id]: 16 }, [[kcl, 2], [mncl2, 2], ["Cl2", 5], ["H2O", 8]]);
+        }
+        const hno3 = findByCounts({ 1: 1, 7: 1, 8: 3 });
+        if (cuElem && hno3) {
+          const cuno32 = resolve("Cu(NO3)2");
+          return mkOut(`${cuElem.formula} + 4 ${hno3.formula} → Cu(NO₃)₂ + 2 NO₂↑ + 2 H₂O`, "Redox (Oxidizing Acid)", "Conc. HNO₃", "Copper reacts with concentrated nitric acid to form copper(II) nitrate, brown NO₂ gas, and water.", { [cuElem.id]: 1, [hno3.id]: 4 }, [[cuno32, 1], ["NO2", 2], ["H2O", 2]]);
+        }
+        const cuo = findByCounts({ 29: 1, 8: 1 });
+        const h2so4 = findByCounts({ 1: 2, 16: 1, 8: 4 });
+        if (cuo && h2so4) return mkOut(`${cuo.formula} + ${h2so4.formula} → CuSO₄ + H₂O`, "Acid–Base (Oxide + Acid)", "Warm Aqueous", "Copper(II) oxide dissolves in sulfuric acid to form blue copper(II) sulfate solution.", { [cuo.id]: 1, [h2so4.id]: 1 }, [["CuSO4", 1], ["H2O", 1]]);
+        const fe2o3 = findByCounts({ 26: 2, 8: 3 });
+        if (fe2o3 && hasHCl) {
+          const fecl3Prod = resolve("FeCl3");
+          return mkOut(`${fe2o3.formula} + 6 ${hasHCl.formula} → 2 FeCl₃ + 3 H₂O`, "Acid–Base (Rust Removal)", "Aqueous", "Iron(III) oxide reacts with hydrochloric acid to form yellow-brown iron(III) chloride solution.", { [fe2o3.id]: 1, [hasHCl.id]: 6 }, [[fecl3Prod, 2], ["H2O", 3]]);
+        }
+        const nh3 = findByCounts({ 7: 1, 1: 3 });
+        if (nh3 && h2so4) {
+          const nh42so4 = resolve("(NH4)2SO4");
+          return mkOut(`2 ${nh3.formula} + ${h2so4.formula} → (NH₄)₂SO₄`, "Acid–Base Neutralization (Synthesis)", "Aqueous / Gas", "Ammonia reacts with sulfuric acid to form ammonium sulfate fertilizer.", { [nh3.id]: 2, [h2so4.id]: 1 }, [[nh42so4, 1]]);
+        }
+        if (nh3 && hno3) {
+          const nh4no3 = resolve("NH4NO3");
+          return mkOut(`${nh3.formula} + ${hno3.formula} → NH₄NO₃`, "Acid–Base Neutralization (Synthesis)", "Aqueous / Gas", "Ammonia reacts with nitric acid to form ammonium nitrate.", { [nh3.id]: 1, [hno3.id]: 1 }, [[nh4no3, 1]]);
+        }
       }
 
       // 2. General Hydrocarbon / Alcohol Combustion

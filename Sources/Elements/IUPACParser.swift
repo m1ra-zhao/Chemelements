@@ -516,6 +516,8 @@ enum IUPACParser {
             "methylene chloride": ("CH₂Cl₂", [6: 1, 1: 2, 17: 2]),
             "isobutane": ("C₄H₁₀", [6: 4, 1: 10]),
             "isopentane": ("C₅H₁₂", [6: 5, 1: 12]),
+            "isobutene": ("C₄H₈", [6: 4, 1: 8]),
+            "sodium benzoate": ("C₆H₅COONa", [6: 7, 1: 5, 8: 2, 11: 1]),
             "neopentane": ("C₅H₁₂", [6: 5, 1: 12]),
             "isooctane": ("C₈H₁₈", [6: 8, 1: 18]),
             "acetylene": ("C₂H₂", [6: 2, 1: 2]),
