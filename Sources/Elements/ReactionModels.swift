@@ -2124,6 +2124,51 @@ enum ReactionEngine {
             if let nh3 = findC([7: 1, 1: 3]), let hno3 = findC([1: 1, 7: 1, 8: 3]) {
                 return ReactionOutcome(equation: "\(nh3.formula) + \(hno3.formula) → NH₄NO₃", reactionType: "Acid–Base Neutralization (Synthesis)", conditions: "Aqueous / Gas", notes: "Ammonia reacts with nitric acid to form ammonium nitrate.", reactantCoefficients: [nh3.id: 1, hno3.id: 1], products: [(s("NH4NO3"), 1)])
             }
+            if let mno2 = findC([25: 1, 8: 2]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(mno2.formula) + 4 \(hcl.formula) → MnCl₂ + Cl₂↑ + 2 H₂O", reactionType: "Redox (Chlorine Gas Preparation)", conditions: "Conc. HCl, Heat (Δ)", notes: "Manganese(IV) dioxide oxidizes concentrated hydrochloric acid to produce chlorine gas.", reactantCoefficients: [mno2.id: 1, hcl.id: 4], products: [(s("MnCl2"), 1), (s("Cl2"), 1), (s("H2O"), 2)])
+            }
+            if let k2cr2o7 = findC([19: 2, 24: 2, 8: 7]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(k2cr2o7.formula) + 14 \(hcl.formula) → 2 KCl + 2 CrCl₃ + 3 Cl₂↑ + 7 H₂O", reactionType: "Redox (Oxidizing Agent)", conditions: "Conc. HCl, Heat", notes: "Potassium dichromate oxidizes concentrated hydrochloric acid to chromium(III) chloride and chlorine gas.", reactantCoefficients: [k2cr2o7.id: 1, hcl.id: 14], products: [(s("KCl"), 2), (s("CrCl3"), 2), (s("Cl2"), 3), (s("H2O"), 7)])
+            }
+            if let aloh3 = findC([13: 1, 8: 3, 1: 3]), let naoh = hasNaOH {
+                return ReactionOutcome(equation: "\(aloh3.formula) + \(naoh.formula) → NaAlO₂ + 2 H₂O", reactionType: "Amphoteric Hydroxide + Strong Base", conditions: "Aqueous", notes: "Amphoteric aluminium hydroxide dissolves in sodium hydroxide to form sodium aluminate and water.", reactantCoefficients: [aloh3.id: 1, naoh.id: 1], products: [(s("NaAlO2"), 1), (s("H2O"), 2)])
+            }
+            if let na2s2o3 = findC([11: 2, 16: 2, 8: 3]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(na2s2o3.formula) + 2 \(hcl.formula) → 2 NaCl + SO₂↑ + S↓ + H₂O", reactionType: "Disproportionation / Clock Reaction", conditions: "Aqueous", notes: "Sodium thiosulfate reacts with acid to precipitate colloidal sulfur and evolve sulfur dioxide.", reactantCoefficients: [na2s2o3.id: 1, hcl.id: 2], products: [(s("NaCl"), 2), (s("SO2"), 1), (s("S"), 1), (s("H2O"), 1)])
+            }
+            if let h2s = findC([1: 2, 16: 1]), let so2 = hasSO2 {
+                return ReactionOutcome(equation: "2 \(h2s.formula) + \(so2.formula) → 3 S↓ + 2 H₂O", reactionType: "Comproportionation (Redox)", conditions: "Room Temperature", notes: "Hydrogen sulfide and sulfur dioxide undergo redox comproportionation to form elemental sulfur and water.", reactantCoefficients: [h2s.id: 2, so2.id: 1], products: [(s("S"), 3), (s("H2O"), 2)])
+            }
+            if let h2s = findC([1: 2, 16: 1]), let o2 = findC([8: 2]) {
+                return ReactionOutcome(equation: "2 \(h2s.formula) + 3 \(o2.formula) → 2 SO₂↑ + 2 H₂O", reactionType: "Complete Combustion", conditions: "Ignition", notes: "Hydrogen sulfide burns in excess oxygen to form sulfur dioxide and water.", reactantCoefficients: [h2s.id: 2, o2.id: 3], products: [(s("SO2"), 2), (s("H2O"), 2)])
+            }
+            if let cao = findC([20: 1, 8: 1]), let co2 = hasCO2 {
+                return ReactionOutcome(equation: "\(cao.formula) + \(co2.formula) → CaCO₃", reactionType: "Basic Oxide + Acidic Oxide", conditions: "Heat / Carbonation", notes: "Calcium oxide absorbs carbon dioxide to form calcium carbonate.", reactantCoefficients: [cao.id: 1, co2.id: 1], products: [(s("CaCO3"), 1)])
+            }
+            if let so2 = hasSO2, let w = hasWater {
+                return ReactionOutcome(equation: "\(so2.formula) + \(w.formula) → H₂SO₃", reactionType: "Acidic Oxide + Water", conditions: "Aqueous", notes: "Sulfur dioxide dissolves in water to form weak sulfurous acid.", reactantCoefficients: [so2.id: 1, w.id: 1], products: [(s("H2SO3"), 1)])
+            }
+            if let fes2 = findC([26: 1, 16: 2]), let o2 = findC([8: 2]) {
+                return ReactionOutcome(equation: "4 \(fes2.formula) + 11 \(o2.formula) → 2 Fe₂O₃ + 8 SO₂↑", reactionType: "Sulfide Roasting (Contact Process)", conditions: "High Heat (Δ)", notes: "Pyrite is roasted in air to produce iron(III) oxide and sulfur dioxide for sulfuric acid production.", reactantCoefficients: [fes2.id: 4, o2.id: 11], products: [(s("Fe2O3"), 2), (s("SO2"), 8)])
+            }
+            if let naclo = findC([11: 1, 17: 1, 8: 1]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(naclo.formula) + 2 \(hcl.formula) → NaCl + Cl₂↑ + H₂O", reactionType: "Comproportionation (Redox)", conditions: "Room Temperature", notes: "Sodium hypochlorite reacts with hydrochloric acid to release toxic chlorine gas.", reactantCoefficients: [naclo.id: 1, hcl.id: 2], products: [(s("NaCl"), 1), (s("Cl2"), 1), (s("H2O"), 1)])
+            }
+            if let na2o = findC([11: 2, 8: 1]), let co2 = hasCO2 {
+                return ReactionOutcome(equation: "\(na2o.formula) + \(co2.formula) → Na₂CO₃", reactionType: "Basic Oxide + Acidic Oxide", conditions: "Room Temperature / Heat", notes: "Sodium oxide reacts with carbon dioxide to form sodium carbonate.", reactantCoefficients: [na2o.id: 1, co2.id: 1], products: [(s("Na2CO3"), 1)])
+            }
+            if let baoh2 = findC([56: 1, 8: 2, 1: 2]), let co2 = hasCO2 {
+                return ReactionOutcome(equation: "\(baoh2.formula) + \(co2.formula) → BaCO₃↓ + H₂O", reactionType: "Precipitation / Acid–Base", conditions: "Aqueous", notes: "Carbon dioxide turns barium hydroxide solution cloudy by precipitating barium carbonate.", reactantCoefficients: [baoh2.id: 1, co2.id: 1], products: [(s("BaCO3"), 1), (s("H2O"), 1)])
+            }
+            if let al = findC([13: 1]), let naoh = hasNaOH {
+                return ReactionOutcome(equation: "2 \(al.formula) + 2 \(naoh.formula) + 2 H₂O → 2 NaAlO₂ + 3 H₂↑", reactionType: "Amphoteric Metal + Strong Base", conditions: "Aqueous NaOH", notes: "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.", reactantCoefficients: [al.id: 2, naoh.id: 2], products: [(s("NaAlO2"), 2), (s("H2"), 3)])
+            }
+        }
+        if reactants.count == 3 {
+            func findC(_ c: [Int: Int]) -> ChemicalSpecies? { reactants.first(where: { $0.elementCounts == c }) }
+            if let al = findC([13: 1]), let naoh = findC([11: 1, 8: 1, 1: 1]), let w = findC([1: 2, 8: 1]) {
+                return ReactionOutcome(equation: "2 \(al.formula) + 2 \(naoh.formula) + 2 \(w.formula) → 2 NaAlO₂ + 3 H₂↑", reactionType: "Amphoteric Metal + Strong Base", conditions: "Aqueous NaOH", notes: "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.", reactantCoefficients: [al.id: 2, naoh.id: 2, w.id: 2], products: [(s("NaAlO2"), 2), (s("H2"), 3)])
+            }
         }
 
         // General Double Displacement (Metathesis): C1A1 + C2A2 -> C1A2 + C2A1

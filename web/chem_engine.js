@@ -922,6 +922,9 @@
         alanine: ["C₃H₇NO₂", { 6: 3, 1: 7, 7: 1, 8: 2 }], valine: ["C₅H₁₁NO₂", { 6: 5, 1: 11, 7: 1, 8: 2 }],
         leucine: ["C₆H₁₃NO₂", { 6: 6, 1: 13, 7: 1, 8: 2 }], serine: ["C₃H₇NO₃", { 6: 3, 1: 7, 7: 1, 8: 3 }],
         cysteine: ["C₃H₇NO₂S", { 6: 3, 1: 7, 7: 1, 8: 2, 16: 1 }],
+        histidine: ["C₆H₉N₃O₂", { 6: 6, 1: 9, 7: 3, 8: 2 }],
+        phenylalanine: ["C₉H₁₁NO₂", { 6: 9, 1: 11, 7: 1, 8: 2 }],
+        tryptophan: ["C₁₁H₁₂N₂O₂", { 6: 11, 1: 12, 7: 2, 8: 2 }],
         formaldehyde: ["CH₂O", { 6: 1, 1: 2, 8: 1 }], acetaldehyde: ["C₂H₄O", { 6: 2, 1: 4, 8: 1 }],
         acetone: ["C₃H₆O", { 6: 3, 1: 6, 8: 1 }], "formic acid": ["HCOOH", { 6: 1, 1: 2, 8: 2 }],
         "acetic acid": ["CH₃COOH", { 6: 2, 1: 4, 8: 2 }], "propionic acid": ["C₃H₆O₂", { 6: 3, 1: 6, 8: 2 }],
@@ -1379,6 +1382,65 @@
         if (nh3 && hno3) {
           const nh4no3 = resolve("NH4NO3");
           return mkOut(`${nh3.formula} + ${hno3.formula} → NH₄NO₃`, "Acid–Base Neutralization (Synthesis)", "Aqueous / Gas", "Ammonia reacts with nitric acid to form ammonium nitrate.", { [nh3.id]: 1, [hno3.id]: 1 }, [[nh4no3, 1]]);
+        }
+        const mno2 = findByCounts({ 25: 1, 8: 2 });
+        if (mno2 && hasHCl) {
+          const mncl2 = resolve("MnCl2");
+          return mkOut(`${mno2.formula} + 4 ${hasHCl.formula} → MnCl₂ + Cl₂↑ + 2 H₂O`, "Redox (Chlorine Gas Preparation)", "Conc. HCl, Heat (Δ)", "Manganese(IV) dioxide oxidizes concentrated hydrochloric acid to produce chlorine gas.", { [mno2.id]: 1, [hasHCl.id]: 4 }, [[mncl2, 1], ["Cl2", 1], ["H2O", 2]]);
+        }
+        const k2cr2o7 = findByCounts({ 19: 2, 24: 2, 8: 7 });
+        if (k2cr2o7 && hasHCl) {
+          const kcl = resolve("KCl"), crcl3 = resolve("CrCl3");
+          return mkOut(`${k2cr2o7.formula} + 14 ${hasHCl.formula} → 2 KCl + 2 CrCl₃ + 3 Cl₂↑ + 7 H₂O`, "Redox (Oxidizing Agent)", "Conc. HCl, Heat", "Potassium dichromate oxidizes concentrated hydrochloric acid to chromium(III) chloride and chlorine gas.", { [k2cr2o7.id]: 1, [hasHCl.id]: 14 }, [[kcl, 2], [crcl3, 2], ["Cl2", 3], ["H2O", 7]]);
+        }
+        const aloh3 = findByCounts({ 13: 1, 8: 3, 1: 3 });
+        if (aloh3 && hasNaOH) {
+          const naalo2 = resolve("NaAlO2");
+          return mkOut(`${aloh3.formula} + ${hasNaOH.formula} → NaAlO₂ + 2 H₂O`, "Amphoteric Hydroxide + Strong Base", "Aqueous", "Amphoteric aluminium hydroxide dissolves in sodium hydroxide to form sodium aluminate and water.", { [aloh3.id]: 1, [hasNaOH.id]: 1 }, [[naalo2, 1], ["H2O", 2]]);
+        }
+        const na2s2o3 = findByCounts({ 11: 2, 16: 2, 8: 3 });
+        if (na2s2o3 && hasHCl) {
+          return mkOut(`${na2s2o3.formula} + 2 ${hasHCl.formula} → 2 NaCl + SO₂↑ + S↓ + H₂O`, "Disproportionation / Clock Reaction", "Aqueous", "Sodium thiosulfate reacts with acid to precipitate colloidal sulfur and evolve sulfur dioxide.", { [na2s2o3.id]: 1, [hasHCl.id]: 2 }, [["NaCl", 2], ["SO2", 1], ["S", 1], ["H2O", 1]]);
+        }
+        const h2s = findByCounts({ 1: 2, 16: 1 });
+        if (h2s && hasSO2) return mkOut(`2 ${h2s.formula} + ${hasSO2.formula} → 3 S↓ + 2 H₂O`, "Comproportionation (Redox)", "Room Temperature", "Hydrogen sulfide and sulfur dioxide undergo redox comproportionation to form elemental sulfur and water.", { [h2s.id]: 2, [hasSO2.id]: 1 }, [["S", 3], ["H2O", 2]]);
+        const o2 = findByCounts({ 8: 2 });
+        if (h2s && o2) return mkOut(`2 ${h2s.formula} + 3 ${o2.formula} → 2 SO₂↑ + 2 H₂O`, "Complete Combustion", "Ignition", "Hydrogen sulfide burns in excess oxygen to form sulfur dioxide and water.", { [h2s.id]: 2, [o2.id]: 3 }, [["SO2", 2], ["H2O", 2]]);
+        const cao = findByCounts({ 20: 1, 8: 1 });
+        if (cao && hasCO2) return mkOut(`${cao.formula} + ${hasCO2.formula} → CaCO₃`, "Basic Oxide + Acidic Oxide", "Heat / Carbonation", "Calcium oxide absorbs carbon dioxide to form calcium carbonate.", { [cao.id]: 1, [hasCO2.id]: 1 }, [["CaCO3", 1]]);
+        if (hasSO2 && hasWater) {
+          const h2so3 = resolve("H2SO3");
+          return mkOut(`${hasSO2.formula} + ${hasWater.formula} → H₂SO₃`, "Acidic Oxide + Water", "Aqueous", "Sulfur dioxide dissolves in water to form weak sulfurous acid.", { [hasSO2.id]: 1, [hasWater.id]: 1 }, [[h2so3, 1]]);
+        }
+        const fes2 = findByCounts({ 26: 1, 16: 2 });
+        if (fes2 && o2) return mkOut(`4 ${fes2.formula} + 11 ${o2.formula} → 2 Fe₂O₃ + 8 SO₂↑`, "Sulfide Roasting (Contact Process)", "High Heat (Δ)", "Pyrite is roasted in air to produce iron(III) oxide and sulfur dioxide for sulfuric acid production.", { [fes2.id]: 4, [o2.id]: 11 }, [["Fe2O3", 2], ["SO2", 8]]);
+        const naclo = findByCounts({ 11: 1, 17: 1, 8: 1 });
+        if (naclo && hasHCl) return mkOut(`${naclo.formula} + 2 ${hasHCl.formula} → NaCl + Cl₂↑ + H₂O`, "Comproportionation (Redox)", "Room Temperature", "Sodium hypochlorite reacts with hydrochloric acid to release toxic chlorine gas.", { [naclo.id]: 1, [hasHCl.id]: 2 }, [["NaCl", 1], ["Cl2", 1], ["H2O", 1]]);
+        if (na2o && hasCO2) return mkOut(`${na2o.formula} + ${hasCO2.formula} → Na₂CO₃`, "Basic Oxide + Acidic Oxide", "Room Temperature / Heat", "Sodium oxide reacts with carbon dioxide to form sodium carbonate.", { [na2o.id]: 1, [hasCO2.id]: 1 }, [["Na2CO3", 1]]);
+        const baoh2 = findByCounts({ 56: 1, 8: 2, 1: 2 });
+        if (baoh2 && hasCO2) {
+          const baco3 = resolve("BaCO3");
+          return mkOut(`${baoh2.formula} + ${hasCO2.formula} → BaCO₃↓ + H₂O`, "Precipitation / Acid–Base", "Aqueous", "Carbon dioxide turns barium hydroxide solution cloudy by precipitating barium carbonate.", { [baoh2.id]: 1, [hasCO2.id]: 1 }, [[baco3, 1], ["H2O", 1]]);
+        }
+        const alElem = findByCounts({ 13: 1 });
+        if (alElem && hasNaOH) {
+          const naalo2 = resolve("NaAlO2");
+          return mkOut(`2 ${alElem.formula} + 2 ${hasNaOH.formula} + 2 H₂O → 2 NaAlO₂ + 3 H₂↑`, "Amphoteric Metal + Strong Base", "Aqueous NaOH", "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.", { [alElem.id]: 2, [hasNaOH.id]: 2 }, [[naalo2, 2], ["H2", 3]]);
+        }
+      }
+      if (reactants.length === 3) {
+        const findByCounts = c => reactants.find(r => countsEqual(r.elementCounts, c));
+        const alElem = findByCounts({ 13: 1 }), naoh = findByCounts({ 11: 1, 8: 1, 1: 1 }), w = findByCounts({ 1: 2, 8: 1 });
+        if (alElem && naoh && w) {
+          const naalo2 = resolve("NaAlO2");
+          return {
+            equation: `2 ${alElem.formula} + 2 ${naoh.formula} + 2 ${w.formula} → 2 NaAlO₂ + 3 H₂↑`,
+            reactionType: "Amphoteric Metal + Strong Base",
+            conditions: "Aqueous NaOH",
+            notes: "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.",
+            reactantCoefficients: { [alElem.id]: 2, [naoh.id]: 2, [w.id]: 2 },
+            products: [{ species: naalo2, coefficient: 2 }, { species: byID.get("H2"), coefficient: 3 }]
+          };
         }
       }
 
