@@ -674,7 +674,9 @@ final class MoleculeBuilderStore: ObservableObject {
             if placedHeavy.isEmpty {
                 placedHeavy.append(ch)
             } else {
-                let host = placedHeavy.reversed().first(where: { (remainingValence[$0] ?? 0) >= 2 && skeleton.contains($0) })
+                let host = placedHeavy.reversed().first(where: { atoms[$0].atomicNumber == 6 && (remainingValence[$0] ?? 0) >= 2 })
+                    ?? placedHeavy.reversed().first(where: { atoms[$0].atomicNumber == 6 && (remainingValence[$0] ?? 0) >= 1 })
+                    ?? placedHeavy.reversed().first(where: { (remainingValence[$0] ?? 0) >= 2 && skeleton.contains($0) })
                     ?? placedHeavy.reversed().first(where: { (remainingValence[$0] ?? 0) >= 1 && skeleton.contains($0) })
                     ?? placedHeavy.reversed().first(where: { (remainingValence[$0] ?? 0) >= 1 })
                     ?? placedHeavy.last!

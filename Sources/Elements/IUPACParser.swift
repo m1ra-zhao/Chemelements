@@ -634,7 +634,8 @@ enum IUPACParser {
         ]
         if let (formula, counts) = trivialAliphatics[s] {
             let title = raw.trimmingCharacters(in: .whitespacesAndNewlines).capitalized
-            return ChemicalSpecies(id: "iupac_\(formula)", formula: formula, name: title, chineseName: title, aliases: [s], elementCounts: counts)
+            let aaBuilder: (([Int]) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)]))? = Self.buildAminoAcidGraph(s) != nil ? { _ in Self.buildAminoAcidGraph(s)! } : nil
+            return ChemicalSpecies(id: "iupac_\(formula)", formula: formula, name: title, chineseName: title, aliases: [s], elementCounts: counts, customBonds: aaBuilder)
         }
 
         // Normalize multi-word suffixes
@@ -992,6 +993,55 @@ enum IUPACParser {
             for _ in 0..<rem {
                 let h = addAtom(1)
                 addBond(c, h, .single)
+            }
+        }
+        return (atoms, bonds)
+    }
+
+    static func buildAminoAcidGraph(_ key: String) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)])? {
+        let specs: [String: ([Int], [(Int, Int, Int)])] = [
+            "glycine": ([], []),
+            "aminoacetic acid": ([], []),
+            "alanine": ([6], [(1, 5, 1)]),
+            "valine": ([6, 6, 6], [(1, 5, 1), (5, 6, 1), (5, 7, 1)]),
+            "leucine": ([6, 6, 6, 6], [(1, 5, 1), (5, 6, 1), (6, 7, 1), (6, 8, 1)]),
+            "isoleucine": ([6, 6, 6, 6], [(1, 5, 1), (5, 6, 1), (5, 7, 1), (7, 8, 1)]),
+            "serine": ([6, 8], [(1, 5, 1), (5, 6, 1)]),
+            "threonine": ([6, 8, 6], [(1, 5, 1), (5, 6, 1), (5, 7, 1)]),
+            "cysteine": ([6, 16], [(1, 5, 1), (5, 6, 1)]),
+            "methionine": ([6, 6, 16, 6], [(1, 5, 1), (5, 6, 1), (6, 7, 1), (7, 8, 1)]),
+            "aspartic acid": ([6, 6, 8, 8], [(1, 5, 1), (5, 6, 1), (6, 7, 2), (6, 8, 1)]),
+            "glutamic acid": ([6, 6, 6, 8, 8], [(1, 5, 1), (5, 6, 1), (6, 7, 1), (7, 8, 2), (7, 9, 1)]),
+            "asparagine": ([6, 6, 8, 7], [(1, 5, 1), (5, 6, 1), (6, 7, 2), (6, 8, 1)]),
+            "glutamine": ([6, 6, 6, 8, 7], [(1, 5, 1), (5, 6, 1), (6, 7, 1), (7, 8, 2), (7, 9, 1)]),
+            "lysine": ([6, 6, 6, 6, 7], [(1, 5, 1), (5, 6, 1), (6, 7, 1), (7, 8, 1), (8, 9, 1)]),
+            "arginine": ([6, 6, 6, 7, 6, 7, 7], [(1, 5, 1), (5, 6, 1), (6, 7, 1), (7, 8, 1), (8, 9, 1), (9, 10, 2), (9, 11, 1)]),
+            "histidine": ([6, 6, 6, 7, 6, 7], [(1, 5, 1), (5, 6, 1), (6, 7, 2), (7, 8, 1), (8, 9, 1), (9, 10, 2), (10, 6, 1)]),
+            "phenylalanine": ([6, 6, 6, 6, 6, 6, 6], [(1, 5, 1), (5, 6, 1), (6, 7, 2), (7, 8, 1), (8, 9, 2), (9, 10, 1), (10, 11, 2), (11, 6, 1)]),
+            "tyrosine": ([6, 6, 6, 6, 6, 6, 6, 8], [(1, 5, 1), (5, 6, 1), (6, 7, 2), (7, 8, 1), (8, 9, 2), (9, 10, 1), (10, 11, 2), (11, 6, 1), (9, 12, 1)]),
+            "tryptophan": ([6, 6, 6, 7, 6, 6, 6, 6, 6, 6], [(1, 5, 1), (5, 6, 1), (6, 7, 2), (7, 8, 1), (8, 9, 1), (9, 10, 2), (10, 6, 1), (10, 11, 1), (11, 12, 2), (12, 13, 1), (13, 14, 2), (14, 9, 1)]),
+            "proline": ([6, 6, 6], [(1, 5, 1), (5, 6, 1), (6, 7, 1), (7, 0, 1)])
+        ]
+        guard let (extraAtoms, extraBonds) = specs[key.lowercased()] else { return nil }
+        var atoms = [7, 6, 6, 8, 8] + extraAtoms
+        var bonds: [(Int, Int, BondOrder)] = [(0, 1, .single), (1, 2, .single), (2, 3, .double), (2, 4, .single)]
+        for (u, v, o) in extraBonds {
+            bonds.append((u, v, o == 2 ? .double : (o == 3 ? .triple : .single)))
+        }
+        var used = [Int](repeating: 0, count: atoms.count)
+        for (u, v, o) in bonds {
+            used[u] += o.rawValue
+            used[v] += o.rawValue
+        }
+        let valenceMap: [Int: Int] = [6: 4, 7: 3, 8: 2, 16: 2]
+        let heavyN = atoms.count
+        for i in 0..<heavyN {
+            let cap = valenceMap[atoms[i]] ?? 1
+            let need = max(0, cap - used[i])
+            for _ in 0..<need {
+                let hIdx = atoms.count
+                atoms.append(1)
+                bonds.append((i, hIdx, .single))
             }
         }
         return (atoms, bonds)

@@ -612,6 +612,49 @@
       return s;
     }
 
+    function buildAminoAcidGraph(key) {
+      const specs = {
+        glycine:        [[], []],
+        aminoaceticacid:[[], []],
+        alanine:        [[6], [[1, 5, 1]]],
+        valine:         [[6, 6, 6], [[1, 5, 1], [5, 6, 1], [5, 7, 1]]],
+        leucine:        [[6, 6, 6, 6], [[1, 5, 1], [5, 6, 1], [6, 7, 1], [6, 8, 1]]],
+        isoleucine:     [[6, 6, 6, 6], [[1, 5, 1], [5, 6, 1], [5, 7, 1], [7, 8, 1]]],
+        serine:         [[6, 8], [[1, 5, 1], [5, 6, 1]]],
+        threonine:      [[6, 8, 6], [[1, 5, 1], [5, 6, 1], [5, 7, 1]]],
+        cysteine:       [[6, 16], [[1, 5, 1], [5, 6, 1]]],
+        methionine:     [[6, 6, 16, 6], [[1, 5, 1], [5, 6, 1], [6, 7, 1], [7, 8, 1]]],
+        "aspartic acid":[[6, 6, 8, 8], [[1, 5, 1], [5, 6, 1], [6, 7, 2], [6, 8, 1]]],
+        "glutamic acid":[[6, 6, 6, 8, 8], [[1, 5, 1], [5, 6, 1], [6, 7, 1], [7, 8, 2], [7, 9, 1]]],
+        asparagine:     [[6, 6, 8, 7], [[1, 5, 1], [5, 6, 1], [6, 7, 2], [6, 8, 1]]],
+        glutamine:      [[6, 6, 6, 8, 7], [[1, 5, 1], [5, 6, 1], [6, 7, 1], [7, 8, 2], [7, 9, 1]]],
+        lysine:         [[6, 6, 6, 6, 7], [[1, 5, 1], [5, 6, 1], [6, 7, 1], [7, 8, 1], [8, 9, 1]]],
+        arginine:       [[6, 6, 6, 7, 6, 7, 7], [[1, 5, 1], [5, 6, 1], [6, 7, 1], [7, 8, 1], [8, 9, 1], [9, 10, 2], [9, 11, 1]]],
+        histidine:      [[6, 6, 6, 7, 6, 7], [[1, 5, 1], [5, 6, 1], [6, 7, 2], [7, 8, 1], [8, 9, 1], [9, 10, 2], [10, 6, 1]]],
+        phenylalanine:  [[6, 6, 6, 6, 6, 6, 6], [[1, 5, 1], [5, 6, 1], [6, 7, 2], [7, 8, 1], [8, 9, 2], [9, 10, 1], [10, 11, 2], [11, 6, 1]]],
+        tyrosine:       [[6, 6, 6, 6, 6, 6, 6, 8], [[1, 5, 1], [5, 6, 1], [6, 7, 2], [7, 8, 1], [8, 9, 2], [9, 10, 1], [10, 11, 2], [11, 6, 1], [9, 12, 1]]],
+        tryptophan:     [[6, 6, 6, 7, 6, 6, 6, 6, 6, 6], [[1, 5, 1], [5, 6, 1], [6, 7, 2], [7, 8, 1], [8, 9, 1], [9, 10, 2], [10, 6, 1], [10, 11, 1], [11, 12, 2], [12, 13, 1], [13, 14, 2], [14, 9, 1]]],
+        proline:        [[6, 6, 6], [[1, 5, 1], [5, 6, 1], [6, 7, 1], [7, 0, 1]]]
+      };
+      const entry = specs[key];
+      if (!entry) return null;
+      const atoms = [7, 6, 6, 8, 8, ...entry[0]];
+      const bonds = [[0, 1, 1], [1, 2, 1], [2, 3, 2], [2, 4, 1], ...entry[1].map(b => [...b])];
+      const used = new Array(atoms.length).fill(0);
+      bonds.forEach(([u, v, o]) => { used[u] += o; used[v] += o; });
+      const heavyN = atoms.length;
+      for (let i = 0; i < heavyN; i++) {
+        const cap = typicalValence(atoms[i]);
+        const need = Math.max(0, cap - used[i]);
+        for (let k = 0; k < need; k++) {
+          const hIdx = atoms.length;
+          atoms.push(1);
+          bonds.push([i, hIdx, 1]);
+        }
+      }
+      return { atoms, bonds };
+    }
+
     function buildEsterGraph(acidC, alcC) {
       const atoms = [], bonds = [];
       for (let i = 0; i < acidC - 1; i++) {
@@ -1018,7 +1061,10 @@
       if (trivAlip[trimmed]) {
         const [f, c] = trivAlip[trimmed];
         const title = raw.trim().replace(/\b\w/g, m => m.toUpperCase());
-        return materializeSpecies({ id: `iupac_${f}`, formula: f, name: title, sub: "", aliases: [trimmed], elementCounts: c });
+        const sp = { id: `iupac_${f}`, formula: f, name: title, sub: "", aliases: [trimmed], elementCounts: c };
+        const aaGraph = buildAminoAcidGraph(trimmed);
+        if (aaGraph) sp._graph = aaGraph;
+        return materializeSpecies(sp);
       }
 
       let s = trimmed;

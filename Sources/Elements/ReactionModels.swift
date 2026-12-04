@@ -710,7 +710,11 @@ enum ChemicalSpeciesCatalog {
         ChemicalSpecies(id: "C3H6O3", formula: "C₃H₆O₃", name: "Lactic Acid", chineseName: "2-Hydroxypropanoic acid", aliases: ["c3h6o3", "lactic acid", "2-hydroxypropanoic acid"], elementCounts: [6: 3, 1: 6, 8: 3]),
         ChemicalSpecies(id: "C6H8O7", formula: "C₆H₈O₇", name: "Citric Acid", chineseName: "Citric acid", aliases: ["c6h8o7", "citric acid"], elementCounts: [6: 6, 1: 8, 8: 7]),
         ChemicalSpecies(id: "C6H8O6", formula: "C₆H₈O₆", name: "Ascorbic Acid", chineseName: "Vitamin C", aliases: ["c6h8o6", "ascorbic acid", "vitamin c"], elementCounts: [6: 6, 1: 8, 8: 6]),
-        ChemicalSpecies(id: "C2H5NO2", formula: "C₂H₅NO₂", name: "Glycine", chineseName: "Aminoacetic acid", aliases: ["c2h5no2", "glycine", "aminoacetic acid"], elementCounts: [6: 2, 1: 5, 7: 1, 8: 2]),
+        ChemicalSpecies(
+            id: "C2H5NO2", formula: "C₂H₅NO₂", name: "Glycine", chineseName: "Aminoacetic acid",
+            aliases: ["c2h5no2", "glycine", "aminoacetic acid"], elementCounts: [6: 2, 1: 5, 7: 1, 8: 2],
+            customBonds: { _ in IUPACParser.buildAminoAcidGraph("glycine") ?? ([], []) }
+        ),
         ChemicalSpecies(
             id: "C3H8O3", formula: "C₃H₈O₃", name: "Glycerol", chineseName: "Glycerin",
             aliases: ["c3h8o3", "glycerol", "glycerin", "propane-1,2,3-triol"], elementCounts: [6: 3, 1: 8, 8: 3],
