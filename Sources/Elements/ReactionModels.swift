@@ -1580,6 +1580,39 @@ enum ReactionEngine {
             )
         ),
         CuratedReaction(
+            reactantIDs: ["C2H4", "Br2"],
+            outcome: ReactionOutcome(
+                equation: "C₂H₄ + Br₂ → C₂H₄Br₂",
+                reactionType: "Electrophilic Addition (Halogenation)",
+                conditions: "Room Temperature (Bromine Water Test)",
+                notes: "Bromine adds across the C=C double bond of ethene, decolorizing orange-brown bromine water.",
+                reactantCoefficients: ["C2H4": 1, "Br2": 1],
+                products: [(ChemicalSpeciesCatalog.resolve("1,2-dibromoethane") ?? s("C2H4Cl2"), 1)]
+            )
+        ),
+        CuratedReaction(
+            reactantIDs: ["C2H4", "HCl"],
+            outcome: ReactionOutcome(
+                equation: "C₂H₄ + HCl → C₂H₅Cl",
+                reactionType: "Electrophilic Addition (Hydrohalogenation)",
+                conditions: "Room Temperature",
+                notes: "Hydrogen chloride adds across the C=C double bond of ethene to form chloroethane.",
+                reactantCoefficients: ["C2H4": 1, "HCl": 1],
+                products: [(ChemicalSpeciesCatalog.resolve("chloroethane") ?? s("C2H4Cl2"), 1)]
+            )
+        ),
+        CuratedReaction(
+            reactantIDs: ["H2CO3"],
+            outcome: ReactionOutcome(
+                equation: "H₂CO₃ → H₂O + CO₂↑",
+                reactionType: "Decomposition",
+                conditions: "Room Temperature (Spontaneous in Aqueous Solution)",
+                notes: "Carbonic acid is unstable and spontaneously decomposes into water and carbon dioxide gas.",
+                reactantCoefficients: ["H2CO3": 1],
+                products: [(s("H2O"), 1), (s("CO2"), 1)]
+            )
+        ),
+        CuratedReaction(
             reactantIDs: ["C2H2", "H2"],
             outcome: ReactionOutcome(
                 equation: "C₂H₂ + H₂ → C₂H₄",
@@ -2445,8 +2478,11 @@ enum ReactionEngine {
         }.joined(separator: " + ")
 
         let isNeutralization = (d1.cation.key == "H" && d2.anion.key == "OH") || (d2.cation.key == "H" && d1.anion.key == "OH")
+        let weakAnions: Set<String> = ["CH3COO", "F", "PO4", "SO3"]
+        let formsWeak = (d1.cation.key == "H" && weakAnions.contains(d2.anion.key)) || (d2.cation.key == "H" && weakAnions.contains(d1.anion.key))
         let hasGas = productList.contains(where: { $0.suffix == "↑" })
         let hasPrecip = productList.contains(where: { $0.suffix == "↓" })
+        guard isNeutralization || formsWeak || hasGas || hasPrecip else { return nil }
         let rType = isNeutralization
             ? "Acid–Base Neutralization"
             : (hasPrecip ? "Double Displacement / Precipitation" : (hasGas ? "Double Displacement / Gas Evolution" : "Double Displacement"))

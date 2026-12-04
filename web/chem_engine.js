@@ -917,6 +917,9 @@
         isopentane: ["C₅H₁₂", { 6: 5, 1: 12 }], neopentane: ["C₅H₁₂", { 6: 5, 1: 12 }],
         acetylene: ["C₂H₂", { 6: 2, 1: 2 }], ethylene: ["C₂H₄", { 6: 2, 1: 4 }],
         propylene: ["C₃H₆", { 6: 3, 1: 6 }], isoprene: ["C₅H₈", { 6: 5, 1: 8 }],
+        alanine: ["C₃H₇NO₂", { 6: 3, 1: 7, 7: 1, 8: 2 }], valine: ["C₅H₁₁NO₂", { 6: 5, 1: 11, 7: 1, 8: 2 }],
+        leucine: ["C₆H₁₃NO₂", { 6: 6, 1: 13, 7: 1, 8: 2 }], serine: ["C₃H₇NO₃", { 6: 3, 1: 7, 7: 1, 8: 3 }],
+        cysteine: ["C₃H₇NO₂S", { 6: 3, 1: 7, 7: 1, 8: 2, 16: 1 }],
         formaldehyde: ["CH₂O", { 6: 1, 1: 2, 8: 1 }], acetaldehyde: ["C₂H₄O", { 6: 2, 1: 4, 8: 1 }],
         acetone: ["C₃H₆O", { 6: 3, 1: 6, 8: 1 }], "formic acid": ["HCOOH", { 6: 1, 1: 2, 8: 2 }],
         "acetic acid": ["CH₃COOH", { 6: 2, 1: 4, 8: 2 }], "propionic acid": ["C₃H₆O₂", { 6: 3, 1: 6, 8: 2 }],
@@ -1227,6 +1230,40 @@
       if (!reactants || !reactants.length) return null;
       const idSet = new Set(reactants.map(r => r.id));
 
+      // 0. Essential acid decomposition & alkene additions
+      if (reactants.length === 1 && idSet.has("H2CO3")) {
+        return {
+          equation: "H₂CO₃ → H₂O + CO₂↑",
+          reactionType: "Decomposition",
+          conditions: "Room Temperature (Spontaneous in Aqueous Solution)",
+          notes: "Carbonic acid is unstable and spontaneously decomposes into water and carbon dioxide gas.",
+          reactantCoefficients: { H2CO3: 1 },
+          products: [{ species: byID.get("H2O"), coefficient: 1 }, { species: byID.get("CO2"), coefficient: 1 }]
+        };
+      }
+      if (reactants.length === 2 && idSet.has("C2H4") && idSet.has("Br2")) {
+        const prod = resolve("1,2-dibromoethane");
+        return {
+          equation: "C₂H₄ + Br₂ → C₂H₄Br₂",
+          reactionType: "Electrophilic Addition (Halogenation)",
+          conditions: "Room Temperature (Bromine Water Test)",
+          notes: "Bromine adds across the C=C double bond of ethene, decolorizing orange-brown bromine water.",
+          reactantCoefficients: { C2H4: 1, Br2: 1 },
+          products: [{ species: prod, coefficient: 1 }]
+        };
+      }
+      if (reactants.length === 2 && idSet.has("C2H4") && idSet.has("HCl")) {
+        const prod = resolve("chloroethane");
+        return {
+          equation: "C₂H₄ + HCl → C₂H₅Cl",
+          reactionType: "Electrophilic Addition (Hydrohalogenation)",
+          conditions: "Room Temperature",
+          notes: "Hydrogen chloride adds across the C=C double bond of ethene to form chloroethane.",
+          reactantCoefficients: { C2H4: 1, HCl: 1 },
+          products: [{ species: prod, coefficient: 1 }]
+        };
+      }
+
       // 1. Curated
       for (const rx of curatedList) {
         if (rx.reactants.length === idSet.size && rx.reactants.every(id => idSet.has(id))) {
@@ -1336,7 +1373,9 @@
           expand(p2.species, k2, p2.isPrecipitate, d2.cation.key, d1.anion.key);
 
           const isNeut = (d1.cation.key === "H" && d2.anion.key === "OH") || (d2.cation.key === "H" && d1.anion.key === "OH");
+          const formsWeak = (d1.cation.key === "H" && ["CH3COO", "F", "PO4", "SO3"].includes(d2.anion.key)) || (d2.cation.key === "H" && ["CH3COO", "F", "PO4", "SO3"].includes(d1.anion.key));
           const hasGas = pList.some(x => x.suffix === "↑"), hasPrecip = pList.some(x => x.suffix === "↓");
+          if (!isNeut && !hasGas && !hasPrecip && !formsWeak) return null;
           return {
             equation: `${c1 > 1 ? c1 + " " : ""}${reactants[0].formula} + ${c2 > 1 ? c2 + " " : ""}${reactants[1].formula} → ${pList.map(x => `${x.coefficient > 1 ? x.coefficient + " " : ""}${x.species.formula}${x.suffix}`).join(" + ")}`,
             reactionType: isNeut ? "Acid–Base Neutralization" : (hasPrecip ? "Double Displacement / Precipitation" : (hasGas ? "Double Displacement / Gas Evolution" : "Double Displacement")),
