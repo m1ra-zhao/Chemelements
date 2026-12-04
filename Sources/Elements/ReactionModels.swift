@@ -2038,6 +2038,9 @@ enum ReactionEngine {
             if r0.elementCounts == [7: 2, 1: 8, 6: 1, 8: 3] {
                 return ReactionOutcome(equation: "(NH₄)₂CO₃ → 2 NH₃↑ + H₂O + CO₂↑", reactionType: "Thermal Decomposition", conditions: "Gentle Heat (> 60 °C)", notes: "Ammonium carbonate decomposes completely into ammonia, water, and carbon dioxide.", reactantCoefficients: [r0.id: 1], products: [(s("NH3"), 2), (s("H2O"), 1), (s("CO2"), 1)])
             }
+            if r0.elementCounts == [20: 1, 1: 2, 6: 2, 8: 6] {
+                return ReactionOutcome(equation: "Ca(HCO₃)₂ → CaCO₃↓ + H₂O + CO₂↑", reactionType: "Thermal Decomposition", conditions: "Boiling / Heat (Δ)", notes: "Calcium bicarbonate decomposes on heating to precipitate calcium carbonate (temporary hardness scale).", reactantCoefficients: [r0.id: 1], products: [(s("CaCO3"), 1), (s("H2O"), 1), (s("CO2"), 1)])
+            }
         }
 
         // General hydrocarbon / alcohol complete combustion: CxHy(Oz) + O2 -> CO2 + H2O
@@ -2288,6 +2291,36 @@ enum ReactionEngine {
             if let ch4 = findC([6: 1, 1: 4]), let w = hasWater {
                 return ReactionOutcome(equation: "\(ch4.formula) + \(w.formula) → CO↑ + 3 H₂↑", reactionType: "Steam Methane Reforming", conditions: "Ni Catalyst, 800 °C", notes: "Methane reacts with steam at high temperature to produce synthesis gas (CO and H₂).", reactantCoefficients: [ch4.id: 1, w.id: 1], products: [(s("CO"), 1), (s("H2"), 3)])
             }
+            if let nacl = findC([11: 1, 17: 1]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "2 \(nacl.formula) + \(h2so4.formula) → Na₂SO₄ + 2 HCl↑", reactionType: "Acid–Salt Gas Evolution", conditions: "Conc. H₂SO₄, Heat (Δ)", notes: "Concentrated sulfuric acid displaces volatile hydrogen chloride gas from sodium chloride.", reactantCoefficients: [nacl.id: 2, h2so4.id: 1], products: [(s("Na2SO4"), 1), (s("HCl"), 2)])
+            }
+            if let mg3n2 = findC([12: 3, 7: 2]), let w = hasWater {
+                return ReactionOutcome(equation: "\(mg3n2.formula) + 6 \(w.formula) → 3 Mg(OH)₂↓ + 2 NH₃↑", reactionType: "Nitride Hydrolysis", conditions: "Warm Water", notes: "Magnesium nitride hydrolyzes in water to form magnesium hydroxide and ammonia gas.", reactantCoefficients: [mg3n2.id: 1, w.id: 6], products: [(s("Mg(OH)2"), 3), (s("NH3"), 2)])
+            }
+            if let al4c3 = findC([13: 4, 6: 3]), let w = hasWater {
+                return ReactionOutcome(equation: "\(al4c3.formula) + 12 \(w.formula) → 4 Al(OH)₃↓ + 3 CH₄↑", reactionType: "Carbide Hydrolysis", conditions: "Room Temperature", notes: "Aluminium carbide hydrolyzes in water to produce aluminium hydroxide and methane gas.", reactantCoefficients: [al4c3.id: 1, w.id: 12], products: [(s("Al(OH)3"), 4), (s("CH4"), 3)])
+            }
+            if let pcl3 = findC([15: 1, 17: 3]), let w = hasWater {
+                return ReactionOutcome(equation: "\(pcl3.formula) + 3 \(w.formula) → H₃PO₃ + 3 HCl", reactionType: "Halide Hydrolysis", conditions: "Room Temperature", notes: "Phosphorus trichloride hydrolyzes vigorously in water to form phosphorous acid and HCl.", reactantCoefficients: [pcl3.id: 1, w.id: 3], products: [(s("H3PO3"), 1), (s("HCl"), 3)])
+            }
+            if let pcl5 = findC([15: 1, 17: 5]), let w = hasWater {
+                return ReactionOutcome(equation: "\(pcl5.formula) + 4 \(w.formula) → H₃PO₄ + 5 HCl", reactionType: "Halide Hydrolysis", conditions: "Room Temperature", notes: "Phosphorus pentachloride hydrolyzes completely in excess water to phosphoric acid and HCl.", reactantCoefficients: [pcl5.id: 1, w.id: 4], products: [(s("H3PO4"), 1), (s("HCl"), 5)])
+            }
+            if let socl2 = findC([16: 1, 8: 1, 17: 2]), let w = hasWater {
+                return ReactionOutcome(equation: "\(socl2.formula) + \(w.formula) → SO₂↑ + 2 HCl↑", reactionType: "Acyl Halide Hydrolysis", conditions: "Room Temperature", notes: "Thionyl chloride reacts vigorously with water to yield sulfur dioxide and hydrogen chloride gases.", reactantCoefficients: [socl2.id: 1, w.id: 1], products: [(s("SO2"), 1), (s("HCl"), 2)])
+            }
+            if let sicl4 = findC([14: 1, 17: 4]), let w = hasWater {
+                return ReactionOutcome(equation: "\(sicl4.formula) + 2 \(w.formula) → SiO₂↓ + 4 HCl", reactionType: "Halide Hydrolysis", conditions: "Room Temperature", notes: "Silicon tetrachloride fumes in moist air and hydrolyzes to silica and hydrochloric acid.", reactantCoefficients: [sicl4.id: 1, w.id: 2], products: [(s("SiO2"), 1), (s("HCl"), 4)])
+            }
+            if let na2so3 = findC([11: 2, 16: 1, 8: 3]), let o2 = findC([8: 2]) {
+                return ReactionOutcome(equation: "2 \(na2so3.formula) + \(o2.formula) → 2 Na₂SO₄", reactionType: "Oxidation (Redox)", conditions: "Aqueous / Air", notes: "Sodium sulfite is slowly oxidized by oxygen to sodium sulfate.", reactantCoefficients: [na2so3.id: 2, o2.id: 1], products: [(s("Na2SO4"), 2)])
+            }
+            if let h2o2 = findC([1: 2, 8: 2]), let so2 = hasSO2 {
+                return ReactionOutcome(equation: "\(h2o2.formula) + \(so2.formula) → H₂SO₄", reactionType: "Peroxide Oxidation (Redox)", conditions: "Aqueous", notes: "Hydrogen peroxide oxidizes sulfur dioxide directly to sulfuric acid.", reactantCoefficients: [h2o2.id: 1, so2.id: 1], products: [(s("H2SO4"), 1)])
+            }
+            if let h2o2 = findC([1: 2, 8: 2]), let h2s = findC([1: 2, 16: 1]) {
+                return ReactionOutcome(equation: "\(h2o2.formula) + \(h2s.formula) → S↓ + 2 H₂O", reactionType: "Peroxide Oxidation (Redox)", conditions: "Aqueous", notes: "Hydrogen peroxide oxidizes hydrogen sulfide to precipitate elemental sulfur.", reactantCoefficients: [h2o2.id: 1, h2s.id: 1], products: [(s("S"), 1), (s("H2O"), 2)])
+            }
             if let al = findC([13: 1]), let naoh = hasNaOH {
                 return ReactionOutcome(equation: "2 \(al.formula) + 2 \(naoh.formula) + 2 H₂O → 2 NaAlO₂ + 3 H₂↑", reactionType: "Amphoteric Metal + Strong Base", conditions: "Aqueous NaOH", notes: "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.", reactantCoefficients: [al.id: 2, naoh.id: 2], products: [(s("NaAlO2"), 2), (s("H2"), 3)])
             }
@@ -2302,6 +2335,18 @@ enum ReactionEngine {
             }
             if let nh3 = findC([7: 1, 1: 3]), let co2 = findC([6: 1, 8: 2]), let w = findC([1: 2, 8: 1]) {
                 return ReactionOutcome(equation: "\(nh3.formula) + \(co2.formula) + \(w.formula) → NH₄HCO₃", reactionType: "Solvay Process Step (Synthesis)", conditions: "Aqueous, Room Temp", notes: "Ammonia, carbon dioxide, and water combine to form ammonium bicarbonate.", reactantCoefficients: [nh3.id: 1, co2.id: 1, w.id: 1], products: [(s("NH4HCO3"), 1)])
+            }
+            if let kmno4 = findC([19: 1, 25: 1, 8: 4]), let h2o2 = findC([1: 2, 8: 2]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "2 \(kmno4.formula) + 5 \(h2o2.formula) + 3 \(h2so4.formula) → K₂SO₄ + 2 MnSO₄ + 5 O₂↑ + 8 H₂O", reactionType: "Redox Titration (Permanganate + Peroxide)", conditions: "Acidic Aqueous, Room Temp", notes: "Acidified potassium permanganate oxidizes hydrogen peroxide to oxygen gas, losing its purple color.", reactantCoefficients: [kmno4.id: 2, h2o2.id: 5, h2so4.id: 3], products: [(s("K2SO4"), 1), (s("MnSO4"), 2), (s("O2"), 5), (s("H2O"), 8)])
+            }
+            if let k2cr2o7 = findC([19: 2, 24: 2, 8: 7]), let feso4 = findC([26: 1, 16: 1, 8: 4]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "\(k2cr2o7.formula) + 6 \(feso4.formula) + 7 \(h2so4.formula) → K₂SO₄ + Cr₂(SO₄)₃ + 3 Fe₂(SO₄)₃ + 7 H₂O", reactionType: "Redox Titration (Dichromate + Iron(II))", conditions: "Acidic Aqueous", notes: "Orange dichromate oxidizes iron(II) to iron(III) while reducing to green chromium(III) sulfate.", reactantCoefficients: [k2cr2o7.id: 1, feso4.id: 6, h2so4.id: 7], products: [(s("K2SO4"), 1), (s("Cr2(SO4)3"), 1), (s("Fe2(SO4)3"), 3), (s("H2O"), 7)])
+            }
+            if let feoh2 = findC([26: 1, 8: 2, 1: 2]), let o2 = findC([8: 2]), let w = findC([1: 2, 8: 1]) {
+                return ReactionOutcome(equation: "4 \(feoh2.formula) + \(o2.formula) + 2 \(w.formula) → 4 Fe(OH)₃↓", reactionType: "Air Oxidation (Hydroxide)", conditions: "Aqueous / Air", notes: "Pale-green iron(II) hydroxide rapidly oxidizes in air and water to reddish-brown iron(III) hydroxide.", reactantCoefficients: [feoh2.id: 4, o2.id: 1, w.id: 2], products: [(s("Fe(OH)3"), 4)])
+            }
+            if let cl2 = findC([17: 2]), let so2 = findC([16: 1, 8: 2]), let w = findC([1: 2, 8: 1]) {
+                return ReactionOutcome(equation: "\(cl2.formula) + \(so2.formula) + 2 \(w.formula) → H₂SO₄ + 2 HCl", reactionType: "Redox (Halogen + SO₂ in Water)", conditions: "Aqueous", notes: "Chlorine oxidizes sulfur dioxide in aqueous solution to sulfuric acid and hydrochloric acid.", reactantCoefficients: [cl2.id: 1, so2.id: 1, w.id: 2], products: [(s("H2SO4"), 1), (s("HCl"), 2)])
             }
         }
 
@@ -2340,10 +2385,12 @@ enum ReactionEngine {
             let r1 = reactants[0]
             let r2 = reactants[1]
             let reactiveNonmetals: Set<Int> = [1, 6, 7, 8, 9, 15, 16, 17, 35, 53]
+            let nobleMetals: Set<Int> = [44, 45, 46, 47, 76, 77, 78, 79, 80]
             if r1.elementCounts.count == 1 && r2.elementCounts.count == 1,
                let (z1, c1) = r1.elementCounts.first,
                let (z2, c2) = r2.elementCounts.first,
                z1 != z2,
+               !((z1 == 8 && nobleMetals.contains(z2)) || (z2 == 8 && nobleMetals.contains(z1))),
                let v1 = ElementData.all.first(where: { $0.atomicNumber == z1 })?.typicalValence, v1 > 0,
                let v2 = ElementData.all.first(where: { $0.atomicNumber == z2 })?.typicalValence, v2 > 0,
                (reactiveNonmetals.contains(z1) || reactiveNonmetals.contains(z2)) {
@@ -2707,6 +2754,8 @@ enum ReactionEngine {
     }
 
     private static func tryDoubleDisplacement(_ r1: ChemicalSpecies, _ r2: ChemicalSpecies) -> ReactionOutcome? {
+        let waterCounts: [Int: Int] = [1: 2, 8: 1]
+        guard r1.elementCounts != waterCounts && r2.elementCounts != waterCounts else { return nil }
         guard let d1 = decomposeIonic(r1), let d2 = decomposeIonic(r2) else { return nil }
         guard d1.cation.key != d2.cation.key, d1.anion.key != d2.anion.key else { return nil }
 

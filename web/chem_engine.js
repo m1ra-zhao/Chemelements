@@ -968,6 +968,31 @@
         "ethylene oxide": ["C₂H₄O", { 6: 2, 1: 4, 8: 1 }],
         oxirane: ["C₂H₄O", { 6: 2, 1: 4, 8: 1 }],
         epichlorohydrin: ["C₃H₅ClO", { 6: 3, 1: 5, 17: 1, 8: 1 }],
+        ribose: ["C₅H₁₀O₅", { 6: 5, 1: 10, 8: 5 }],
+        deoxyribose: ["C₅H₁₀O₄", { 6: 5, 1: 10, 8: 4 }],
+        galactose: ["C₆H₁₂O₆", { 6: 6, 1: 12, 8: 6 }],
+        sorbitol: ["C₆H₁₄O₆", { 6: 6, 1: 14, 8: 6 }],
+        mannitol: ["C₆H₁₄O₆", { 6: 6, 1: 14, 8: 6 }],
+        isoleucine: ["C₆H₁₃NO₂", { 6: 6, 1: 13, 7: 1, 8: 2 }],
+        "aspartic acid": ["C₄H₇NO₄", { 6: 4, 1: 7, 7: 1, 8: 4 }],
+        "glutamic acid": ["C₅H₉NO₄", { 6: 5, 1: 9, 7: 1, 8: 4 }],
+        taurine: ["C₂H₇NO₃S", { 6: 2, 1: 7, 7: 1, 8: 3, 16: 1 }],
+        creatine: ["C₄H₉N₃O₂", { 6: 4, 1: 9, 7: 3, 8: 2 }],
+        creatinine: ["C₄H₇N₃O", { 6: 4, 1: 7, 7: 3, 8: 1 }],
+        morpholine: ["C₄H₉NO", { 6: 4, 1: 9, 7: 1, 8: 1 }],
+        piperidine: ["C₅H₁₁N", { 6: 5, 1: 11, 7: 1 }],
+        piperazine: ["C₄H₁₀N₂", { 6: 4, 1: 10, 7: 2 }],
+        pyrrolidine: ["C₄H₉N", { 6: 4, 1: 9, 7: 1 }],
+        "1,4-dioxane": ["C₄H₈O₂", { 6: 4, 1: 8, 8: 2 }],
+        dioxane: ["C₄H₈O₂", { 6: 4, 1: 8, 8: 2 }],
+        niacin: ["C₆H₅NO₂", { 6: 6, 1: 5, 7: 1, 8: 2 }],
+        "nicotinic acid": ["C₆H₅NO₂", { 6: 6, 1: 5, 7: 1, 8: 2 }],
+        biotin: ["C₁₀H₁₆N₂O₃S", { 6: 10, 1: 16, 7: 2, 8: 3, 16: 1 }],
+        "folic acid": ["C₁₉H₁₉N₇O₆", { 6: 19, 1: 19, 7: 7, 8: 6 }],
+        "phthalic acid": ["C₈H₆O₄", { 6: 8, 1: 6, 8: 4 }],
+        "terephthalic acid": ["C₈H₆O₄", { 6: 8, 1: 6, 8: 4 }],
+        caprolactam: ["C₆H₁₁NO", { 6: 6, 1: 11, 7: 1, 8: 1 }],
+        "bisphenol a": ["C₁₅H₁₆O₂", { 6: 15, 1: 16, 8: 2 }],
         formaldehyde: ["CH₂O", { 6: 1, 1: 2, 8: 1 }], acetaldehyde: ["C₂H₄O", { 6: 2, 1: 4, 8: 1 }],
         acetone: ["C₃H₆O", { 6: 3, 1: 6, 8: 1 }], "formic acid": ["HCOOH", { 6: 1, 1: 2, 8: 2 }],
         "acetic acid": ["CH₃COOH", { 6: 2, 1: 4, 8: 2 }], "propionic acid": ["C₃H₆O₂", { 6: 3, 1: 6, 8: 2 }],
@@ -1431,6 +1456,16 @@
             products: [{ species: byID.get("NH3"), coefficient: 2 }, { species: byID.get("H2O"), coefficient: 1 }, { species: byID.get("CO2"), coefficient: 1 }]
           };
         }
+        if (countsEqual(r0.elementCounts, { 20: 1, 1: 2, 6: 2, 8: 6 })) {
+          return {
+            equation: "Ca(HCO₃)₂ → CaCO₃↓ + H₂O + CO₂↑",
+            reactionType: "Thermal Decomposition",
+            conditions: "Boiling / Heat (Δ)",
+            notes: "Calcium bicarbonate decomposes on heating to precipitate calcium carbonate (temporary hardness scale).",
+            reactantCoefficients: { [r0.id]: 1 },
+            products: [{ species: byID.get("CaCO3"), coefficient: 1 }, { species: byID.get("H2O"), coefficient: 1 }, { species: byID.get("CO2"), coefficient: 1 }]
+          };
+        }
       }
       if (reactants.length === 2 && idSet.has("C2H4") && idSet.has("Br2")) {
         const prod = resolve("1,2-dibromoethane");
@@ -1725,6 +1760,48 @@
         if (ch4 && hasWater) {
           return mkOut(`${ch4.formula} + ${hasWater.formula} → CO↑ + 3 H₂↑`, "Steam Methane Reforming", "Ni Catalyst, 800 °C", "Methane reacts with steam at high temperature to produce synthesis gas (CO and H₂).", { [ch4.id]: 1, [hasWater.id]: 1 }, [["CO", 1], ["H2", 3]]);
         }
+        const nacl = findByCounts({ 11: 1, 17: 1 });
+        if (nacl && h2so4) {
+          return mkOut(`2 ${nacl.formula} + ${h2so4.formula} → Na₂SO₄ + 2 HCl↑`, "Acid–Salt Gas Evolution", "Conc. H₂SO₄, Heat (Δ)", "Concentrated sulfuric acid displaces volatile hydrogen chloride gas from sodium chloride.", { [nacl.id]: 2, [h2so4.id]: 1 }, [["Na2SO4", 1], ["HCl", 2]]);
+        }
+        const mg3n2 = findByCounts({ 12: 3, 7: 2 });
+        if (mg3n2 && hasWater) {
+          const mgoh2 = resolve("Mg(OH)2");
+          return mkOut(`${mg3n2.formula} + 6 ${hasWater.formula} → 3 Mg(OH)₂↓ + 2 NH₃↑`, "Nitride Hydrolysis", "Warm Water", "Magnesium nitride hydrolyzes in water to form magnesium hydroxide and ammonia gas.", { [mg3n2.id]: 1, [hasWater.id]: 6 }, [[mgoh2, 3], ["NH3", 2]]);
+        }
+        const al4c3 = findByCounts({ 13: 4, 6: 3 });
+        if (al4c3 && hasWater) {
+          const aloh3Prod = resolve("Al(OH)3");
+          return mkOut(`${al4c3.formula} + 12 ${hasWater.formula} → 4 Al(OH)₃↓ + 3 CH₄↑`, "Carbide Hydrolysis", "Room Temperature", "Aluminium carbide hydrolyzes in water to produce aluminium hydroxide and methane gas.", { [al4c3.id]: 1, [hasWater.id]: 12 }, [[aloh3Prod, 4], ["CH4", 3]]);
+        }
+        const pcl3 = findByCounts({ 15: 1, 17: 3 });
+        if (pcl3 && hasWater) {
+          const h3po3 = resolve("H3PO3");
+          return mkOut(`${pcl3.formula} + 3 ${hasWater.formula} → H₃PO₃ + 3 HCl`, "Halide Hydrolysis", "Room Temperature", "Phosphorus trichloride hydrolyzes vigorously in water to form phosphorous acid and HCl.", { [pcl3.id]: 1, [hasWater.id]: 3 }, [[h3po3, 1], ["HCl", 3]]);
+        }
+        const pcl5 = findByCounts({ 15: 1, 17: 5 });
+        if (pcl5 && hasWater) {
+          return mkOut(`${pcl5.formula} + 4 ${hasWater.formula} → H₃PO₄ + 5 HCl`, "Halide Hydrolysis", "Room Temperature", "Phosphorus pentachloride hydrolyzes completely in excess water to phosphoric acid and HCl.", { [pcl5.id]: 1, [hasWater.id]: 4 }, [["H3PO4", 1], ["HCl", 5]]);
+        }
+        const socl2 = findByCounts({ 16: 1, 8: 1, 17: 2 });
+        if (socl2 && hasWater) {
+          return mkOut(`${socl2.formula} + ${hasWater.formula} → SO₂↑ + 2 HCl↑`, "Acyl Halide Hydrolysis", "Room Temperature", "Thionyl chloride reacts vigorously with water to yield sulfur dioxide and hydrogen chloride gases.", { [socl2.id]: 1, [hasWater.id]: 1 }, [["SO2", 1], ["HCl", 2]]);
+        }
+        const sicl4 = findByCounts({ 14: 1, 17: 4 });
+        if (sicl4 && hasWater) {
+          return mkOut(`${sicl4.formula} + 2 ${hasWater.formula} → SiO₂↓ + 4 HCl`, "Halide Hydrolysis", "Room Temperature", "Silicon tetrachloride fumes in moist air and hydrolyzes to silica and hydrochloric acid.", { [sicl4.id]: 1, [hasWater.id]: 2 }, [["SiO2", 1], ["HCl", 4]]);
+        }
+        const na2so3Prod = findByCounts({ 11: 2, 16: 1, 8: 3 });
+        if (na2so3Prod && o2) {
+          return mkOut(`2 ${na2so3Prod.formula} + ${o2.formula} → 2 Na₂SO₄`, "Oxidation (Redox)", "Aqueous / Air", "Sodium sulfite is slowly oxidized by oxygen to sodium sulfate.", { [na2so3Prod.id]: 2, [o2.id]: 1 }, [["Na2SO4", 2]]);
+        }
+        const h2o2 = findByCounts({ 1: 2, 8: 2 });
+        if (h2o2 && hasSO2) {
+          return mkOut(`${h2o2.formula} + ${hasSO2.formula} → H₂SO₄`, "Peroxide Oxidation (Redox)", "Aqueous", "Hydrogen peroxide oxidizes sulfur dioxide directly to sulfuric acid.", { [h2o2.id]: 1, [hasSO2.id]: 1 }, [["H2SO4", 1]]);
+        }
+        if (h2o2 && h2s) {
+          return mkOut(`${h2o2.formula} + ${h2s.formula} → S↓ + 2 H₂O`, "Peroxide Oxidation (Redox)", "Aqueous", "Hydrogen peroxide oxidizes hydrogen sulfide to precipitate elemental sulfur.", { [h2o2.id]: 1, [h2s.id]: 1 }, [["S", 1], ["H2O", 2]]);
+        }
         if (alElem && hasNaOH) {
           const naalo2 = resolve("NaAlO2");
           return mkOut(`2 ${alElem.formula} + 2 ${hasNaOH.formula} + 2 H₂O → 2 NaAlO₂ + 3 H₂↑`, "Amphoteric Metal + Strong Base", "Aqueous NaOH", "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.", { [alElem.id]: 2, [hasNaOH.id]: 2 }, [[naalo2, 2], ["H2", 3]]);
@@ -1766,6 +1843,53 @@
             notes: "Ammonia, carbon dioxide, and water combine to form ammonium bicarbonate.",
             reactantCoefficients: { [nh3.id]: 1, [co2.id]: 1, [w.id]: 1 },
             products: [{ species: nh4hco3, coefficient: 1 }]
+          };
+        }
+        const kmno4 = findByCounts({ 19: 1, 25: 1, 8: 4 }), h2o2 = findByCounts({ 1: 2, 8: 2 }), h2so4 = findByCounts({ 1: 2, 16: 1, 8: 4 });
+        if (kmno4 && h2o2 && h2so4) {
+          const k2so4 = resolve("K2SO4"), mnso4 = resolve("MnSO4");
+          return {
+            equation: `2 ${kmno4.formula} + 5 ${h2o2.formula} + 3 ${h2so4.formula} → K₂SO₄ + 2 MnSO₄ + 5 O₂↑ + 8 H₂O`,
+            reactionType: "Redox Titration (Permanganate + Peroxide)",
+            conditions: "Acidic Aqueous, Room Temp",
+            notes: "Acidified potassium permanganate oxidizes hydrogen peroxide to oxygen gas, losing its purple color.",
+            reactantCoefficients: { [kmno4.id]: 2, [h2o2.id]: 5, [h2so4.id]: 3 },
+            products: [{ species: k2so4, coefficient: 1 }, { species: mnso4, coefficient: 2 }, { species: byID.get("O2"), coefficient: 5 }, { species: byID.get("H2O"), coefficient: 8 }]
+          };
+        }
+        const k2cr2o7 = findByCounts({ 19: 2, 24: 2, 8: 7 }), feso4 = findByCounts({ 26: 1, 16: 1, 8: 4 });
+        if (k2cr2o7 && feso4 && h2so4) {
+          const k2so4 = resolve("K2SO4"), cr2so43 = resolve("Cr2(SO4)3"), fe2so43 = resolve("Fe2(SO4)3");
+          return {
+            equation: `${k2cr2o7.formula} + 6 ${feso4.formula} + 7 ${h2so4.formula} → K₂SO₄ + Cr₂(SO₄)₃ + 3 Fe₂(SO₄)₃ + 7 H₂O`,
+            reactionType: "Redox Titration (Dichromate + Iron(II))",
+            conditions: "Acidic Aqueous",
+            notes: "Orange dichromate oxidizes iron(II) to iron(III) while reducing to green chromium(III) sulfate.",
+            reactantCoefficients: { [k2cr2o7.id]: 1, [feso4.id]: 6, [h2so4.id]: 7 },
+            products: [{ species: k2so4, coefficient: 1 }, { species: cr2so43, coefficient: 1 }, { species: fe2so43, coefficient: 3 }, { species: byID.get("H2O"), coefficient: 7 }]
+          };
+        }
+        const feoh2 = findByCounts({ 26: 1, 8: 2, 1: 2 }), o2 = findByCounts({ 8: 2 });
+        if (feoh2 && o2 && w) {
+          const feoh3 = resolve("Fe(OH)3");
+          return {
+            equation: `4 ${feoh2.formula} + ${o2.formula} + 2 ${w.formula} → 4 Fe(OH)₃↓`,
+            reactionType: "Air Oxidation (Hydroxide)",
+            conditions: "Aqueous / Air",
+            notes: "Pale-green iron(II) hydroxide rapidly oxidizes in air and water to reddish-brown iron(III) hydroxide.",
+            reactantCoefficients: { [feoh2.id]: 4, [o2.id]: 1, [w.id]: 2 },
+            products: [{ species: feoh3, coefficient: 4 }]
+          };
+        }
+        const cl2 = findByCounts({ 17: 2 }), so2 = findByCounts({ 16: 1, 8: 2 });
+        if (cl2 && so2 && w) {
+          return {
+            equation: `${cl2.formula} + ${so2.formula} + 2 ${w.formula} → H₂SO₄ + 2 HCl`,
+            reactionType: "Redox (Halogen + SO₂ in Water)",
+            conditions: "Aqueous",
+            notes: "Chlorine oxidizes sulfur dioxide in aqueous solution to sulfuric acid and hydrochloric acid.",
+            reactantCoefficients: { [cl2.id]: 1, [so2.id]: 1, [w.id]: 2 },
+            products: [{ species: byID.get("H2SO4"), coefficient: 1 }, { species: byID.get("HCl"), coefficient: 2 }]
           };
         }
       }
@@ -1834,8 +1958,8 @@
         }
       }
 
-      // 4. General Double Displacement
-      if (reactants.length === 2) {
+      // 4. General Double Displacement (never treat pure H2O as an ionic reactant)
+      if (reactants.length === 2 && !reactants.some(r => countsEqual(r.elementCounts, { 1: 2, 8: 1 }))) {
         const d1 = decomposeIonic(reactants[0]), d2 = decomposeIonic(reactants[1]);
         if (d1 && d2 && d1.cation.key !== d2.cation.key && d1.anion.key !== d2.anion.key) {
           const p1 = makeIonicSpecies(d1.cation, d2.anion);
@@ -2027,15 +2151,17 @@
         }
       }
 
-      // 10. Direct Binary Synthesis
+      // 10. Direct Binary Synthesis (exclude noble metals with O2)
       if (reactants.length === 2) {
         const [r1, r2] = reactants;
         const k1 = Object.keys(r1.elementCounts).map(Number), k2 = Object.keys(r2.elementCounts).map(Number);
         const reactiveNonmetals = new Set([1, 6, 7, 8, 9, 15, 16, 17, 35, 53]);
+        const nobleMetals = new Set([44, 45, 46, 47, 76, 77, 78, 79, 80]);
         if (k1.length === 1 && k2.length === 1 && k1[0] !== k2[0]) {
           const z1 = k1[0], z2 = k2[0], c1 = r1.elementCounts[z1], c2 = r2.elementCounts[z2];
+          const isNobleOxidation = (z1 === 8 && nobleMetals.has(z2)) || (z2 === 8 && nobleMetals.has(z1));
           const v1 = byZ.get(z1)?.val || 0, v2 = byZ.get(z2)?.val || 0;
-          if (v1 > 0 && v2 > 0 && (reactiveNonmetals.has(z1) || reactiveNonmetals.has(z2))) {
+          if (!isNobleOxidation && v1 > 0 && v2 > 0 && (reactiveNonmetals.has(z1) || reactiveNonmetals.has(z2))) {
             const gv = gcd(v1, v2), sub1 = v2 / gv, sub2 = v1 / gv;
             const pCounts = { [z1]: sub1, [z2]: sub2 };
             const pFormula = formatFormula(pCounts, byZ);
