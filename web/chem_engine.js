@@ -925,6 +925,27 @@
         histidine: ["C₆H₉N₃O₂", { 6: 6, 1: 9, 7: 3, 8: 2 }],
         phenylalanine: ["C₉H₁₁NO₂", { 6: 9, 1: 11, 7: 1, 8: 2 }],
         tryptophan: ["C₁₁H₁₂N₂O₂", { 6: 11, 1: 12, 7: 2, 8: 2 }],
+        dopamine: ["C₈H₁₁NO₂", { 6: 8, 1: 11, 7: 1, 8: 2 }],
+        serotonin: ["C₁₀H₁₂N₂O", { 6: 10, 1: 12, 7: 2, 8: 1 }],
+        ibuprofen: ["C₁₃H₁₈O₂", { 6: 13, 1: 18, 8: 2 }],
+        paracetamol: ["C₈H₉NO₂", { 6: 8, 1: 9, 7: 1, 8: 2 }],
+        acetaminophen: ["C₈H₉NO₂", { 6: 8, 1: 9, 7: 1, 8: 2 }],
+        nicotine: ["C₁₀H₁₄N₂", { 6: 10, 1: 14, 7: 2 }],
+        proline: ["C₅H₉NO₂", { 6: 5, 1: 9, 7: 1, 8: 2 }],
+        glutamine: ["C₅H₁₀N₂O₃", { 6: 5, 1: 10, 7: 2, 8: 3 }],
+        asparagine: ["C₄H₈N₂O₃", { 6: 4, 1: 8, 7: 2, 8: 3 }],
+        methionine: ["C₅H₁₁NO₂S", { 6: 5, 1: 11, 7: 1, 8: 2, 16: 1 }],
+        lysine: ["C₆H₁₄N₂O₂", { 6: 6, 1: 14, 7: 2, 8: 2 }],
+        arginine: ["C₆H₁₄N₄O₂", { 6: 6, 1: 14, 7: 4, 8: 2 }],
+        tyrosine: ["C₉H₁₁NO₃", { 6: 9, 1: 11, 7: 1, 8: 3 }],
+        threonine: ["C₄H₉NO₃", { 6: 4, 1: 9, 7: 1, 8: 3 }],
+        "dimethyl sulfoxide": ["C₂H₆OS", { 6: 2, 1: 6, 8: 1, 16: 1 }],
+        dmso: ["C₂H₆OS", { 6: 2, 1: 6, 8: 1, 16: 1 }],
+        dimethylformamide: ["C₃H₇NO", { 6: 3, 1: 7, 7: 1, 8: 1 }],
+        dmf: ["C₃H₇NO", { 6: 3, 1: 7, 7: 1, 8: 1 }],
+        ethylenediamine: ["C₂H₈N₂", { 6: 2, 1: 8, 7: 2 }],
+        catechol: ["C₆H₆O₂", { 6: 6, 1: 6, 8: 2 }],
+        hydroquinone: ["C₆H₆O₂", { 6: 6, 1: 6, 8: 2 }],
         formaldehyde: ["CH₂O", { 6: 1, 1: 2, 8: 1 }], acetaldehyde: ["C₂H₄O", { 6: 2, 1: 4, 8: 1 }],
         acetone: ["C₃H₆O", { 6: 3, 1: 6, 8: 1 }], "formic acid": ["HCOOH", { 6: 1, 1: 2, 8: 2 }],
         "acetic acid": ["CH₃COOH", { 6: 2, 1: 4, 8: 2 }], "propionic acid": ["C₃H₆O₂", { 6: 3, 1: 6, 8: 2 }],
@@ -1235,7 +1256,7 @@
       if (!reactants || !reactants.length) return null;
       const idSet = new Set(reactants.map(r => r.id));
 
-      // 0. Essential acid decomposition & alkene additions
+      // 0. Essential acid/salt/hydroxide decompositions & alkene additions
       if (reactants.length === 1 && idSet.has("H2CO3")) {
         return {
           equation: "H₂CO₃ → H₂O + CO₂↑",
@@ -1245,6 +1266,59 @@
           reactantCoefficients: { H2CO3: 1 },
           products: [{ species: byID.get("H2O"), coefficient: 1 }, { species: byID.get("CO2"), coefficient: 1 }]
         };
+      }
+      if (reactants.length === 1) {
+        const r0 = reactants[0];
+        if (countsEqual(r0.elementCounts, { 19: 1, 17: 1, 8: 3 })) {
+          return {
+            equation: "2 KClO₃ → 2 KCl + 3 O₂↑",
+            reactionType: "Thermal Decomposition",
+            conditions: "MnO₂ Catalyst, Heat (Δ)",
+            notes: "Potassium chlorate decomposes on heating to produce potassium chloride and oxygen gas.",
+            reactantCoefficients: { [r0.id]: 2 },
+            products: [{ species: resolve("KCl"), coefficient: 2 }, { species: byID.get("O2"), coefficient: 3 }]
+          };
+        }
+        if (countsEqual(r0.elementCounts, { 7: 2, 1: 8, 24: 2, 8: 7 })) {
+          return {
+            equation: "(NH₄)₂Cr₂O₇ → Cr₂O₃ + N₂↑ + 4 H₂O",
+            reactionType: "Thermal Decomposition (Volcano Reaction)",
+            conditions: "Ignition / Heat (Δ)",
+            notes: "Ammonium dichromate decomposes exothermically into green chromium(III) oxide, nitrogen gas, and steam.",
+            reactantCoefficients: { [r0.id]: 1 },
+            products: [{ species: resolve("Cr2O3"), coefficient: 1 }, { species: byID.get("N2"), coefficient: 1 }, { species: byID.get("H2O"), coefficient: 4 }]
+          };
+        }
+        if (countsEqual(r0.elementCounts, { 26: 1, 8: 3, 1: 3 })) {
+          return {
+            equation: "2 Fe(OH)₃ → Fe₂O₃ + 3 H₂O",
+            reactionType: "Thermal Decomposition",
+            conditions: "Heat (Δ)",
+            notes: "Iron(III) hydroxide dehydrates upon heating to form iron(III) oxide and water.",
+            reactantCoefficients: { [r0.id]: 2 },
+            products: [{ species: byID.get("Fe2O3"), coefficient: 1 }, { species: byID.get("H2O"), coefficient: 3 }]
+          };
+        }
+        if (countsEqual(r0.elementCounts, { 29: 1, 8: 2, 1: 2 })) {
+          return {
+            equation: "Cu(OH)₂ → CuO + H₂O",
+            reactionType: "Thermal Decomposition",
+            conditions: "Heat (Δ)",
+            notes: "Blue copper(II) hydroxide decomposes upon heating into black copper(II) oxide and water.",
+            reactantCoefficients: { [r0.id]: 1 },
+            products: [{ species: byID.get("CuO"), coefficient: 1 }, { species: byID.get("H2O"), coefficient: 1 }]
+          };
+        }
+        if (countsEqual(r0.elementCounts, { 7: 1, 1: 5, 6: 1, 8: 3 })) {
+          return {
+            equation: "NH₄HCO₃ → NH₃↑ + H₂O + CO₂↑",
+            reactionType: "Thermal Decomposition",
+            conditions: "Heat (> 60 °C)",
+            notes: "Ammonium bicarbonate decomposes completely into ammonia, water vapor, and carbon dioxide.",
+            reactantCoefficients: { [r0.id]: 1 },
+            products: [{ species: byID.get("NH3"), coefficient: 1 }, { species: byID.get("H2O"), coefficient: 1 }, { species: byID.get("CO2"), coefficient: 1 }]
+          };
+        }
       }
       if (reactants.length === 2 && idSet.has("C2H4") && idSet.has("Br2")) {
         const prod = resolve("1,2-dibromoethane");
@@ -1422,6 +1496,61 @@
           const baco3 = resolve("BaCO3");
           return mkOut(`${baoh2.formula} + ${hasCO2.formula} → BaCO₃↓ + H₂O`, "Precipitation / Acid–Base", "Aqueous", "Carbon dioxide turns barium hydroxide solution cloudy by precipitating barium carbonate.", { [baoh2.id]: 1, [hasCO2.id]: 1 }, [[baco3, 1], ["H2O", 1]]);
         }
+        if (cuElem && h2so4) {
+          return mkOut(`${cuElem.formula} + 2 ${h2so4.formula} → CuSO₄ + SO₂↑ + 2 H₂O`, "Redox (Oxidizing Acid)", "Conc. H₂SO₄, Heat (Δ)", "Copper reduces hot concentrated sulfuric acid to sulfur dioxide gas.", { [cuElem.id]: 1, [h2so4.id]: 2 }, [["CuSO4", 1], ["SO2", 1], ["H2O", 2]]);
+        }
+        const cElem = findByCounts({ 6: 1 });
+        if (cElem && h2so4) {
+          return mkOut(`${cElem.formula} + 2 ${h2so4.formula} → CO₂↑ + 2 SO₂↑ + 2 H₂O`, "Redox (Oxidizing Acid)", "Conc. H₂SO₄, Heat (Δ)", "Carbon is oxidized by hot concentrated sulfuric acid to carbon dioxide and sulfur dioxide.", { [cElem.id]: 1, [h2so4.id]: 2 }, [["CO2", 1], ["SO2", 2], ["H2O", 2]]);
+        }
+        if (cElem && hno3) {
+          return mkOut(`${cElem.formula} + 4 ${hno3.formula} → CO₂↑ + 4 NO₂↑ + 2 H₂O`, "Redox (Oxidizing Acid)", "Conc. HNO₃, Heat (Δ)", "Hot concentrated nitric acid oxidizes carbon to carbon dioxide and nitrogen dioxide.", { [cElem.id]: 1, [hno3.id]: 4 }, [["CO2", 1], ["NO2", 4], ["H2O", 2]]);
+        }
+        const sElem = findByCounts({ 16: 1 });
+        if (sElem && hno3) {
+          return mkOut(`${sElem.formula} + 6 ${hno3.formula} → H₂SO₄ + 6 NO₂↑ + 2 H₂O`, "Redox (Oxidizing Acid)", "Conc. HNO₃, Heat (Δ)", "Concentrated nitric acid oxidizes sulfur to sulfuric acid and brown NO₂ gas.", { [sElem.id]: 1, [hno3.id]: 6 }, [["H2SO4", 1], ["NO2", 6], ["H2O", 2]]);
+        }
+        const agElem = findByCounts({ 47: 1 });
+        if (agElem && hno3) {
+          return mkOut(`${agElem.formula} + 2 ${hno3.formula} → AgNO₃ + NO₂↑ + H₂O`, "Redox (Oxidizing Acid)", "Conc. HNO₃", "Silver dissolves in concentrated nitric acid to form silver nitrate, nitrogen dioxide, and water.", { [agElem.id]: 1, [hno3.id]: 2 }, [["AgNO3", 1], ["NO2", 1], ["H2O", 1]]);
+        }
+        const znElem = findByCounts({ 30: 1 });
+        if (znElem && hno3) {
+          const znno32 = resolve("Zn(NO3)2");
+          return mkOut(`${znElem.formula} + 4 ${hno3.formula} → Zn(NO₃)₂ + 2 NO₂↑ + 2 H₂O`, "Redox (Oxidizing Acid)", "Conc. HNO₃", "Zinc reacts with concentrated nitric acid to form zinc nitrate, nitrogen dioxide, and water.", { [znElem.id]: 1, [hno3.id]: 4 }, [[znno32, 1], ["NO2", 2], ["H2O", 2]]);
+        }
+        const na2sio3 = findByCounts({ 11: 2, 14: 1, 8: 3 });
+        if (na2sio3 && hasHCl) {
+          const h2sio3 = resolve("H2SiO3");
+          return mkOut(`${na2sio3.formula} + 2 ${hasHCl.formula} → 2 NaCl + H₂SiO₃↓`, "Double Displacement / Precipitation", "Aqueous", "Sodium silicate reacts with hydrochloric acid to precipitate gelatinous silicic acid.", { [na2sio3.id]: 1, [hasHCl.id]: 2 }, [["NaCl", 2], [h2sio3, 1]]);
+        }
+        if (na2o2 && hasHCl) {
+          return mkOut(`2 ${na2o2.formula} + 4 ${hasHCl.formula} → 4 NaCl + 2 H₂O + O₂↑`, "Peroxide + Acid (Redox)", "Room Temperature", "Sodium peroxide reacts with hydrochloric acid to form sodium chloride, water, and oxygen gas.", { [na2o2.id]: 2, [hasHCl.id]: 4 }, [["NaCl", 4], ["H2O", 2], ["O2", 1]]);
+        }
+        const caclo2 = findByCounts({ 20: 1, 17: 2, 8: 2 });
+        if (caclo2 && hasHCl) {
+          return mkOut(`${caclo2.formula} + 4 ${hasHCl.formula} → CaCl₂ + 2 Cl₂↑ + 2 H₂O`, "Comproportionation (Redox)", "Room Temperature", "Bleaching powder reacts with hydrochloric acid to release chlorine gas.", { [caclo2.id]: 1, [hasHCl.id]: 4 }, [["CaCl2", 1], ["Cl2", 2], ["H2O", 2]]);
+        }
+        const na2co3 = findByCounts({ 11: 2, 6: 1, 8: 3 });
+        const sio2 = findByCounts({ 14: 1, 8: 2 });
+        if (na2co3 && sio2) {
+          const na2sio3Prod = resolve("Na2SiO3");
+          return mkOut(`${na2co3.formula} + ${sio2.formula} → Na₂SiO₃ + CO₂↑`, "Silicate Glass Synthesis (High-Temp)", "High Heat (> 1000 °C)", "Silicon dioxide displaces carbon dioxide from molten sodium carbonate to form sodium silicate.", { [na2co3.id]: 1, [sio2.id]: 1 }, [[na2sio3Prod, 1], ["CO2", 1]]);
+        }
+        const caco3 = findByCounts({ 20: 1, 6: 1, 8: 3 });
+        if (caco3 && sio2) {
+          const casio3 = resolve("CaSiO3");
+          return mkOut(`${caco3.formula} + ${sio2.formula} → CaSiO₃ + CO₂↑`, "Silicate Slag / Glass Synthesis", "High Heat (> 1000 °C)", "Calcium carbonate reacts with silica at high temperature to form calcium silicate and carbon dioxide.", { [caco3.id]: 1, [sio2.id]: 1 }, [[casio3, 1], ["CO2", 1]]);
+        }
+        if (no2 && hasNaOH) {
+          const nano2 = resolve("NaNO2");
+          return mkOut(`2 ${no2.formula} + 2 ${hasNaOH.formula} → NaNO₃ + NaNO₂ + H₂O`, "Disproportionation (Redox)", "Aqueous", "Nitrogen dioxide disproportionates in sodium hydroxide solution to form sodium nitrate and sodium nitrite.", { [no2.id]: 2, [hasNaOH.id]: 2 }, [["NaNO3", 1], [nano2, 1], ["H2O", 1]]);
+        }
+        const siElem = findByCounts({ 14: 1 });
+        if (siElem && hasNaOH) {
+          const na2sio3Prod = resolve("Na2SiO3");
+          return mkOut(`${siElem.formula} + 2 ${hasNaOH.formula} + H₂O → Na₂SiO₃ + 2 H₂↑`, "Metalloid + Strong Base (Redox)", "Warm Aqueous NaOH", "Silicon dissolves in aqueous sodium hydroxide to form sodium silicate and hydrogen gas.", { [siElem.id]: 1, [hasNaOH.id]: 2 }, [[na2sio3Prod, 1], ["H2", 2]]);
+        }
         const alElem = findByCounts({ 13: 1 });
         if (alElem && hasNaOH) {
           const naalo2 = resolve("NaAlO2");
@@ -1440,6 +1569,18 @@
             notes: "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.",
             reactantCoefficients: { [alElem.id]: 2, [naoh.id]: 2, [w.id]: 2 },
             products: [{ species: naalo2, coefficient: 2 }, { species: byID.get("H2"), coefficient: 3 }]
+          };
+        }
+        const siElem = findByCounts({ 14: 1 });
+        if (siElem && naoh && w) {
+          const na2sio3Prod = resolve("Na2SiO3");
+          return {
+            equation: `${siElem.formula} + 2 ${naoh.formula} + ${w.formula} → Na₂SiO₃ + 2 H₂↑`,
+            reactionType: "Metalloid + Strong Base (Redox)",
+            conditions: "Warm Aqueous NaOH",
+            notes: "Silicon dissolves in aqueous sodium hydroxide to form sodium silicate and hydrogen gas.",
+            reactantCoefficients: { [siElem.id]: 1, [naoh.id]: 2, [w.id]: 1 },
+            products: [{ species: na2sio3Prod, coefficient: 1 }, { species: byID.get("H2"), coefficient: 2 }]
           };
         }
       }

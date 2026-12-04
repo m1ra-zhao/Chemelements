@@ -1993,6 +1993,26 @@ enum ReactionEngine {
             return match.outcome
         }
 
+        // Single-reactant thermal decompositions
+        if reactants.count == 1 {
+            let r0 = reactants[0]
+            if r0.elementCounts == [19: 1, 17: 1, 8: 3] {
+                return ReactionOutcome(equation: "2 KClO₃ → 2 KCl + 3 O₂↑", reactionType: "Thermal Decomposition", conditions: "MnO₂ Catalyst, Heat (Δ)", notes: "Potassium chlorate decomposes on heating to produce potassium chloride and oxygen gas.", reactantCoefficients: [r0.id: 2], products: [(s("KCl"), 2), (s("O2"), 3)])
+            }
+            if r0.elementCounts == [7: 2, 1: 8, 24: 2, 8: 7] {
+                return ReactionOutcome(equation: "(NH₄)₂Cr₂O₇ → Cr₂O₃ + N₂↑ + 4 H₂O", reactionType: "Thermal Decomposition (Volcano Reaction)", conditions: "Ignition / Heat (Δ)", notes: "Ammonium dichromate decomposes exothermically into green chromium(III) oxide, nitrogen gas, and steam.", reactantCoefficients: [r0.id: 1], products: [(s("Cr2O3"), 1), (s("N2"), 1), (s("H2O"), 4)])
+            }
+            if r0.elementCounts == [26: 1, 8: 3, 1: 3] {
+                return ReactionOutcome(equation: "2 Fe(OH)₃ → Fe₂O₃ + 3 H₂O", reactionType: "Thermal Decomposition", conditions: "Heat (Δ)", notes: "Iron(III) hydroxide dehydrates upon heating to form iron(III) oxide and water.", reactantCoefficients: [r0.id: 2], products: [(s("Fe2O3"), 1), (s("H2O"), 3)])
+            }
+            if r0.elementCounts == [29: 1, 8: 2, 1: 2] {
+                return ReactionOutcome(equation: "Cu(OH)₂ → CuO + H₂O", reactionType: "Thermal Decomposition", conditions: "Heat (Δ)", notes: "Blue copper(II) hydroxide decomposes upon heating into black copper(II) oxide and water.", reactantCoefficients: [r0.id: 1], products: [(s("CuO"), 1), (s("H2O"), 1)])
+            }
+            if r0.elementCounts == [7: 1, 1: 5, 6: 1, 8: 3] {
+                return ReactionOutcome(equation: "NH₄HCO₃ → NH₃↑ + H₂O + CO₂↑", reactionType: "Thermal Decomposition", conditions: "Heat (> 60 °C)", notes: "Ammonium bicarbonate decomposes completely into ammonia, water vapor, and carbon dioxide.", reactantCoefficients: [r0.id: 1], products: [(s("NH3"), 1), (s("H2O"), 1), (s("CO2"), 1)])
+            }
+        }
+
         // General hydrocarbon / alcohol complete combustion: CxHy(Oz) + O2 -> CO2 + H2O
         if reactants.count == 2, let o2Idx = reactants.firstIndex(where: { $0.id == "O2" }) {
             let fuel = reactants[1 - o2Idx]
@@ -2160,6 +2180,45 @@ enum ReactionEngine {
             if let baoh2 = findC([56: 1, 8: 2, 1: 2]), let co2 = hasCO2 {
                 return ReactionOutcome(equation: "\(baoh2.formula) + \(co2.formula) → BaCO₃↓ + H₂O", reactionType: "Precipitation / Acid–Base", conditions: "Aqueous", notes: "Carbon dioxide turns barium hydroxide solution cloudy by precipitating barium carbonate.", reactantCoefficients: [baoh2.id: 1, co2.id: 1], products: [(s("BaCO3"), 1), (s("H2O"), 1)])
             }
+            if let cu = findC([29: 1]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "\(cu.formula) + 2 \(h2so4.formula) → CuSO₄ + SO₂↑ + 2 H₂O", reactionType: "Redox (Oxidizing Acid)", conditions: "Conc. H₂SO₄, Heat (Δ)", notes: "Copper reduces hot concentrated sulfuric acid to sulfur dioxide gas.", reactantCoefficients: [cu.id: 1, h2so4.id: 2], products: [(s("CuSO4"), 1), (s("SO2"), 1), (s("H2O"), 2)])
+            }
+            if let c = findC([6: 1]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "\(c.formula) + 2 \(h2so4.formula) → CO₂↑ + 2 SO₂↑ + 2 H₂O", reactionType: "Redox (Oxidizing Acid)", conditions: "Conc. H₂SO₄, Heat (Δ)", notes: "Carbon is oxidized by hot concentrated sulfuric acid to carbon dioxide and sulfur dioxide.", reactantCoefficients: [c.id: 1, h2so4.id: 2], products: [(s("CO2"), 1), (s("SO2"), 2), (s("H2O"), 2)])
+            }
+            if let c = findC([6: 1]), let hno3 = findC([1: 1, 7: 1, 8: 3]) {
+                return ReactionOutcome(equation: "\(c.formula) + 4 \(hno3.formula) → CO₂↑ + 4 NO₂↑ + 2 H₂O", reactionType: "Redox (Oxidizing Acid)", conditions: "Conc. HNO₃, Heat (Δ)", notes: "Hot concentrated nitric acid oxidizes carbon to carbon dioxide and nitrogen dioxide.", reactantCoefficients: [c.id: 1, hno3.id: 4], products: [(s("CO2"), 1), (s("NO2"), 4), (s("H2O"), 2)])
+            }
+            if let sElem = findC([16: 1]), let hno3 = findC([1: 1, 7: 1, 8: 3]) {
+                return ReactionOutcome(equation: "\(sElem.formula) + 6 \(hno3.formula) → H₂SO₄ + 6 NO₂↑ + 2 H₂O", reactionType: "Redox (Oxidizing Acid)", conditions: "Conc. HNO₃, Heat (Δ)", notes: "Concentrated nitric acid oxidizes sulfur to sulfuric acid and brown NO₂ gas.", reactantCoefficients: [sElem.id: 1, hno3.id: 6], products: [(s("H2SO4"), 1), (s("NO2"), 6), (s("H2O"), 2)])
+            }
+            if let ag = findC([47: 1]), let hno3 = findC([1: 1, 7: 1, 8: 3]) {
+                return ReactionOutcome(equation: "\(ag.formula) + 2 \(hno3.formula) → AgNO₃ + NO₂↑ + H₂O", reactionType: "Redox (Oxidizing Acid)", conditions: "Conc. HNO₃", notes: "Silver dissolves in concentrated nitric acid to form silver nitrate, nitrogen dioxide, and water.", reactantCoefficients: [ag.id: 1, hno3.id: 2], products: [(s("AgNO3"), 1), (s("NO2"), 1), (s("H2O"), 1)])
+            }
+            if let zn = findC([30: 1]), let hno3 = findC([1: 1, 7: 1, 8: 3]) {
+                return ReactionOutcome(equation: "\(zn.formula) + 4 \(hno3.formula) → Zn(NO₃)₂ + 2 NO₂↑ + 2 H₂O", reactionType: "Redox (Oxidizing Acid)", conditions: "Conc. HNO₃", notes: "Zinc reacts with concentrated nitric acid to form zinc nitrate, nitrogen dioxide, and water.", reactantCoefficients: [zn.id: 1, hno3.id: 4], products: [(s("Zn(NO3)2"), 1), (s("NO2"), 2), (s("H2O"), 2)])
+            }
+            if let na2sio3 = findC([11: 2, 14: 1, 8: 3]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(na2sio3.formula) + 2 \(hcl.formula) → 2 NaCl + H₂SiO₃↓", reactionType: "Double Displacement / Precipitation", conditions: "Aqueous", notes: "Sodium silicate reacts with hydrochloric acid to precipitate gelatinous silicic acid.", reactantCoefficients: [na2sio3.id: 1, hcl.id: 2], products: [(s("NaCl"), 2), (s("H2SiO3"), 1)])
+            }
+            if let na2o2 = findC([11: 2, 8: 2]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "2 \(na2o2.formula) + 4 \(hcl.formula) → 4 NaCl + 2 H₂O + O₂↑", reactionType: "Peroxide + Acid (Redox)", conditions: "Room Temperature", notes: "Sodium peroxide reacts with hydrochloric acid to form sodium chloride, water, and oxygen gas.", reactantCoefficients: [na2o2.id: 2, hcl.id: 4], products: [(s("NaCl"), 4), (s("H2O"), 2), (s("O2"), 1)])
+            }
+            if let caclo2 = findC([20: 1, 17: 2, 8: 2]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(caclo2.formula) + 4 \(hcl.formula) → CaCl₂ + 2 Cl₂↑ + 2 H₂O", reactionType: "Comproportionation (Redox)", conditions: "Room Temperature", notes: "Bleaching powder reacts with hydrochloric acid to release chlorine gas.", reactantCoefficients: [caclo2.id: 1, hcl.id: 4], products: [(s("CaCl2"), 1), (s("Cl2"), 2), (s("H2O"), 2)])
+            }
+            if let na2co3 = findC([11: 2, 6: 1, 8: 3]), let sio2 = findC([14: 1, 8: 2]) {
+                return ReactionOutcome(equation: "\(na2co3.formula) + \(sio2.formula) → Na₂SiO₃ + CO₂↑", reactionType: "Silicate Glass Synthesis (High-Temp)", conditions: "High Heat (> 1000 °C)", notes: "Silicon dioxide displaces carbon dioxide from molten sodium carbonate to form sodium silicate.", reactantCoefficients: [na2co3.id: 1, sio2.id: 1], products: [(s("Na2SiO3"), 1), (s("CO2"), 1)])
+            }
+            if let caco3 = findC([20: 1, 6: 1, 8: 3]), let sio2 = findC([14: 1, 8: 2]) {
+                return ReactionOutcome(equation: "\(caco3.formula) + \(sio2.formula) → CaSiO₃ + CO₂↑", reactionType: "Silicate Slag / Glass Synthesis", conditions: "High Heat (> 1000 °C)", notes: "Calcium carbonate reacts with silica at high temperature to form calcium silicate and carbon dioxide.", reactantCoefficients: [caco3.id: 1, sio2.id: 1], products: [(s("CaSiO3"), 1), (s("CO2"), 1)])
+            }
+            if let no2 = findC([7: 1, 8: 2]), let naoh = hasNaOH {
+                return ReactionOutcome(equation: "2 \(no2.formula) + 2 \(naoh.formula) → NaNO₃ + NaNO₂ + H₂O", reactionType: "Disproportionation (Redox)", conditions: "Aqueous", notes: "Nitrogen dioxide disproportionates in sodium hydroxide solution to form sodium nitrate and sodium nitrite.", reactantCoefficients: [no2.id: 2, naoh.id: 2], products: [(s("NaNO3"), 1), (s("NaNO2"), 1), (s("H2O"), 1)])
+            }
+            if let si = findC([14: 1]), let naoh = hasNaOH {
+                return ReactionOutcome(equation: "\(si.formula) + 2 \(naoh.formula) + H₂O → Na₂SiO₃ + 2 H₂↑", reactionType: "Metalloid + Strong Base (Redox)", conditions: "Warm Aqueous NaOH", notes: "Silicon dissolves in aqueous sodium hydroxide to form sodium silicate and hydrogen gas.", reactantCoefficients: [si.id: 1, naoh.id: 2], products: [(s("Na2SiO3"), 1), (s("H2"), 2)])
+            }
             if let al = findC([13: 1]), let naoh = hasNaOH {
                 return ReactionOutcome(equation: "2 \(al.formula) + 2 \(naoh.formula) + 2 H₂O → 2 NaAlO₂ + 3 H₂↑", reactionType: "Amphoteric Metal + Strong Base", conditions: "Aqueous NaOH", notes: "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.", reactantCoefficients: [al.id: 2, naoh.id: 2], products: [(s("NaAlO2"), 2), (s("H2"), 3)])
             }
@@ -2168,6 +2227,9 @@ enum ReactionEngine {
             func findC(_ c: [Int: Int]) -> ChemicalSpecies? { reactants.first(where: { $0.elementCounts == c }) }
             if let al = findC([13: 1]), let naoh = findC([11: 1, 8: 1, 1: 1]), let w = findC([1: 2, 8: 1]) {
                 return ReactionOutcome(equation: "2 \(al.formula) + 2 \(naoh.formula) + 2 \(w.formula) → 2 NaAlO₂ + 3 H₂↑", reactionType: "Amphoteric Metal + Strong Base", conditions: "Aqueous NaOH", notes: "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.", reactantCoefficients: [al.id: 2, naoh.id: 2, w.id: 2], products: [(s("NaAlO2"), 2), (s("H2"), 3)])
+            }
+            if let si = findC([14: 1]), let naoh = findC([11: 1, 8: 1, 1: 1]), let w = findC([1: 2, 8: 1]) {
+                return ReactionOutcome(equation: "\(si.formula) + 2 \(naoh.formula) + \(w.formula) → Na₂SiO₃ + 2 H₂↑", reactionType: "Metalloid + Strong Base (Redox)", conditions: "Warm Aqueous NaOH", notes: "Silicon dissolves in aqueous sodium hydroxide to form sodium silicate and hydrogen gas.", reactantCoefficients: [si.id: 1, naoh.id: 2, w.id: 1], products: [(s("Na2SiO3"), 1), (s("H2"), 2)])
             }
         }
 
