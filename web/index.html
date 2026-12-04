@@ -55,7 +55,8 @@
             <input id="fcSearch" type="text" placeholder="Filter equations or constants (e.g. Gibbs, Planck, pH)..." />
           </div>
         </div>
-        <div class="split-2">
+        <div class="fc-tab-bar" id="fcTabBar"></div>
+        <div class="split-2" id="fcMainSplit">
           <div class="glass-panel panel-col">
             <div class="panel-head">
               <h2 class="panel-title">𝑓(x) Formulas</h2>
@@ -69,6 +70,18 @@
               <span class="badge-cyan" id="fcConstCount">12 physical constants</span>
             </div>
             <div class="scroll-list" id="fcConstantsList"></div>
+          </div>
+        </div>
+        <div class="glass-panel panel-col" id="fcDataTablePanel" style="display:none;flex:1;min-height:0;">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title" id="fcTableTitle">Table</h2>
+              <div id="fcTableSub" style="font:400 11.5px var(--font-sans);color:rgba(0,0,0,0.55);margin-top:2px;"></div>
+            </div>
+            <span class="badge-cyan" id="fcTableCount">0 entries</span>
+          </div>
+          <div class="fc-table-wrap">
+            <table class="fc-data-table" id="fcDataTable"></table>
           </div>
         </div>
       </div>
@@ -332,6 +345,7 @@
   </div>
 
   <script src="data.js"></script>
+  <script src="ib_tables.js"></script>
   <script src="chem_engine.js"></script>
   <script src="app.js"></script>
 </body>

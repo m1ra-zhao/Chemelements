@@ -265,8 +265,45 @@
     ["pico", "p", "10⁻¹²"], ["femto", "f", "10⁻¹⁵"]
   ];
 
+  let fcActiveTab = "formulasConstants";
+  function renderFCTabs() {
+    const bar = document.getElementById("fcTabBar");
+    if (!bar || !window.IB_DATA_TABS) return;
+    bar.innerHTML = window.IB_DATA_TABS.map(t =>
+      `<button type="button" class="fc-tab-pill${fcActiveTab === t.id ? " active" : ""}" data-fctab="${t.id}">${t.label}</button>`
+    ).join("");
+    bar.querySelectorAll("[data-fctab]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        fcActiveTab = btn.dataset.fctab;
+        renderFCTabs();
+        renderFormulasConstants();
+      });
+    });
+  }
+
   function renderFormulasConstants() {
     const q = document.getElementById("fcSearch").value.trim().toLowerCase();
+    const splitEl = document.getElementById("fcMainSplit");
+    const tablePanel = document.getElementById("fcDataTablePanel");
+    if (fcActiveTab !== "formulasConstants" && window.IB_DATA_TABLES && window.IB_DATA_TABLES[fcActiveTab]) {
+      const spec = window.IB_DATA_TABLES[fcActiveTab];
+      const rows = spec.rows.filter(r => !q || r.some(c => c.toLowerCase().includes(q)));
+      if (splitEl) splitEl.style.display = "none";
+      if (tablePanel) {
+        tablePanel.style.display = "flex";
+        document.getElementById("fcTableTitle").textContent = spec.title;
+        document.getElementById("fcTableSub").textContent = spec.subtitle;
+        document.getElementById("fcTableCount").textContent = `${rows.length} entries`;
+        document.getElementById("fcDataTable").innerHTML = `
+          <thead><tr>${spec.columns.map(c => `<th>${c}</th>`).join("")}</tr></thead>
+          <tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody>
+        `;
+      }
+      return;
+    }
+    if (splitEl) splitEl.style.display = "grid";
+    if (tablePanel) tablePanel.style.display = "none";
+
     const fList = FORMULAS.filter(f => !q || f.title.toLowerCase().includes(q) || f.cat.toLowerCase().includes(q) || f.copy.toLowerCase().includes(q));
     const cList = CONSTANTS.filter(([n, s, v]) => !q || n.toLowerCase().includes(q) || s.toLowerCase().includes(q) || v.toLowerCase().includes(q));
 
@@ -307,6 +344,7 @@
       </div>
     `;
   }
+  renderFCTabs();
   document.getElementById("fcSearch").addEventListener("input", renderFormulasConstants);
 
   // ---------- 4. 3D Molecule Renderer & Molecule Builder ----------

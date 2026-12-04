@@ -71,6 +71,7 @@ private func richChemText(_ raw: String, size: CGFloat, weight: Font.Weight = .s
 final class FormulasConstantsStore: ObservableObject {
     @Published var searchQuery: String = ""
     @Published var showSIMultipliers: Bool = true
+    @Published var selectedTab: DataBookletTab = .formulasConstants
 }
 
 // MARK: - Models (IB Chemistry Data Booklet 2025, Version 1.1)
@@ -335,17 +336,44 @@ struct FormulasConstantsView: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             headerAndSearchBar
 
-            HStack(alignment: .top, spacing: 16) {
-                formulasBlock
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                constantsBlock
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(DataBookletTab.allCases) { tab in
+                        let isSel = store.selectedTab == tab
+                        Button {
+                            store.selectedTab = tab
+                        } label: {
+                            Text(tab.rawValue)
+                                .font(graphik(11.5, weight: isSel ? .semibold : .medium))
+                                .foregroundStyle(isSel ? Color(red: 0.0, green: 0.42, blue: 0.68) : Color.black.opacity(0.68))
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 6)
+                                .contentShape(Capsule())
+                                .modifier(LiquidGlassTileModifier(tint: isSel ? Color.cyan.opacity(0.18) : Color.white.opacity(0.32), shape: Capsule(), interactive: true))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 2)
+                .padding(.vertical, 2)
             }
-            .frame(maxHeight: .infinity)
+
+            if let spec = IBDataTablesCatalog.spec(for: store.selectedTab) {
+                IBDataTableDetailView(spec: spec, searchQuery: store.searchQuery)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                HStack(alignment: .top, spacing: 16) {
+                    formulasBlock
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    constantsBlock
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .frame(maxHeight: .infinity)
+            }
         }
         .padding(.horizontal, 20)
         .padding(.top, 10)

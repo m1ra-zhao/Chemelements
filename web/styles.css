@@ -497,3 +497,48 @@ html, body {
 }
 .mb-edit-del:hover { background: rgba(217, 45, 32, 0.10); color: rgba(217, 45, 32, 1); }
 .mb-edit-del:active { transform: scale(0.92); }
+
+/* IB Data Booklet Tabs & Tables inside Formulas & Constants */
+.fc-tab-bar {
+  display: flex; align-items: center; gap: 6px; overflow-x: auto;
+  padding: 2px 2px 4px; flex-shrink: 0; scrollbar-width: none;
+}
+.fc-tab-bar::-webkit-scrollbar { display: none; }
+.fc-tab-pill {
+  border: none; border-radius: 999px; padding: 6px 12px; cursor: pointer;
+  white-space: nowrap; flex-shrink: 0;
+  font: 500 11.5px var(--font-sans); color: rgba(0,0,0,0.68);
+  background: rgba(255,255,255,0.48);
+  backdrop-filter: blur(14px) saturate(180%); -webkit-backdrop-filter: blur(14px) saturate(180%);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.045), 0 0 0 0.5px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.95);
+  transition: transform 0.12s ease, background 0.14s ease, color 0.14s ease;
+}
+.fc-tab-pill:hover { background: rgba(255,255,255,0.72); }
+.fc-tab-pill.active {
+  font-weight: 600; color: rgb(0, 107, 173);
+  background: rgba(0, 188, 224, 0.18);
+  box-shadow: 0 2px 8px rgba(0,160,210,0.14), 0 0 0 0.5px rgba(0,160,210,0.28), inset 0 1px 0 rgba(255,255,255,0.95);
+}
+.fc-table-wrap {
+  flex: 1; min-height: 0; overflow: auto; border-radius: 14px;
+  background: rgba(255,255,255,0.58);
+  border: 1px solid rgba(0,0,0,0.06);
+}
+.fc-data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.fc-data-table thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: rgba(242, 246, 251, 0.96);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  padding: 9px 14px; font-weight: 600; font-size: 11px; color: rgba(0,0,0,0.58);
+  border-bottom: 1px solid rgba(0,0,0,0.07); text-align: center;
+}
+.fc-data-table thead th:first-child { text-align: left; }
+.fc-data-table thead th:last-child { text-align: right; }
+.fc-data-table tbody td {
+  padding: 9px 14px; border-bottom: 1px solid rgba(0,0,0,0.045);
+  color: rgba(0,0,0,0.76); text-align: center; font-weight: 500;
+}
+.fc-data-table tbody tr:nth-child(even) { background: rgba(0,0,0,0.018); }
+.fc-data-table tbody td:first-child { text-align: left; font-weight: 600; color: rgba(0,0,0,0.88); }
+.fc-data-table tbody td:nth-child(2) { color: rgb(0, 107, 173); font-weight: 600; }
+.fc-data-table tbody td:last-child { text-align: right; }
