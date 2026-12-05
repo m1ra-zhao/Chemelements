@@ -850,6 +850,7 @@ enum ChemicalSpeciesCatalog {
 
         // Partial match on names/aliases only for longer descriptive phrases (>= 4 chars)
         if normalizedAlias.count >= 4,
+           trimmed.contains(where: { $0.isLetter }),
            let partial = combined.first(where: { species in
                species.name.lowercased().contains(trimmed.lowercased())
            }) {
@@ -900,69 +901,97 @@ enum ChemicalSpeciesCatalog {
             .replacingOccurrences(of: "–", with: "-")
     }
 
+    private static func stripIonCharge(_ s: String) -> String {
+        var t = s.replacingOccurrences(of: #"[⁰¹²³⁴⁵⁶⁷⁸⁹]*[⁺⁻]+$"#, with: "", options: .regularExpression)
+        t = t.replacingOccurrences(of: #"\^\d*[+-]$"#, with: "", options: .regularExpression)
+        t = t.replacingOccurrences(of: #"^([A-Z][a-z]?)[1-8][+-]$"#, with: "$1", options: .regularExpression)
+        t = t.replacingOccurrences(of: #"[+-]+$"#, with: "", options: .regularExpression)
+        return t
+    }
+
     static func parseFormulaCounts(_ raw: String) -> [Int: Int]? {
         let subMap: [Character: Character] = [
             "₀": "0", "₁": "1", "₂": "2", "₃": "3", "₄": "4",
             "₅": "5", "₆": "6", "₇": "7", "₈": "8", "₉": "9"
         ]
-        let cleaned = String(raw.map { subMap[$0] ?? $0 })
-            .replacingOccurrences(of: " ", with: "")
-            .replacingOccurrences(of: "-", with: "")
+        let pre = stripIonCharge(String(raw.map { subMap[$0] ?? $0 }).replacingOccurrences(of: " ", with: ""))
             .replacingOccurrences(of: "=", with: "")
             .replacingOccurrences(of: "≡", with: "")
             .replacingOccurrences(of: "#", with: "")
-            .replacingOccurrences(of: "·", with: "")
+            .replacingOccurrences(of: #"(?<=\S)-(?=\S)"#, with: "", options: .regularExpression)
 
-        guard !cleaned.isEmpty else { return nil }
+        guard !pre.isEmpty else { return nil }
+        let parts = pre.split(whereSeparator: { $0 == "·" || $0 == "." }).map(String.init).filter { !$0.isEmpty }
+        guard !parts.isEmpty else { return nil }
         let symbolToZ = Dictionary(uniqueKeysWithValues: ElementData.all.map { ($0.symbol, $0.atomicNumber) })
+        var total: [Int: Int] = [:]
 
-        let chars = Array(cleaned)
-        var index = 0
-
-        func parseGroup() -> [Int: Int]? {
-            var counts: [Int: Int] = [:]
-            while index < chars.count {
-                let c = chars[index]
-                if c == ")" || c == "]" {
-                    index += 1
-                    break
+        for (pi, rawPart) in parts.enumerated() {
+            var part = stripIonCharge(rawPart)
+            guard !part.isEmpty else { return nil }
+            var partMult = 1
+            if pi > 0 {
+                let digits = String(part.prefix(while: { $0.isNumber }))
+                if !digits.isEmpty, let m = Int(digits), part.count > digits.count {
+                    partMult = m
+                    part = String(part.dropFirst(digits.count))
                 }
-                if c == "(" || c == "[" {
+            }
+            let chars = Array(part)
+            var index = 0
+
+            func parseNumber() -> Int {
+                var numStr = ""
+                while index < chars.count && chars[index].isNumber {
+                    numStr.append(chars[index])
                     index += 1
-                    guard let inner = parseGroup() else { return nil }
-                    let mult = parseNumber()
-                    for (z, cnt) in inner {
-                        counts[z, default: 0] += cnt * mult
+                }
+                return Int(numStr) ?? 1
+            }
+
+            func parseGroup(_ expectClose: Character?) -> [Int: Int]? {
+                var counts: [Int: Int] = [:]
+                var closed = false
+                while index < chars.count {
+                    let c = chars[index]
+                    if c == ")" || c == "]" {
+                        guard let exp = expectClose, c == exp else { return nil }
+                        index += 1
+                        closed = true
+                        break
                     }
-                    continue
-                }
-                guard c.isUppercase else { return nil }
-                var sym = String(c)
-                index += 1
-                if index < chars.count && chars[index].isLowercase {
-                    sym.append(chars[index])
+                    if c == "(" || c == "[" {
+                        index += 1
+                        guard let inner = parseGroup(c == "(" ? ")" : "]") else { return nil }
+                        let mult = parseNumber()
+                        for (z, cnt) in inner {
+                            counts[z, default: 0] += cnt * mult
+                        }
+                        continue
+                    }
+                    guard c.isUppercase else { return nil }
+                    var sym = String(c)
                     index += 1
+                    if index < chars.count && chars[index].isLowercase {
+                        sym.append(chars[index])
+                        index += 1
+                    }
+                    guard let z = symbolToZ[sym] else { return nil }
+                    let count = parseNumber()
+                    counts[z, default: 0] += count
                 }
-                guard let z = symbolToZ[sym] else { return nil }
-                let count = parseNumber()
-                counts[z, default: 0] += count
+                if expectClose != nil && !closed { return nil }
+                return counts
             }
-            return counts
-        }
 
-        func parseNumber() -> Int {
-            var numStr = ""
-            while index < chars.count && chars[index].isNumber {
-                numStr.append(chars[index])
-                index += 1
+            guard let res = parseGroup(nil), index == chars.count, !res.isEmpty else {
+                return nil
             }
-            return Int(numStr) ?? 1
+            for (z, cnt) in res {
+                total[z, default: 0] += cnt * partMult
+            }
         }
-
-        guard let result = parseGroup(), index == chars.count, !result.isEmpty else {
-            return nil
-        }
-        return result
+        return total.isEmpty ? nil : total
     }
 
     static func formatFormula(from counts: [Int: Int]) -> String {

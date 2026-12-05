@@ -623,6 +623,33 @@
       ? `${mbMol.formula} • ${aCnt}A / ${bCnt}B${selText}`
       : "Empty Canvas";
     renderAtomEditBar();
+    const propsBar = document.getElementById("mbPropsBar");
+    if (propsBar) {
+      if (!aCnt) {
+        propsBar.innerHTML = `<span style="color:rgba(0,0,0,0.45)">Add or load a molecule to inspect molar mass, composition, hybridization &amp; polarity</span>`;
+      } else {
+        const info = Chem.analyzeMolecule(mbMol.atoms, mbMol.bonds);
+        if (info) {
+          const compStr = info.composition.map(c => `${c.sym} ${c.pct.toFixed(1)}%`).join(" · ");
+          const isoHtml = info.isomers.length
+            ? `<span style="opacity:0.4">|</span><span>Isomers:</span>` + info.isomers.map(iso => `<button type="button" class="mb-iso-btn" data-isoq="${iso.query}">${iso.name}</button>`).join("")
+            : "";
+          propsBar.innerHTML = `
+            <span class="mb-prop-chip">M = ${info.molarMass.toFixed(2)} g/mol</span>
+            <span>${compStr}</span>
+            <span class="mb-prop-chip">Hybrid: ${info.hybridization}</span>
+            <span class="mb-prop-chip">${info.polarity}</span>
+            ${isoHtml}
+          `;
+          propsBar.querySelectorAll("[data-isoq]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              mbSearchEl.value = btn.dataset.isoq;
+              loadBuilderMolecule(btn.dataset.isoq);
+            });
+          });
+        }
+      }
+    }
   }
   updateBuilderPill();
 
@@ -1728,11 +1755,254 @@
     requestAnimationFrame(loop);
   }
 
+
+  // ---------- 8. Interactive Formula Calculators ----------
+  function initQuickCalculators() {
+    const toggleBtn = document.getElementById("fcCalcToggleBtn");
+    const grid = document.getElementById("fcCalcGrid");
+    if (toggleBtn && grid) {
+      toggleBtn.addEventListener("click", () => {
+        const hidden = grid.style.display === "none";
+        grid.style.display = hidden ? "grid" : "none";
+        toggleBtn.textContent = hidden ? "Hide" : "Show";
+      });
+    }
+    const updateGas = () => {
+      const mode = document.getElementById("calcGasSolve")?.value || "P";
+      const P = parseFloat(document.getElementById("calcGasP")?.value);
+      const V = parseFloat(document.getElementById("calcGasV")?.value);
+      const n = parseFloat(document.getElementById("calcGasN")?.value);
+      const T = parseFloat(document.getElementById("calcGasT")?.value);
+      const R = 8.31446;
+      const out = document.getElementById("calcGasOut");
+      if (!out) return;
+      if (mode === "P" && V > 0) out.textContent = `P = ${((n * R * T) / V).toFixed(2)} kPa`;
+      else if (mode === "V" && P > 0) out.textContent = `V = ${((n * R * T) / P).toFixed(2)} L`;
+      else if (mode === "n" && T > 0) out.textContent = `n = ${((P * V) / (R * T)).toFixed(4)} mol`;
+      else if (mode === "T" && n > 0) out.textContent = `T = ${((P * V) / (n * R)).toFixed(2)} K`;
+      else out.textContent = "Check positive non-zero inputs";
+    };
+    ["calcGasSolve", "calcGasP", "calcGasV", "calcGasN", "calcGasT"].forEach(id => {
+      document.getElementById(id)?.addEventListener("input", updateGas);
+      document.getElementById(id)?.addEventListener("change", updateGas);
+    });
+
+    const updateGibbs = () => {
+      const H = parseFloat(document.getElementById("calcGibbsH")?.value) || 0;
+      const S = parseFloat(document.getElementById("calcGibbsS")?.value) || 0;
+      const T = parseFloat(document.getElementById("calcGibbsT")?.value) || 0;
+      const G = H - T * (S / 1000);
+      const out = document.getElementById("calcGibbsOut");
+      if (out) out.textContent = `ΔG = ${G.toFixed(2)} kJ/mol (${G < 0 ? "Spontaneous" : G > 0 ? "Non-spontaneous" : "Equilibrium"})`;
+    };
+    ["calcGibbsH", "calcGibbsS", "calcGibbsT"].forEach(id => document.getElementById(id)?.addEventListener("input", updateGibbs));
+
+    const updateDil = () => {
+      const c1 = parseFloat(document.getElementById("calcDilC1")?.value) || 0;
+      const v1 = parseFloat(document.getElementById("calcDilV1")?.value) || 0;
+      const v2 = parseFloat(document.getElementById("calcDilV2")?.value) || 0;
+      const out = document.getElementById("calcDilOut");
+      if (out) out.textContent = v2 > 0 ? `c₂ = ${((c1 * v1) / v2).toFixed(3)} M` : "V₂ must be > 0";
+    };
+    ["calcDilC1", "calcDilV1", "calcDilV2"].forEach(id => document.getElementById(id)?.addEventListener("input", updateDil));
+
+    const updatePh = () => {
+      const ph = parseFloat(document.getElementById("calcPhVal")?.value);
+      const out = document.getElementById("calcPhOut");
+      if (!out || Number.isNaN(ph)) return;
+      const hConc = Math.pow(10, -ph).toExponential(2);
+      out.textContent = `[H⁺] = ${hConc} M • pOH = ${(14 - ph).toFixed(2)}`;
+    };
+    document.getElementById("calcPhVal")?.addEventListener("input", updatePh);
+  }
+
+  // ---------- 9. Equation Balancer & Limiting Reagent ----------
+  function initBalancerAndTitration() {
+    const balCard = document.getElementById("rxBalancerCard");
+    const titCard = document.getElementById("rxTitrationCard");
+    document.getElementById("rxBalToggleBtn")?.addEventListener("click", () => {
+      if (balCard) balCard.style.display = balCard.style.display === "none" ? "flex" : "none";
+    });
+    document.getElementById("rxBalCloseBtn")?.addEventListener("click", () => { if (balCard) balCard.style.display = "none"; });
+    document.getElementById("rxTitToggleBtn")?.addEventListener("click", () => {
+      if (titCard) {
+        titCard.style.display = titCard.style.display === "none" ? "flex" : "none";
+        if (titCard.style.display !== "none") drawTitrationCurve();
+      }
+    });
+    document.getElementById("rxTitCloseBtn")?.addEventListener("click", () => { if (titCard) titCard.style.display = "none"; });
+
+    const runBalance = () => {
+      const eqStr = document.getElementById("rxBalInput")?.value || "";
+      const resEl = document.getElementById("rxBalResult");
+      const stoichEl = document.getElementById("rxStoichArea");
+      if (!resEl || !stoichEl) return;
+      const res = Chem.balanceEquation(eqStr);
+      if (!res.ok) {
+        resEl.style.color = "#c7381e";
+        resEl.textContent = res.error;
+        stoichEl.innerHTML = "";
+        return;
+      }
+      resEl.style.color = "#097bb0";
+      resEl.textContent = `✓ ${res.equation}`;
+      const calcMass = sp => {
+        let m = 0;
+        Object.entries(sp.elementCounts || {}).forEach(([z, cnt]) => { m += (BY_Z.get(Number(z))?.mass || 0) * cnt; });
+        return m || 1;
+      };
+      stoichEl.innerHTML = `
+        <div style="font:600 11.5px var(--font-sans);color:rgba(0,0,0,0.68);">Limiting Reagent &amp; Theoretical Yield (enter reactant mass in g):</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          ${res.reactants.map((r, i) => `<label style="font:600 11px var(--font-sans);">${r.species.formula} (g): <input class="stoich-mass" data-ridx="${i}" type="number" value="${(calcMass(r.species) * r.coeff).toFixed(1)}" step="any" style="width:66px;padding:3px 6px;border-radius:6px;border:1px solid rgba(0,0,0,0.16);" /></label>`).join("")}
+        </div>
+        <div id="rxStoichOut" style="font:500 11.5px var(--font-sans);color:rgba(0,0,0,0.8);"></div>
+      `;
+      const updateStoich = () => {
+        const inputs = [...stoichEl.querySelectorAll(".stoich-mass")];
+        if (!inputs.length) return;
+        const extents = inputs.map((inp, i) => {
+          const g = Math.max(0, parseFloat(inp.value) || 0);
+          const mol = g / calcMass(res.reactants[i].species);
+          return { idx: i, mol, extent: mol / res.reactants[i].coeff };
+        });
+        const minExt = extents.reduce((a, b) => (b.extent < a.extent ? b : a), extents[0]);
+        const limSp = res.reactants[minExt.idx].species.formula;
+        const yields = res.products.map(p => {
+          const pMol = minExt.extent * p.coeff;
+          const pG = pMol * calcMass(p.species);
+          return `${p.species.formula}: <strong>${pG.toFixed(2)} g</strong> (${pMol.toFixed(3)} mol)`;
+        }).join(" • ");
+        const out = document.getElementById("rxStoichOut");
+        if (out) out.innerHTML = `Limiting Reagent: <strong style="color:#097bb0;">${limSp}</strong> → Theoretical Yield: ${yields}`;
+      };
+      stoichEl.querySelectorAll(".stoich-mass").forEach(inp => inp.addEventListener("input", updateStoich));
+      updateStoich();
+    };
+    document.getElementById("rxBalRunBtn")?.addEventListener("click", runBalance);
+    document.getElementById("rxBalInput")?.addEventListener("keydown", e => { if (e.key === "Enter") runBalance(); });
+
+    const drawTitrationCurve = () => {
+      const canvas = document.getElementById("titrationCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const type = document.getElementById("titType")?.value || "weak";
+      const pka = parseFloat(document.getElementById("titPka")?.value) || 4.76;
+      const Ca = Math.max(0.001, parseFloat(document.getElementById("titCa")?.value) || 0.1);
+      const Va = Math.max(1, parseFloat(document.getElementById("titVa")?.value) || 25);
+      const Cb = Math.max(0.001, parseFloat(document.getElementById("titCb")?.value) || 0.1);
+      const Ka = Math.pow(10, -pka);
+      const Kw = 1e-14;
+      const Veq = (Ca * Va) / Cb;
+      const maxV = Math.max(Veq * 2, 10);
+
+      const calcPH = Vb => {
+        const Vtot = Va + Vb;
+        const na = Ca * Va, nb = Cb * Vb;
+        if (type === "strong") {
+          if (Math.abs(na - nb) < 1e-12) return 7.0;
+          if (na > nb) return -Math.log10((na - nb) / Vtot);
+          return 14 + Math.log10((nb - na) / Vtot);
+        }
+        // Weak acid + strong base exact cubic/charge balance approximation
+        if (Vb === 0) {
+          const hPlus = (-Ka + Math.sqrt(Ka * Ka + 4 * Ca * Ka)) / 2;
+          return -Math.log10(Math.max(1e-14, hPlus));
+        }
+        if (nb < na * 0.995) {
+          const ratio = nb / Math.max(1e-9, na - nb);
+          return pka + Math.log10(ratio);
+        }
+        if (Math.abs(nb - na) <= na * 0.005) {
+          const cSalt = na / Vtot;
+          const Kb = Kw / Ka;
+          const oh = Math.sqrt(Kb * cSalt);
+          return 14 + Math.log10(Math.max(1e-14, oh));
+        }
+        const excessOH = (nb - na) / Vtot;
+        return 14 + Math.log10(Math.max(1e-14, excessOH));
+      };
+
+      const padL = 34, padR = 14, padT = 14, padB = 24;
+      const pw = w - padL - padR, phH = h - padT - padB;
+      const toX = v => padL + (v / maxV) * pw;
+      const toY = ph => padT + (1 - Math.min(14, Math.max(0, ph)) / 14) * phH;
+
+      // Grid
+      ctx.strokeStyle = "rgba(0,0,0,0.08)"; ctx.lineWidth = 1;
+      [0, 7, 14].forEach(p => {
+        ctx.beginPath(); ctx.moveTo(padL, toY(p)); ctx.lineTo(w - padR, toY(p)); ctx.stroke();
+        ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.font = "600 9.5px var(--font-sans)"; ctx.fillText(String(p), 8, toY(p) + 3);
+      });
+
+      // Curve
+      ctx.strokeStyle = "#0d9ee0"; ctx.lineWidth = 2.4; ctx.beginPath();
+      for (let i = 0; i <= 140; i++) {
+        const v = (i / 140) * maxV;
+        const x = toX(v), y = toY(calcPH(v));
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Equivalence point marker
+      const eqPH = calcPH(Veq);
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath(); ctx.arc(toX(Veq), toY(eqPH), 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = "600 10px var(--font-sans)";
+      ctx.fillText(`Eq (${Veq.toFixed(1)} mL, pH ${eqPH.toFixed(2)})`, Math.min(w - 135, toX(Veq) + 6), toY(eqPH) - 6);
+
+      const infoEl = document.getElementById("titInfo");
+      if (infoEl) {
+        infoEl.innerHTML = `
+          <div><strong>Equivalence Vol:</strong> ${Veq.toFixed(2)} mL</div>
+          <div><strong>Equivalence pH:</strong> ${eqPH.toFixed(2)}</div>
+          <div><strong>Initial pH:</strong> ${calcPH(0).toFixed(2)}</div>
+          ${type === "weak" ? `<div><strong>Half-Eq (pH = pKa):</strong> ${(Veq / 2).toFixed(2)} mL (pH ${pka.toFixed(2)})</div>` : ""}
+        `;
+      }
+    };
+    ["titType", "titPka", "titCa", "titVa", "titCb"].forEach(id => {
+      document.getElementById(id)?.addEventListener("input", drawTitrationCurve);
+      document.getElementById(id)?.addEventListener("change", drawTitrationCurve);
+    });
+  }
+
+  // ---------- 10. IR Functional Group Matcher ----------
+  function initIRMatcher() {
+    const runIR = () => {
+      const q = document.getElementById("spIrInput")?.value.trim() || "";
+      const out = document.getElementById("spIrResults");
+      if (!out) return;
+      const sp = Chem.resolve(q);
+      if (!sp) {
+        out.innerHTML = `<span style="font-size:11.5px;color:#c7381e;">Unrecognized molecule: "${q}"</span>`;
+        return;
+      }
+      const peaks = Chem.matchIRPeaks(sp);
+      if (!peaks.length) {
+        out.innerHTML = `<span style="font-size:11.5px;color:rgba(0,0,0,0.55);">${sp.formula}: No organic IR functional-group bands detected</span>`;
+        return;
+      }
+      out.innerHTML = peaks.map(p =>
+        `<span class="ir-peak-pill"><span style="width:8px;height:8px;border-radius:50%;background:${p.color};"></span><span>${p.bond}</span><strong style="color:var(--accent);">${p.range}</strong><small style="color:rgba(0,0,0,0.5);">${p.intensity}</small></span>`
+      ).join("");
+    };
+    document.getElementById("spIrBtn")?.addEventListener("click", runIR);
+    document.getElementById("spIrInput")?.addEventListener("keydown", e => { if (e.key === "Enter") runIR(); });
+    runIR();
+  }
+
   // Init all sections
   renderPeriodicTable();
   renderFormulasConstants();
   renderAtomicUI();
   renderReactionsUI();
   renderSpectrumUI();
+  initQuickCalculators();
+  initBalancerAndTitration();
+  initIRMatcher();
   requestAnimationFrame(loop);
 })();

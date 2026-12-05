@@ -56,6 +56,51 @@
           </div>
         </div>
         <div class="fc-tab-bar" id="fcTabBar"></div>
+        <div class="glass-panel fc-calc-bar" id="fcCalcBar">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:12.5px;">⚗ Quick Interactive Calculators</strong>
+            <button class="glass-btn" id="fcCalcToggleBtn" style="padding:3px 9px;font-size:11px;">Hide</button>
+          </div>
+          <div class="fc-calc-grid" id="fcCalcGrid">
+            <div class="fc-calc-card">
+              <strong>Ideal Gas (PV = nRT)</strong>
+              <div class="fc-calc-row">
+                <span>Solve:</span>
+                <select id="calcGasSolve" style="width:46px;"><option value="P">P</option><option value="V">V</option><option value="n">n</option><option value="T">T</option></select>
+                <span>P(kPa)</span><input id="calcGasP" type="number" value="101.3" step="any" />
+                <span>V(L)</span><input id="calcGasV" type="number" value="22.4" step="any" />
+                <span>n(mol)</span><input id="calcGasN" type="number" value="1" step="any" />
+                <span>T(K)</span><input id="calcGasT" type="number" value="273.15" step="any" />
+              </div>
+              <div id="calcGasOut" style="color:#097bb0;font-weight:700;">P = 101.38 kPa</div>
+            </div>
+            <div class="fc-calc-card">
+              <strong>Gibbs Free Energy (ΔG = ΔH − TΔS)</strong>
+              <div class="fc-calc-row">
+                <span>ΔH(kJ)</span><input id="calcGibbsH" type="number" value="-92.2" step="any" />
+                <span>ΔS(J/K)</span><input id="calcGibbsS" type="number" value="-198.7" step="any" />
+                <span>T(K)</span><input id="calcGibbsT" type="number" value="298.15" step="any" />
+              </div>
+              <div id="calcGibbsOut" style="color:#097bb0;font-weight:700;">ΔG = −32.96 kJ/mol (Spontaneous)</div>
+            </div>
+            <div class="fc-calc-card">
+              <strong>Dilution (c₁V₁ = c₂V₂)</strong>
+              <div class="fc-calc-row">
+                <span>c₁(M)</span><input id="calcDilC1" type="number" value="2.0" step="any" />
+                <span>V₁(mL)</span><input id="calcDilV1" type="number" value="25" step="any" />
+                <span>V₂(mL)</span><input id="calcDilV2" type="number" value="100" step="any" />
+              </div>
+              <div id="calcDilOut" style="color:#097bb0;font-weight:700;">c₂ = 0.500 M</div>
+            </div>
+            <div class="fc-calc-card">
+              <strong>pH / [H⁺] / pOH (25 °C)</strong>
+              <div class="fc-calc-row">
+                <span>pH</span><input id="calcPhVal" type="number" value="7.0" step="0.1" min="0" max="14" />
+              </div>
+              <div id="calcPhOut" style="color:#097bb0;font-weight:700;">[H⁺] = 1.00×10⁻⁷ M • pOH = 7.00</div>
+            </div>
+          </div>
+        </div>
         <div class="split-2" id="fcMainSplit">
           <div class="glass-panel panel-col">
             <div class="panel-head">
@@ -186,6 +231,7 @@
               <button class="nav-tab" data-mbmode="cloud">Electron Cloud</button>
             </div>
           </div>
+          <div class="mb-props-bar" id="mbPropsBar"></div>
           <div class="viewport-3d">
             <canvas id="mbCanvas"></canvas>
             <div id="mbAtomEditBar" class="mb-atom-edit-bar" style="display:none;"></div>
@@ -233,10 +279,47 @@
               <option value="Cu+AgNO3">Cu + AgNO₃ (Displacement)</option>
               <option value="Cu+HCl">Cu + HCl (No Reaction)</option>
             </select>
+            <button class="glass-btn cyan" id="rxBalToggleBtn">⚖ Balancer</button>
+            <button class="glass-btn cyan" id="rxTitToggleBtn">📈 Titration</button>
             <button class="glass-btn danger" id="rxClearBtn">🗑</button>
           </div>
 
           <div class="rx-scroll">
+            <div class="glass-panel rx-box" id="rxBalancerCard" style="display:none;">
+              <div class="panel-head">
+                <strong style="font-size:13.5px;">⚖ Equation Balancer &amp; Limiting Reagent</strong>
+                <button class="glass-btn" id="rxBalCloseBtn" style="padding:3px 8px;font-size:11px;">✕</button>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <div class="search-box" style="flex:1;">
+                  <span>⚖</span>
+                  <input id="rxBalInput" type="text" value="Fe + O2 -> Fe2O3" placeholder="e.g. KMnO4 + HCl -> KCl + MnCl2 + Cl2 + H2O" />
+                </div>
+                <button class="glass-btn primary" id="rxBalRunBtn">Balance</button>
+              </div>
+              <div id="rxBalResult" style="margin-top:8px;font:600 13px var(--font-sans);color:#097bb0;"></div>
+              <div id="rxStoichArea" style="margin-top:8px;display:flex;flex-direction:column;gap:6px;"></div>
+            </div>
+
+            <div class="glass-panel rx-box" id="rxTitrationCard" style="display:none;">
+              <div class="panel-head">
+                <strong style="font-size:13.5px;">📈 Acid–Base Titration Curve Simulator</strong>
+                <button class="glass-btn" id="rxTitCloseBtn" style="padding:3px 8px;font-size:11px;">✕</button>
+              </div>
+              <div class="fc-calc-row" style="gap:8px;margin-bottom:8px;">
+                <label style="font:600 11px var(--font-sans);">Type:
+                  <select id="titType" style="width:125px;"><option value="strong">Strong Acid + Strong Base</option><option value="weak" selected>Weak Acid + Strong Base</option></select>
+                </label>
+                <label style="font:600 11px var(--font-sans);">pKa: <input id="titPka" type="number" value="4.76" step="0.1" style="width:54px;" /></label>
+                <label style="font:600 11px var(--font-sans);">[Acid] M: <input id="titCa" type="number" value="0.10" step="0.01" style="width:54px;" /></label>
+                <label style="font:600 11px var(--font-sans);">V(Acid) mL: <input id="titVa" type="number" value="25" step="1" style="width:50px;" /></label>
+                <label style="font:600 11px var(--font-sans);">[Base] M: <input id="titCb" type="number" value="0.10" step="0.01" style="width:54px;" /></label>
+              </div>
+              <div style="display:flex;gap:12px;align-items:center;">
+                <canvas id="titrationCanvas" width="460" height="190" style="background:rgba(255,255,255,0.75);border-radius:10px;max-width:100%;"></canvas>
+                <div id="titInfo" style="font:500 11.5px var(--font-sans);color:rgba(0,0,0,0.75);min-width:150px;"></div>
+              </div>
+            </div>
             <div class="glass-panel rx-box">
               <div class="panel-head">
                 <strong style="font-size:13.5px;">Reactants</strong>
@@ -313,6 +396,14 @@
             <div class="sp-ruler" id="spRuler"></div>
             <div id="spActiveSummary" style="font:600 13px var(--font-sans);"></div>
             <div id="spLinePills" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+            <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,0,0,0.08);">
+              <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
+                <strong style="font:700 12px var(--font-sans);">IR Functional Group Peak Matcher</strong>
+                <input id="spIrInput" type="text" value="acetic acid" placeholder="e.g. ethanol, acetone, acetonitrile" style="flex:1;padding:4px 8px;border-radius:8px;border:1px solid rgba(0,0,0,0.14);font:500 11.5px var(--font-sans);" />
+                <button class="glass-btn cyan" id="spIrBtn" style="padding:4px 10px;font-size:11px;">Match IR</button>
+              </div>
+              <div id="spIrResults" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+            </div>
           </div>
 
           <div class="glass-panel panel-col">
