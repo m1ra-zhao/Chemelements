@@ -386,7 +386,7 @@ enum IUPACParser {
         ]
         guard let (prefix, c1) = alkoxy.first(where: { s.hasPrefix($0.0) }) else { return nil }
         let rest = String(s.dropFirst(prefix.count))
-        guard let base = parseAliphaticOrganicIUPAC(rest),
+        guard let base = (rest == "benzene" ? parseAromaticIUPAC(rest) : parseAliphaticOrganicIUPAC(rest)),
               let c2 = base.elementCounts[6],
               let h2 = base.elementCounts[1] else { return nil }
         var counts = base.elementCounts
@@ -440,6 +440,10 @@ enum IUPACParser {
             ("benzenecarboxylicacid", [6: 7, 1: 6, 8: 2]),
             ("benzoicacid", [6: 7, 1: 6, 8: 2]),
             ("benzaldehyde", [6: 7, 1: 6, 8: 1]),
+            ("benzonitrile", [6: 7, 1: 5, 7: 1]),
+            ("benzamide", [6: 7, 1: 7, 7: 1, 8: 1]),
+            ("acetophenone", [6: 8, 1: 8, 8: 1]),
+            ("pyridine", [6: 5, 1: 5, 7: 1]),
             ("benzenesulfonicacid", [6: 6, 1: 6, 16: 1, 8: 3]),
             ("benzene", [6: 6, 1: 6]),
             ("toluene", [6: 7, 1: 8]),
@@ -460,8 +464,11 @@ enum IUPACParser {
         let subs: [(String, (Int) -> Void)] = [
             ("methyl", { m in counts[6, default: 0] += m; counts[1, default: 0] += 2 * m }),
             ("ethyl", { m in counts[6, default: 0] += 2 * m; counts[1, default: 0] += 4 * m }),
+            ("tertbutyl", { m in counts[6, default: 0] += 4 * m; counts[1, default: 0] += 8 * m }),
+            ("butyl", { m in counts[6, default: 0] += 4 * m; counts[1, default: 0] += 8 * m }),
             ("propyl", { m in counts[6, default: 0] += 3 * m; counts[1, default: 0] += 6 * m }),
             ("isopropyl", { m in counts[6, default: 0] += 3 * m; counts[1, default: 0] += 6 * m }),
+            ("ethoxy", { m in counts[6, default: 0] += 2 * m; counts[1, default: 0] += 4 * m; counts[8, default: 0] += m }),
             ("fluoro", { m in counts[9, default: 0] += m; counts[1, default: 0] -= m }),
             ("chloro", { m in counts[17, default: 0] += m; counts[1, default: 0] -= m }),
             ("bromo", { m in counts[35, default: 0] += m; counts[1, default: 0] -= m }),
@@ -510,6 +517,89 @@ enum IUPACParser {
         guard s.contains(where: { $0.isLetter }) else { return nil }
 
         let trivialAliphatics: [String: (String, [Int: Int])] = [
+            "propionaldehyde": ("C₃H₆O", [6:3,1:6,8:1]), "butyraldehyde": ("C₄H₈O", [6:4,1:8,8:1]),
+            "acrolein": ("C₃H₄O", [6:3,1:4,8:1]), "glyoxal": ("C₂H₂O₂", [6:2,1:2,8:2]),
+            "glutaraldehyde": ("C₅H₈O₂", [6:5,1:8,8:2]),
+            "caproic acid": ("C₆H₁₂O₂", [6:6,1:12,8:2]), "lauric acid": ("C₁₂H₂₄O₂", [6:12,1:24,8:2]),
+            "myristic acid": ("C₁₄H₂₈O₂", [6:14,1:28,8:2]), "palmitic acid": ("C₁₆H₃₂O₂", [6:16,1:32,8:2]),
+            "stearic acid": ("C₁₈H₃₆O₂", [6:18,1:36,8:2]), "oleic acid": ("C₁₈H₃₄O₂", [6:18,1:34,8:2]),
+            "linoleic acid": ("C₁₈H₃₂O₂", [6:18,1:32,8:2]), "malonic acid": ("C₃H₄O₄", [6:3,1:4,8:4]),
+            "succinic acid": ("C₄H₆O₄", [6:4,1:6,8:4]), "glutaric acid": ("C₅H₈O₄", [6:5,1:8,8:4]),
+            "adipic acid": ("C₆H₁₀O₄", [6:6,1:10,8:4]), "pimelic acid": ("C₇H₁₂O₄", [6:7,1:12,8:4]),
+            "suberic acid": ("C₈H₁₄O₄", [6:8,1:14,8:4]), "azelaic acid": ("C₉H₁₆O₄", [6:9,1:16,8:4]),
+            "sebacic acid": ("C₁₀H₁₈O₄", [6:10,1:18,8:4]), "maleic acid": ("C₄H₄O₄", [6:4,1:4,8:4]),
+            "fumaric acid": ("C₄H₄O₄", [6:4,1:4,8:4]), "malic acid": ("C₄H₆O₅", [6:4,1:6,8:5]),
+            "tartaric acid": ("C₄H₆O₆", [6:4,1:6,8:6]), "pyruvic acid": ("C₃H₄O₃", [6:3,1:4,8:3]),
+            "glycolic acid": ("C₂H₄O₃", [6:2,1:4,8:3]), "acrylic acid": ("C₃H₄O₂", [6:3,1:4,8:2]),
+            "methacrylic acid": ("C₄H₆O₂", [6:4,1:6,8:2]), "crotonic acid": ("C₄H₆O₂", [6:4,1:6,8:2]),
+            "sorbic acid": ("C₆H₈O₂", [6:6,1:8,8:2]), "vinyl chloride": ("C₂H₃Cl", [6:2,1:3,17:1]),
+            "allyl chloride": ("C₃H₅Cl", [6:3,1:5,17:1]), "dipropylamine": ("C₆H₁₅N", [6:6,1:15,7:1]),
+            "dibutylamine": ("C₈H₁₉N", [6:8,1:19,7:1]), "ethanolamine": ("C₂H₇NO", [6:2,1:7,7:1,8:1]),
+            "propionitrile": ("C₃H₅N", [6:3,1:5,7:1]), "butyronitrile": ("C₄H₇N", [6:4,1:7,7:1]),
+            "n-methylformamide": ("C₂H₅NO", [6:2,1:5,7:1,8:1]), "n,n-dimethylformamide": ("C₃H₇NO", [6:3,1:7,7:1,8:1]),
+            "n,n-dimethylacetamide": ("C₄H₉NO", [6:4,1:9,7:1,8:1]), "benzenethiol": ("C₆H₆S", [6:6,1:6,16:1]),
+            "thiophenol": ("C₆H₆S", [6:6,1:6,16:1]), "dimethyl sulfide": ("C₂H₆S", [6:2,1:6,16:1]),
+            "diethyl sulfide": ("C₄H₁₀S", [6:4,1:10,16:1]), "dimethyl sulfone": ("C₂H₆O₂S", [6:2,1:6,8:2,16:1]),
+            "isoamyl acetate": ("C₇H₁₄O₂", [6:7,1:14,8:2]), "methyl salicylate": ("C₈H₈O₃", [6:8,1:8,8:3]),
+            "vinyl acetate": ("C₄H₆O₂", [6:4,1:6,8:2]), "methyl acrylate": ("C₄H₆O₂", [6:4,1:6,8:2]),
+            "ethyl acrylate": ("C₅H₈O₂", [6:5,1:8,8:2]), "methyl methacrylate": ("C₅H₈O₂", [6:5,1:8,8:2]),
+            "dimethyl ether": ("C₂H₆O", [6:2,1:6,8:1]), "diethyl ether": ("C₄H₁₀O", [6:4,1:10,8:1]),
+            "dipropyl ether": ("C₆H₁₄O", [6:6,1:14,8:1]), "dibutyl ether": ("C₈H₁₈O", [6:8,1:18,8:1]),
+            "methyl tert-butyl ether": ("C₅H₁₂O", [6:5,1:12,8:1]), "propylene oxide": ("C₃H₆O", [6:3,1:6,8:1]),
+            "phenetole": ("C₈H₁₀O", [6:8,1:10,8:1]), "diphenyl ether": ("C₁₂H₁₀O", [6:12,1:10,8:1]),
+            "1,2-dimethoxyethane": ("C₄H₁₀O₂", [6:4,1:10,8:2]), "cyclohexanecarboxylic acid": ("C₇H₁₂O₂", [6:7,1:12,8:2]),
+            "cyclohexanecarbonitrile": ("C₇H₁₁N", [6:7,1:11,7:1]), "norbornane": ("C₇H₁₂", [6:7,1:12]),
+            "adamantane": ("C₁₀H₁₆", [6:10,1:16]), "decalin": ("C₁₀H₁₈", [6:10,1:18]),
+            "tetralin": ("C₁₀H₁₂", [6:10,1:12]), "indane": ("C₉H₁₀", [6:9,1:10]), "indene": ("C₉H₈", [6:9,1:8]),
+            "alpha-methylstyrene": ("C₉H₁₀", [6:9,1:10]), "fluorene": ("C₁₃H₁₀", [6:13,1:10]),
+            "acenaphthene": ("C₁₂H₁₀", [6:12,1:10]), "fluoranthene": ("C₁₆H₁₀", [6:16,1:10]),
+            "resorcinol": ("C₆H₆O₂", [6:6,1:6,8:2]), "pyrogallol": ("C₆H₆O₃", [6:6,1:6,8:3]),
+            "o-cresol": ("C₇H₈O", [6:7,1:8,8:1]), "m-cresol": ("C₇H₈O", [6:7,1:8,8:1]), "p-cresol": ("C₇H₈O", [6:7,1:8,8:1]),
+            "picric acid": ("C₆H₃N₃O₇", [6:6,1:3,7:3,8:7]), "1-naphthol": ("C₁₀H₈O", [6:10,1:8,8:1]),
+            "2-naphthol": ("C₁₀H₈O", [6:10,1:8,8:1]), "n-methylaniline": ("C₇H₉N", [6:7,1:9,7:1]),
+            "n,n-dimethylaniline": ("C₈H₁₁N", [6:8,1:11,7:1]), "diphenylamine": ("C₁₂H₁₁N", [6:12,1:11,7:1]),
+            "acetanilide": ("C₈H₉NO", [6:8,1:9,7:1,8:1]), "benzyl chloride": ("C₇H₇Cl", [6:7,1:7,17:1]),
+            "benzyl bromide": ("C₇H₇Br", [6:7,1:7,35:1]), "benzyl alcohol": ("C₇H₈O", [6:7,1:8,8:1]),
+            "2-phenylethanol": ("C₈H₁₀O", [6:8,1:10,8:1]), "1-phenylethanol": ("C₈H₁₀O", [6:8,1:10,8:1]),
+            "isophthalic acid": ("C₈H₆O₄", [6:8,1:6,8:4]), "gallic acid": ("C₇H₆O₅", [6:7,1:6,8:5]),
+            "cinnamic acid": ("C₉H₈O₂", [6:9,1:8,8:2]), "mandelic acid": ("C₈H₈O₃", [6:8,1:8,8:3]),
+            "phenylacetic acid": ("C₈H₈O₂", [6:8,1:8,8:2]), "syringaldehyde": ("C₉H₁₀O₄", [6:9,1:10,8:4]),
+            "isonicotinic acid": ("C₆H₅NO₂", [6:6,1:5,7:1,8:2]), "pyrazine": ("C₄H₄N₂", [6:4,1:4,7:2]),
+            "pyridazine": ("C₄H₄N₂", [6:4,1:4,7:2]), "1,3,5-triazine": ("C₃H₃N₃", [6:3,1:3,7:3]),
+            "2-methylfuran": ("C₅H₆O", [6:5,1:6,8:1]), "furfural": ("C₅H₄O₂", [6:5,1:4,8:2]),
+            "furfuryl alcohol": ("C₅H₆O₂", [6:5,1:6,8:2]), "pyrazole": ("C₃H₄N₂", [6:3,1:4,7:2]),
+            "oxazole": ("C₃H₃NO", [6:3,1:3,7:1,8:1]), "isoxazole": ("C₃H₃NO", [6:3,1:3,7:1,8:1]),
+            "thiazole": ("C₃H₃NS", [6:3,1:3,7:1,16:1]), "1,2,3-triazole": ("C₂H₃N₃", [6:2,1:3,7:3]),
+            "1,2,4-triazole": ("C₂H₃N₃", [6:2,1:3,7:3]), "isoindole": ("C₈H₇N", [6:8,1:7,7:1]),
+            "isoquinoline": ("C₉H₇N", [6:9,1:7,7:1]), "pteridine": ("C₆H₄N₄", [6:6,1:4,7:4]),
+            "benzimidazole": ("C₇H₆N₂", [6:7,1:6,7:2]), "benzofuran": ("C₈H₆O", [6:8,1:6,8:1]),
+            "benzothiophene": ("C₈H₆S", [6:8,1:6,16:1]), "benzothiazole": ("C₇H₅NS", [6:7,1:5,7:1,16:1]),
+            "benzoxazole": ("C₇H₅NO", [6:7,1:5,7:1,8:1]), "carbazole": ("C₁₂H₉N", [6:12,1:9,7:1]),
+            "acridine": ("C₁₃H₉N", [6:13,1:9,7:1]), "phenazine": ("C₁₂H₈N₂", [6:12,1:8,7:2]),
+            "phenothiazine": ("C₁₂H₉NS", [6:12,1:9,7:1,16:1]), "xanthene": ("C₁₃H₁₀O", [6:13,1:10,8:1]),
+            "coumarin": ("C₉H₆O₂", [6:9,1:6,8:2]), "chromone": ("C₉H₆O₂", [6:9,1:6,8:2]),
+            "flavone": ("C₁₅H₁₀O₂", [6:15,1:10,8:2]), "thiomorpholine": ("C₄H₉NS", [6:4,1:9,7:1,16:1]),
+            "tetrahydropyran": ("C₅H₁₀O", [6:5,1:10,8:1]), "mannose": ("C₆H₁₂O₆", [6:6,1:12,8:6]),
+            "xylose": ("C₅H₁₀O₅", [6:5,1:10,8:5]), "arabinose": ("C₅H₁₀O₅", [6:5,1:10,8:5]),
+            "trehalose": ("C₁₂H₂₂O₁₁", [6:12,1:22,8:11]), "cellobiose": ("C₁₂H₂₂O₁₁", [6:12,1:22,8:11]),
+            "adenosine": ("C₁₀H₁₃N₅O₄", [6:10,1:13,7:5,8:4]), "guanosine": ("C₁₀H₁₃N₅O₅", [6:10,1:13,7:5,8:5]),
+            "cytidine": ("C₉H₁₃N₃O₅", [6:9,1:13,7:3,8:5]), "uridine": ("C₉H₁₂N₂O₆", [6:9,1:12,7:2,8:6]),
+            "thymidine": ("C₁₀H₁₄N₂O₅", [6:10,1:14,7:2,8:5]), "inosine": ("C₁₀H₁₂N₄O₅", [6:10,1:12,7:4,8:5]),
+            "theobromine": ("C₇H₈N₄O₂", [6:7,1:8,7:4,8:2]), "theophylline": ("C₇H₈N₄O₂", [6:7,1:8,7:4,8:2]),
+            "naproxen": ("C₁₄H₁₄O₃", [6:14,1:14,8:3]), "diclofenac": ("C₁₄H₁₁Cl₂NO₂", [6:14,1:11,17:2,7:1,8:2]),
+            "indomethacin": ("C₁₉H₁₆ClNO₄", [6:19,1:16,17:1,7:1,8:4]), "celecoxib": ("C₁₇H₁₄F₃N₃O₂S", [6:17,1:14,9:3,7:3,8:2,16:1]),
+            "ketoprofen": ("C₁₆H₁₄O₃", [6:16,1:14,8:3]), "bupivacaine": ("C₁₈H₂₈N₂O", [6:18,1:28,7:2,8:1]),
+            "kaempferol": ("C₁₅H₁₀O₆", [6:15,1:10,8:6]), "catechin": ("C₁₅H₁₄O₆", [6:15,1:14,8:6]),
+            "epicatechin": ("C₁₅H₁₄O₆", [6:15,1:14,8:6]), "naringenin": ("C₁₅H₁₂O₅", [6:15,1:12,8:5]),
+            "thymol": ("C₁₀H₁₄O", [6:10,1:14,8:1]), "carvacrol": ("C₁₀H₁₄O", [6:10,1:14,8:1]),
+            "eugenol": ("C₁₀H₁₂O₂", [6:10,1:12,8:2]), "isoeugenol": ("C₁₀H₁₂O₂", [6:10,1:12,8:2]),
+            "alpha-pinene": ("C₁₀H₁₆", [6:10,1:16]), "beta-pinene": ("C₁₀H₁₆", [6:10,1:16]),
+            "myrcene": ("C₁₀H₁₆", [6:10,1:16]), "linalool": ("C₁₀H₁₈O", [6:10,1:18,8:1]),
+            "geraniol": ("C₁₀H₁₈O", [6:10,1:18,8:1]), "citral": ("C₁₀H₁₆O", [6:10,1:16,8:1]),
+            "citronellal": ("C₁₀H₁₈O", [6:10,1:18,8:1]), "squalene": ("C₃₀H₅₀", [6:30,1:50]),
+            "niacinamide": ("C₆H₆N₂O", [6:6,1:6,7:2,8:1]), "pantothenic acid": ("C₉H₁₇NO₅", [6:9,1:17,7:1,8:5]),
+            "pyridoxine": ("C₈H₁₁NO₃", [6:8,1:11,7:1,8:3]), "vitamin d3": ("C₂₇H₄₄O", [6:27,1:44,8:1]),
+            "cholecalciferol": ("C₂₇H₄₄O", [6:27,1:44,8:1]),
             "fluoroform": ("CHF₃", [6: 1, 1: 1, 9: 3]),
             "chloroform": ("CHCl₃", [6: 1, 1: 1, 17: 3]),
             "bromoform": ("CHBr₃", [6: 1, 1: 1, 35: 3]),
@@ -765,9 +855,14 @@ enum IUPACParser {
 
         // Capture any remaining locants for functional group or multiple bond (e.g. "propan-2-ol" or "1-propanol")
         var funcLocant: Int? = pendingLocants.first
-        if let infixRange = s.range(of: #"-\d+(,\d+)*-(ol|one|amine|en|yn)"#, options: .regularExpression) {
-            let matchStr = String(s[infixRange])
-            let digits = matchStr.dropFirst().prefix(while: { $0.isNumber })
+        var multiLocant: Int? = nil
+        if let enRange = s.range(of: #"-\d+(,\d+)*-(en|yn)"#, options: .regularExpression) {
+            let digits = String(s[enRange]).dropFirst().prefix(while: { $0.isNumber })
+            if let loc = Int(digits) { multiLocant = loc }
+        }
+        if let fnRange = s.range(of: #"-\d+(,\d+)*-(ol|one|amine)"#, options: .regularExpression) {
+            if !pendingLocants.isEmpty && multiLocant == nil { multiLocant = pendingLocants.first }
+            let digits = String(s[fnRange]).dropFirst().prefix(while: { $0.isNumber })
             if let loc = Int(digits) { funcLocant = loc }
         }
         s = s.replacingOccurrences(of: #"\b[n\d]+(,[n\d]+)*-"#, with: "", options: .regularExpression)
@@ -831,6 +926,7 @@ enum IUPACParser {
         case "amide": funcN = 1; funcO = 1; funcHDelta = -1
         case "thiol": funcS = 1
         case "nitrile": funcN = 1; funcHDelta = -3
+        case "dinitrile": funcN = 2; funcHDelta = -6
         case "oylchloride": funcO = 1; funcCl = 1; funcHDelta = -3
         case "oylbromide": funcO = 1; funcBr = 1; funcHDelta = -3
         default: return nil
@@ -867,6 +963,7 @@ enum IUPACParser {
                 alkylBranches: alkylBranches,
                 halogenBranches: halogenBranches,
                 funcLocant: funcLocant,
+                multiLocant: multiLocant,
                 isAcid: isAcid,
                 isAlcohol: isAlcohol,
                 isAldehyde: isAldehyde,
@@ -875,6 +972,7 @@ enum IUPACParser {
             )
         } : nil
 
+        let mgBuilder: (([Int]) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)]))? = Self.buildMolecularGraph(raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)) != nil ? { _ in Self.buildMolecularGraph(raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines))! } : customBuilder
         return ChemicalSpecies(
             id: "iupac_\(pretty)_\(s)",
             formula: pretty,
@@ -882,7 +980,7 @@ enum IUPACParser {
             chineseName: title,
             aliases: [raw.lowercased()],
             elementCounts: counts,
-            customBonds: customBuilder
+            customBonds: mgBuilder
         )
     }
 
@@ -929,6 +1027,7 @@ enum IUPACParser {
         alkylBranches: [(Int, Int?)],
         halogenBranches: [(Int, Int?)],
         funcLocant: Int?,
+        multiLocant: Int?,
         isAcid: Bool,
         isAlcohol: Bool,
         isAldehyde: Bool,
@@ -953,7 +1052,8 @@ enum IUPACParser {
 
         // Backbone carbons
         var backbone: [Int] = []
-        let multiBondStart = (funcLocant != nil && (funcLocant! >= 1 && funcLocant! < baseC)) ? funcLocant! - 1 : 0
+        let mLoc = multiLocant ?? funcLocant
+        let multiBondStart = (mLoc != nil && (mLoc! >= 1 && mLoc! < baseC)) ? mLoc! - 1 : 0
         for i in 0..<baseC {
             let c = addAtom(6)
             backbone.append(c)
@@ -981,9 +1081,14 @@ enum IUPACParser {
         } else if isAldehyde, let cTerm = backbone.last {
             let o = addAtom(8)
             addBond(cTerm, o, .double)
-        } else if isKetone, let target = targetCarbon(funcLocant, fallback: backbone[min(1, backbone.count - 1)]) {
-            let o = addAtom(8)
-            addBond(target, o, .double)
+        } else if isKetone {
+            let cand: Int? = (funcLocant != nil && funcLocant! >= 1 && funcLocant! <= backbone.count && (4 - (usedValence[backbone[funcLocant! - 1]] ?? 0)) >= 2)
+                ? backbone[funcLocant! - 1]
+                : (backbone.first(where: { (4 - (usedValence[$0] ?? 0)) >= 2 && $0 != backbone.first }) ?? backbone[min(1, backbone.count - 1)])
+            if let target = cand {
+                let o = addAtom(8)
+                addBond(target, o, .double)
+            }
         } else if isAlcohol, let cTerm = targetCarbon(funcLocant, fallback: backbone.last) {
             let o = addAtom(8); let h = addAtom(1)
             addBond(cTerm, o, .single)
@@ -1083,6 +1188,10 @@ enum IUPACParser {
 
     static func buildMolecularGraph(_ key: String) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)])? {
         let specs: [String: ([Int], [(Int, Int, Int)])] = [
+            "glyoxal": ([6,6,8,8], [(0,1,1),(0,2,2),(1,3,2)]),
+            "propanedinitrile": ([7,6,6,6,7], [(0,1,3),(1,2,1),(2,3,1),(3,4,3)]),
+            "butanedinitrile": ([7,6,6,6,6,7], [(0,1,3),(1,2,1),(2,3,1),(3,4,1),(4,5,3)]),
+            "thiamine": ([6,7,6,7,6,6,7,6,6,7,6,16,6,6,6,6,6,8], [(0,1,2),(1,2,1),(2,3,2),(3,4,1),(4,5,2),(5,0,1),(2,6,1),(4,7,1),(5,8,1),(8,9,1),(9,10,2),(10,11,1),(11,12,1),(12,13,2),(13,9,1),(13,14,1),(12,15,1),(15,16,1),(16,17,1)]),
             "formic acid": ([6,8,8], [(0,1,2),(0,2,1)]),
             "caffeine": ([7,6,7,6,6,6,7,6,7,8,8,6,6,6], [(0,1,1),(1,2,1),(2,3,1),(3,4,2),(4,5,1),(5,0,1),(4,6,1),(6,7,1),(7,8,2),(8,3,1),(1,9,2),(5,10,2),(0,11,1),(2,12,1),(6,13,1)]),
             "naphthalene": ([6,6,6,6,6,6,6,6,6,6], [(0,1,2),(1,2,1),(2,3,2),(3,4,1),(4,5,2),(5,0,1),(4,6,1),(6,7,2),(7,8,1),(8,9,2),(9,3,1)]),

@@ -165,58 +165,72 @@
       const bonds = [];
       const used = new Array(atoms.length).fill(0);
       const cap = i => typicalValence(atoms[i]);
-      for (let k = 1; k < cIdx.length; k++) {
-        bonds.push([cIdx[k - 1], cIdx[k], 1]);
-        used[cIdx[k - 1]]++; used[cIdx[k]]++;
-      }
-      const midHeavy = [];
       const term = [];
+      const skeleton = [];
+      const chalcogens = [];
       atoms.forEach((z, i) => {
-        if (z === 6) return;
-        if (z === 1 || HALOGENS.has(z)) term.push(i); else midHeavy.push(i);
+        if (z === 1 || HALOGENS.has(z)) term.push(i);
+        else if (z === 8 || z === 16 || z === 34 || z === 52) chalcogens.push(i);
+        else skeleton.push(i);
       });
-      midHeavy.forEach(m => {
-        const orderC = atoms[m] === 8 ? [...cIdx].reverse() : cIdx;
-        const host = orderC.find(c => used[c] < cap(c)) ?? cIdx[0];
-        bonds.push([host, m, 1]);
-        used[host]++; used[m]++;
+      const heavy = [...skeleton, ...chalcogens];
+      const placedHeavy = [];
+      if (skeleton.length > 0) {
+        placedHeavy.push(skeleton[0]);
+        for (let k = 1; k < skeleton.length; k++) {
+          bonds.push([skeleton[k - 1], skeleton[k], 1]);
+          used[skeleton[k - 1]]++; used[skeleton[k]]++;
+          placedHeavy.push(skeleton[k]);
+        }
+      }
+      chalcogens.forEach(ch => {
+        if (placedHeavy.length === 0) {
+          placedHeavy.push(ch);
+        } else {
+          const rev = [...placedHeavy].reverse();
+          const host = rev.find(h => atoms[h] === 6 && cap(h) - used[h] >= 2)
+            ?? rev.find(h => atoms[h] === 6 && cap(h) - used[h] >= 1)
+            ?? rev.find(h => cap(h) - used[h] >= 2 && skeleton.includes(h))
+            ?? rev.find(h => cap(h) - used[h] >= 1 && skeleton.includes(h))
+            ?? rev.find(h => cap(h) - used[h] >= 1)
+            ?? placedHeavy[placedHeavy.length - 1];
+          bonds.push([host, ch, 1]);
+          used[host]++; used[ch]++;
+          placedHeavy.push(ch);
+        }
       });
-      // Reserve one carbonyl O (if O >= 2 or unsaturated H) so C=O forms naturally in acids/amino acids/ketones
-      const oHeavy = midHeavy.filter(m => atoms[m] === 8);
-      const carbonylO = oHeavy.length >= 2 ? oHeavy[oHeavy.length - 1] : null;
-      const termHosts = [...midHeavy.filter(m => m !== carbonylO), ...cIdx, ...(carbonylO !== null ? [carbonylO] : [])];
+      // First promote unsaturated bonds (C=O, C=N/C#N, C=C/C#C) BEFORE attaching terminal H/halogens
+      let curRem = heavy.reduce((s, h) => s + Math.max(0, cap(h) - used[h]), 0);
+      let safety = 0;
+      while (curRem - term.length >= 2 && safety < 40) {
+        safety++;
+        let bestBi = -1, bestPrio = -1;
+        for (let bi = 0; bi < bonds.length; bi++) {
+          const [u, v, ord] = bonds[bi];
+          if (ord >= 3) continue;
+          if (cap(u) - used[u] < 1 || cap(v) - used[v] < 1) continue;
+          const zu = atoms[u], zv = atoms[v];
+          let prio = 10;
+          if ((zu === 6 && zv === 8) || (zu === 8 && zv === 6)) prio = 100;
+          else if ((zu === 6 && zv === 7) || (zu === 7 && zv === 6)) prio = 80;
+          else if (zu === 6 && zv === 6) prio = 60;
+          if (ord === 1) prio += 15;
+          if (prio > bestPrio) { bestPrio = prio; bestBi = bi; }
+        }
+        if (bestBi < 0) break;
+        const [u, v] = bonds[bestBi];
+        bonds[bestBi][2]++;
+        used[u]++; used[v]++;
+        curRem -= 2;
+      }
+      // Then attach monovalent terminal atoms (H, F, Cl, Br, I) strictly respecting remaining valence
       term.forEach(t => {
-        const host = termHosts.find(h => used[h] < cap(h)) ?? cIdx[0];
+        const host = heavy.find(h => used[h] < cap(h) && atoms[h] === 6)
+          ?? heavy.find(h => used[h] < cap(h))
+          ?? heavy[0];
         bonds.push([host, t, 1]);
         used[host]++; used[t]++;
       });
-      // Promote unsaturated C-O -> C=O, then C-N, then C-C
-      for (let bi = 0; bi < bonds.length; bi++) {
-        const [u, v, ord] = bonds[bi];
-        if (ord >= 2) continue;
-        const zu = atoms[u], zv = atoms[v];
-        if ((zu === 6 && zv === 8) || (zu === 8 && zv === 6)) {
-          if (used[u] < cap(u) && used[v] < cap(v)) {
-            bonds[bi][2] = 2;
-            used[u]++; used[v]++;
-          }
-        }
-      }
-      for (let bi = 0; bi < bonds.length; bi++) {
-        const [u, v, ord] = bonds[bi];
-        const zu = atoms[u], zv = atoms[v];
-        if ((zu === 6 && zv === 7) || (zu === 7 && zv === 6)) {
-          const add = Math.min(3 - ord, cap(u) - used[u], cap(v) - used[v]);
-          if (add > 0) { bonds[bi][2] += add; used[u] += add; used[v] += add; }
-        }
-      }
-      for (let bi = 0; bi < bonds.length; bi++) {
-        const [u, v, ord] = bonds[bi];
-        if (atoms[u] === 6 && atoms[v] === 6) {
-          const add = Math.min(3 - ord, cap(u) - used[u], cap(v) - used[v]);
-          if (add > 0) { bonds[bi][2] += add; used[u] += add; used[v] += add; }
-        }
-      }
       return { atoms, bonds };
     }
 
@@ -657,6 +671,10 @@
 
     function buildMolecularGraph(key) {
       const specs = {
+        glyoxal: [[6,6,8,8], [[0,1,1],[0,2,2],[1,3,2]]],
+        propanedinitrile: [[7,6,6,6,7], [[0,1,3],[1,2,1],[2,3,1],[3,4,3]]],
+        butanedinitrile: [[7,6,6,6,6,7], [[0,1,3],[1,2,1],[2,3,1],[3,4,1],[4,5,3]]],
+        thiamine: [[6,7,6,7,6,6,7,6,6,7,6,16,6,6,6,6,6,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[2,6,1],[4,7,1],[5,8,1],[8,9,1],[9,10,2],[10,11,1],[11,12,1],[12,13,2],[13,9,1],[13,14,1],[12,15,1],[15,16,1],[16,17,1]]],
         "formic acid": [[6,8,8], [[0,1,2],[0,2,1]]],
         caffeine: [[7,6,7,6,6,6,7,6,7,8,8,6,6,6], [[0,1,1],[1,2,1],[2,3,1],[3,4,2],[4,5,1],[5,0,1],[4,6,1],[6,7,1],[7,8,2],[8,3,1],[1,9,2],[5,10,2],[0,11,1],[2,12,1],[6,13,1]]],
         naphthalene: [[6,6,6,6,6,6,6,6,6,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[4,6,1],[6,7,2],[7,8,1],[8,9,2],[9,3,1]]],
@@ -782,13 +800,14 @@
     }
 
     function buildAliphaticGraph(opts) {
-      const { baseC, dblBonds, trpBonds, alkylBranches, halogenBranches, funcLocant, isAcid, isAlcohol, isAldehyde, isKetone, isAmine } = opts;
+      const { baseC, dblBonds, trpBonds, alkylBranches, halogenBranches, funcLocant, multiLocant, isAcid, isAlcohol, isAldehyde, isKetone, isAmine } = opts;
       const atoms = [], bonds = [], used = {};
       const addAtom = z => { const i = atoms.length; atoms.push(z); used[i] = 0; return i; };
       const addBond = (u, v, ord) => { bonds.push([u, v, ord]); used[u] = (used[u] || 0) + ord; used[v] = (used[v] || 0) + ord; };
 
       const backbone = [];
-      const multiStart = (funcLocant && funcLocant >= 1 && funcLocant < baseC) ? funcLocant - 1 : 0;
+      const mLoc = multiLocant ?? funcLocant;
+      const multiStart = (mLoc && mLoc >= 1 && mLoc < baseC) ? mLoc - 1 : 0;
       for (let i = 0; i < baseC; i++) {
         const c = addAtom(6);
         backbone.push(c);
@@ -812,8 +831,10 @@
       } else if (isAldehyde && backbone.length) {
         const o = addAtom(8); addBond(backbone[backbone.length - 1], o, 2);
       } else if (isKetone && backbone.length) {
-        const t = targetCarbon(funcLocant, backbone[Math.min(1, backbone.length - 1)]);
-        if (t !== undefined) { const o = addAtom(8); addBond(t, o, 2); }
+        const cand = (funcLocant && funcLocant >= 1 && funcLocant <= backbone.length && (4 - (used[backbone[funcLocant - 1]] || 0)) >= 2)
+          ? backbone[funcLocant - 1]
+          : (backbone.find(c => (4 - (used[c] || 0)) >= 2 && c !== backbone[0]) ?? backbone[Math.min(1, backbone.length - 1)]);
+        if (cand !== undefined) { const o = addAtom(8); addBond(cand, o, 2); }
       } else if (isAlcohol && backbone.length) {
         const t = targetCarbon(funcLocant, backbone[backbone.length - 1]);
         if (t !== undefined) { const o = addAtom(8), h = addAtom(1); addBond(t, o, 1); addBond(o, h, 1); }
@@ -994,6 +1015,26 @@
         }
       }
 
+      // 4b. Alkoxyalkanes / Ethers ("methoxyethane", "ethoxybenzene", "1-propoxypropane")
+      {
+        let es = trimmed.replace(/\b\d+(,\d+)*-/g, "").replace(/[-\s]/g, "");
+        const alkoxys = [["methoxy", 1], ["ethoxy", 2], ["propoxy", 3], ["butoxy", 4], ["pentoxy", 5], ["hexoxy", 6]];
+        const hit = alkoxys.find(([p]) => es.startsWith(p));
+        if (hit) {
+          const rest = es.slice(hit[0].length);
+          const base = parseIUPAC(rest);
+          if (base && base.elementCounts && base.elementCounts[6] && base.elementCounts[1]) {
+            const counts = { ...base.elementCounts };
+            counts[6] += hit[1];
+            counts[1] += 2 * hit[1];
+            counts[8] = (counts[8] || 0) + 1;
+            const pretty = formatFormula(counts, byZ);
+            const title = raw.trim().replace(/\b\w/g, m => m.toUpperCase());
+            return materializeSpecies({ id: `iupac_${pretty}`, formula: pretty, name: title, sub: "", aliases: [trimmed], elementCounts: counts });
+          }
+        }
+      }
+
       // 5. Aromatic IUPAC
       const polyArom = {
         naphthalene: ["C₁₀H₈", { 6: 10, 1: 8 }], anthracene: ["C₁₄H₁₀", { 6: 14, 1: 10 }],
@@ -1018,7 +1059,9 @@
         let s = trimmed.replace(/\b\d+(,\d+)*-/g, "").replace(/-\d+(,\d+)*-/g, "").replace(/[-\s]/g, "");
         const cores = [
           ["benzenecarboxylicacid", { 6: 7, 1: 6, 8: 2 }], ["benzoicacid", { 6: 7, 1: 6, 8: 2 }],
-          ["benzaldehyde", { 6: 7, 1: 6, 8: 1 }], ["benzene", { 6: 6, 1: 6 }],
+          ["benzaldehyde", { 6: 7, 1: 6, 8: 1 }], ["benzonitrile", { 6: 7, 1: 5, 7: 1 }],
+          ["benzamide", { 6: 7, 1: 7, 7: 1, 8: 1 }], ["acetophenone", { 6: 8, 1: 8, 8: 1 }],
+          ["pyridine", { 6: 5, 1: 5, 7: 1 }], ["benzene", { 6: 6, 1: 6 }],
           ["toluene", { 6: 7, 1: 8 }], ["phenol", { 6: 6, 1: 6, 8: 1 }],
           ["aniline", { 6: 6, 1: 7, 7: 1 }], ["styrene", { 6: 8, 1: 8 }], ["anisole", { 6: 7, 1: 8, 8: 1 }]
         ];
@@ -1028,6 +1071,10 @@
           const counts = { ...core[1] };
           const mults = [["hexa", 6], ["penta", 5], ["tetra", 4], ["tri", 3], ["di", 2]];
           const subs = [
+            ["tertbutyl", m => { counts[6] = (counts[6] || 0) + 4 * m; counts[1] = (counts[1] || 0) + 8 * m; }],
+            ["isopropyl", m => { counts[6] = (counts[6] || 0) + 3 * m; counts[1] = (counts[1] || 0) + 6 * m; }],
+            ["propyl", m => { counts[6] = (counts[6] || 0) + 3 * m; counts[1] = (counts[1] || 0) + 6 * m; }],
+            ["butyl", m => { counts[6] = (counts[6] || 0) + 4 * m; counts[1] = (counts[1] || 0) + 8 * m; }],
             ["methyl", m => { counts[6] = (counts[6] || 0) + m; counts[1] = (counts[1] || 0) + 2 * m; }],
             ["ethyl", m => { counts[6] = (counts[6] || 0) + 2 * m; counts[1] = (counts[1] || 0) + 4 * m; }],
             ["fluoro", m => { counts[9] = (counts[9] || 0) + m; counts[1] = (counts[1] || 0) - m; }],
@@ -1037,6 +1084,7 @@
             ["hydroxy", m => { counts[8] = (counts[8] || 0) + m; }],
             ["amino", m => { counts[7] = (counts[7] || 0) + m; counts[1] = (counts[1] || 0) + m; }],
             ["nitro", m => { counts[7] = (counts[7] || 0) + m; counts[8] = (counts[8] || 0) + 2 * m; counts[1] = (counts[1] || 0) - m; }],
+            ["ethoxy", m => { counts[6] = (counts[6] || 0) + 2 * m; counts[1] = (counts[1] || 0) + 4 * m; counts[8] = (counts[8] || 0) + m; }],
             ["methoxy", m => { counts[6] = (counts[6] || 0) + m; counts[1] = (counts[1] || 0) + 2 * m; counts[8] = (counts[8] || 0) + m; }]
           ];
           let ok = true;
@@ -1062,6 +1110,86 @@
 
       // 6. Aliphatic Organic IUPAC
       const trivAlip = {
+        "propionaldehyde": ["C₃H₆O", {6:3,1:6,8:1}], "butyraldehyde": ["C₄H₈O", {6:4,1:8,8:1}],
+        "acrolein": ["C₃H₄O", {6:3,1:4,8:1}], "glyoxal": ["C₂H₂O₂", {6:2,1:2,8:2}],
+        "glutaraldehyde": ["C₅H₈O₂", {6:5,1:8,8:2}],
+        "butyric acid": ["C₄H₈O₂", {6:4,1:8,8:2}], "valeric acid": ["C₅H₁₀O₂", {6:5,1:10,8:2}],
+        "caproic acid": ["C₆H₁₂O₂", {6:6,1:12,8:2}], "lauric acid": ["C₁₂H₂₄O₂", {6:12,1:24,8:2}],
+        "myristic acid": ["C₁₄H₂₈O₂", {6:14,1:28,8:2}], "palmitic acid": ["C₁₆H₃₂O₂", {6:16,1:32,8:2}],
+        "stearic acid": ["C₁₈H₃₆O₂", {6:18,1:36,8:2}], "oleic acid": ["C₁₈H₃₄O₂", {6:18,1:34,8:2}],
+        "linoleic acid": ["C₁₈H₃₂O₂", {6:18,1:32,8:2}], "glutaric acid": ["C₅H₈O₄", {6:5,1:8,8:4}],
+        "pimelic acid": ["C₇H₁₂O₄", {6:7,1:12,8:4}], "suberic acid": ["C₈H₁₄O₄", {6:8,1:14,8:4}],
+        "azelaic acid": ["C₉H₁₆O₄", {6:9,1:16,8:4}], "sebacic acid": ["C₁₀H₁₈O₄", {6:10,1:18,8:4}],
+        "malic acid": ["C₄H₆O₅", {6:4,1:6,8:5}], "pyruvic acid": ["C₃H₄O₃", {6:3,1:4,8:3}],
+        "glycolic acid": ["C₂H₄O₃", {6:2,1:4,8:3}], "crotonic acid": ["C₄H₆O₂", {6:4,1:6,8:2}],
+        "sorbic acid": ["C₆H₈O₂", {6:6,1:8,8:2}], "allyl chloride": ["C₃H₅Cl", {6:3,1:5,17:1}],
+        "dipropylamine": ["C₆H₁₅N", {6:6,1:15,7:1}], "dibutylamine": ["C₈H₁₉N", {6:8,1:19,7:1}],
+        "ethanolamine": ["C₂H₇NO", {6:2,1:7,7:1,8:1}], "propionitrile": ["C₃H₅N", {6:3,1:5,7:1}],
+        "butyronitrile": ["C₄H₇N", {6:4,1:7,7:1}], "n-methylformamide": ["C₂H₅NO", {6:2,1:5,7:1,8:1}],
+        "n,n-dimethylformamide": ["C₃H₇NO", {6:3,1:7,7:1,8:1}], "n,n-dimethylacetamide": ["C₄H₉NO", {6:4,1:9,7:1,8:1}],
+        "benzenethiol": ["C₆H₆S", {6:6,1:6,16:1}], "thiophenol": ["C₆H₆S", {6:6,1:6,16:1}],
+        "dimethyl sulfide": ["C₂H₆S", {6:2,1:6,16:1}], "diethyl sulfide": ["C₄H₁₀S", {6:4,1:10,16:1}],
+        "dimethyl sulfone": ["C₂H₆O₂S", {6:2,1:6,8:2,16:1}], "isoamyl acetate": ["C₇H₁₄O₂", {6:7,1:14,8:2}],
+        "methyl salicylate": ["C₈H₈O₃", {6:8,1:8,8:3}], "vinyl acetate": ["C₄H₆O₂", {6:4,1:6,8:2}],
+        "methyl acrylate": ["C₄H₆O₂", {6:4,1:6,8:2}], "ethyl acrylate": ["C₅H₈O₂", {6:5,1:8,8:2}],
+        "methyl methacrylate": ["C₅H₈O₂", {6:5,1:8,8:2}],
+        "dipropyl ether": ["C₆H₁₄O", {6:6,1:14,8:1}], "dibutyl ether": ["C₈H₁₈O", {6:8,1:18,8:1}],
+        "propylene oxide": ["C₃H₆O", {6:3,1:6,8:1}], "phenetole": ["C₈H₁₀O", {6:8,1:10,8:1}],
+        "diphenyl ether": ["C₁₂H₁₀O", {6:12,1:10,8:1}], "cyclohexanecarboxylic acid": ["C₇H₁₂O₂", {6:7,1:12,8:2}],
+        "cyclohexanecarbonitrile": ["C₇H₁₁N", {6:7,1:11,7:1}], "norbornane": ["C₇H₁₂", {6:7,1:12}],
+        "adamantane": ["C₁₀H₁₆", {6:10,1:16}], "decalin": ["C₁₀H₁₈", {6:10,1:18}],
+        "tetralin": ["C₁₀H₁₂", {6:10,1:12}], "indane": ["C₉H₁₀", {6:9,1:10}], "indene": ["C₉H₈", {6:9,1:8}],
+        "alpha-methylstyrene": ["C₉H₁₀", {6:9,1:10}], "mesitylene": ["C₉H₁₂", {6:9,1:12}],
+        "cumene": ["C₉H₁₂", {6:9,1:12}], "pyrene": ["C₁₆H₁₀", {6:16,1:10}],
+        "fluorene": ["C₁₃H₁₀", {6:13,1:10}], "acenaphthene": ["C₁₂H₁₀", {6:12,1:10}],
+        "fluoranthene": ["C₁₆H₁₀", {6:16,1:10}], "resorcinol": ["C₆H₆O₂", {6:6,1:6,8:2}],
+        "pyrogallol": ["C₆H₆O₃", {6:6,1:6,8:3}], "o-cresol": ["C₇H₈O", {6:7,1:8,8:1}],
+        "m-cresol": ["C₇H₈O", {6:7,1:8,8:1}], "p-cresol": ["C₇H₈O", {6:7,1:8,8:1}],
+        "picric acid": ["C₆H₃N₃O₇", {6:6,1:3,7:3,8:7}], "1-naphthol": ["C₁₀H₈O", {6:10,1:8,8:1}],
+        "2-naphthol": ["C₁₀H₈O", {6:10,1:8,8:1}], "n-methylaniline": ["C₇H₉N", {6:7,1:9,7:1}],
+        "n,n-dimethylaniline": ["C₈H₁₁N", {6:8,1:11,7:1}], "diphenylamine": ["C₁₂H₁₁N", {6:12,1:11,7:1}],
+        "acetanilide": ["C₈H₉NO", {6:8,1:9,7:1,8:1}], "benzyl chloride": ["C₇H₇Cl", {6:7,1:7,17:1}],
+        "benzyl bromide": ["C₇H₇Br", {6:7,1:7,35:1}], "benzyl alcohol": ["C₇H₈O", {6:7,1:8,8:1}],
+        "2-phenylethanol": ["C₈H₁₀O", {6:8,1:10,8:1}], "1-phenylethanol": ["C₈H₁₀O", {6:8,1:10,8:1}],
+        "isophthalic acid": ["C₈H₆O₄", {6:8,1:6,8:4}], "gallic acid": ["C₇H₆O₅", {6:7,1:6,8:5}],
+        "cinnamic acid": ["C₉H₈O₂", {6:9,1:8,8:2}], "mandelic acid": ["C₈H₈O₃", {6:8,1:8,8:3}],
+        "phenylacetic acid": ["C₈H₈O₂", {6:8,1:8,8:2}], "syringaldehyde": ["C₉H₁₀O₄", {6:9,1:10,8:4}],
+        "isonicotinic acid": ["C₆H₅NO₂", {6:6,1:5,7:1,8:2}], "pyrazine": ["C₄H₄N₂", {6:4,1:4,7:2}],
+        "pyridazine": ["C₄H₄N₂", {6:4,1:4,7:2}], "1,3,5-triazine": ["C₃H₃N₃", {6:3,1:3,7:3}],
+        "2-methylfuran": ["C₅H₆O", {6:5,1:6,8:1}], "furfural": ["C₅H₄O₂", {6:5,1:4,8:2}],
+        "furfuryl alcohol": ["C₅H₆O₂", {6:5,1:6,8:2}], "pyrazole": ["C₃H₄N₂", {6:3,1:4,7:2}],
+        "oxazole": ["C₃H₃NO", {6:3,1:3,7:1,8:1}], "isoxazole": ["C₃H₃NO", {6:3,1:3,7:1,8:1}],
+        "thiazole": ["C₃H₃NS", {6:3,1:3,7:1,16:1}], "1,2,3-triazole": ["C₂H₃N₃", {6:2,1:3,7:3}],
+        "1,2,4-triazole": ["C₂H₃N₃", {6:2,1:3,7:3}], "isoindole": ["C₈H₇N", {6:8,1:7,7:1}],
+        "isoquinoline": ["C₉H₇N", {6:9,1:7,7:1}], "pteridine": ["C₆H₄N₄", {6:6,1:4,7:4}],
+        "benzimidazole": ["C₇H₆N₂", {6:7,1:6,7:2}], "benzofuran": ["C₈H₆O", {6:8,1:6,8:1}],
+        "benzothiophene": ["C₈H₆S", {6:8,1:6,16:1}], "benzothiazole": ["C₇H₅NS", {6:7,1:5,7:1,16:1}],
+        "benzoxazole": ["C₇H₅NO", {6:7,1:5,7:1,8:1}], "carbazole": ["C₁₂H₉N", {6:12,1:9,7:1}],
+        "acridine": ["C₁₃H₉N", {6:13,1:9,7:1}], "phenazine": ["C₁₂H₈N₂", {6:12,1:8,7:2}],
+        "phenothiazine": ["C₁₂H₉NS", {6:12,1:9,7:1,16:1}], "xanthene": ["C₁₃H₁₀O", {6:13,1:10,8:1}],
+        "coumarin": ["C₉H₆O₂", {6:9,1:6,8:2}], "chromone": ["C₉H₆O₂", {6:9,1:6,8:2}],
+        "flavone": ["C₁₅H₁₀O₂", {6:15,1:10,8:2}], "thiomorpholine": ["C₄H₉NS", {6:4,1:9,7:1,16:1}],
+        "tetrahydropyran": ["C₅H₁₀O", {6:5,1:10,8:1}], "mannose": ["C₆H₁₂O₆", {6:6,1:12,8:6}],
+        "xylose": ["C₅H₁₀O₅", {6:5,1:10,8:5}], "arabinose": ["C₅H₁₀O₅", {6:5,1:10,8:5}],
+        "trehalose": ["C₁₂H₂₂O₁₁", {6:12,1:22,8:11}], "cellobiose": ["C₁₂H₂₂O₁₁", {6:12,1:22,8:11}],
+        "adenosine": ["C₁₀H₁₃N₅O₄", {6:10,1:13,7:5,8:4}], "guanosine": ["C₁₀H₁₃N₅O₅", {6:10,1:13,7:5,8:5}],
+        "cytidine": ["C₉H₁₃N₃O₅", {6:9,1:13,7:3,8:5}], "uridine": ["C₉H₁₂N₂O₆", {6:9,1:12,7:2,8:6}],
+        "thymidine": ["C₁₀H₁₄N₂O₅", {6:10,1:14,7:2,8:5}], "inosine": ["C₁₀H₁₂N₄O₅", {6:10,1:12,7:4,8:5}],
+        "theobromine": ["C₇H₈N₄O₂", {6:7,1:8,7:4,8:2}], "theophylline": ["C₇H₈N₄O₂", {6:7,1:8,7:4,8:2}],
+        "naproxen": ["C₁₄H₁₄O₃", {6:14,1:14,8:3}], "diclofenac": ["C₁₄H₁₁Cl₂NO₂", {6:14,1:11,17:2,7:1,8:2}],
+        "indomethacin": ["C₁₉H₁₆ClNO₄", {6:19,1:16,17:1,7:1,8:4}], "celecoxib": ["C₁₇H₁₄F₃N₃O₂S", {6:17,1:14,9:3,7:3,8:2,16:1}],
+        "ketoprofen": ["C₁₆H₁₄O₃", {6:16,1:14,8:3}], "bupivacaine": ["C₁₈H₂₈N₂O", {6:18,1:28,7:2,8:1}],
+        "kaempferol": ["C₁₅H₁₀O₆", {6:15,1:10,8:6}], "catechin": ["C₁₅H₁₄O₆", {6:15,1:14,8:6}],
+        "epicatechin": ["C₁₅H₁₄O₆", {6:15,1:14,8:6}], "naringenin": ["C₁₅H₁₂O₅", {6:15,1:12,8:5}],
+        "thymol": ["C₁₀H₁₄O", {6:10,1:14,8:1}], "carvacrol": ["C₁₀H₁₄O", {6:10,1:14,8:1}],
+        "eugenol": ["C₁₀H₁₂O₂", {6:10,1:12,8:2}], "isoeugenol": ["C₁₀H₁₂O₂", {6:10,1:12,8:2}],
+        "alpha-pinene": ["C₁₀H₁₆", {6:10,1:16}], "beta-pinene": ["C₁₀H₁₆", {6:10,1:16}],
+        "myrcene": ["C₁₀H₁₆", {6:10,1:16}], "linalool": ["C₁₀H₁₈O", {6:10,1:18,8:1}],
+        "geraniol": ["C₁₀H₁₈O", {6:10,1:18,8:1}], "citral": ["C₁₀H₁₆O", {6:10,1:16,8:1}],
+        "citronellal": ["C₁₀H₁₈O", {6:10,1:18,8:1}], "squalene": ["C₃₀H₅₀", {6:30,1:50}],
+        "niacinamide": ["C₆H₆N₂O", {6:6,1:6,7:2,8:1}], "pantothenic acid": ["C₉H₁₇NO₅", {6:9,1:17,7:1,8:5}],
+        "pyridoxine": ["C₈H₁₁NO₃", {6:8,1:11,7:1,8:3}], "vitamin d3": ["C₂₇H₄₄O", {6:27,1:44,8:1}],
+        "cholecalciferol": ["C₂₇H₄₄O", {6:27,1:44,8:1}],
         fluoroform: ["CHF₃", { 6: 1, 1: 1, 9: 3 }], chloroform: ["CHCl₃", { 6: 1, 1: 1, 17: 3 }],
         bromoform: ["CHBr₃", { 6: 1, 1: 1, 35: 3 }], iodoform: ["CHI₃", { 6: 1, 1: 1, 53: 3 }],
         "carbon tetrachloride": ["CCl₄", { 6: 1, 17: 4 }], isobutane: ["C₄H₁₀", { 6: 4, 1: 10 }],
@@ -1261,8 +1389,14 @@
       }
 
       let funcLocant = pendingLocs[0] ?? null;
-      const infixM = s.match(/-(\d+)(?:,\d+)*-(?:ol|one|amine|en|yn)/);
-      if (infixM) funcLocant = parseInt(infixM[1], 10);
+      let multiLocant = null;
+      const enInfixM = s.match(/-(\d+)(?:,\d+)*-(?:en|yn)/);
+      const fnInfixM = s.match(/-(\d+)(?:,\d+)*-(?:ol|one|amine)/);
+      if (enInfixM) multiLocant = parseInt(enInfixM[1], 10);
+      if (fnInfixM) {
+        if (pendingLocs.length > 0 && !enInfixM) multiLocant = pendingLocs[0];
+        funcLocant = parseInt(fnInfixM[1], 10);
+      }
       s = s.replace(/\b[n\d]+(,[n\d]+)*-/g, "").replace(/-\d+(,\d+)*-/g, "").replace(/-/g, "");
 
       let isCyclo = false;
@@ -1306,6 +1440,7 @@
       else if (s === "amide") { funcN = 1; funcO = 1; funcHDelta = -1; }
       else if (s === "thiol") { funcS = 1; }
       else if (s === "nitrile") { funcN = 1; funcHDelta = -3; }
+      else if (s === "dinitrile") { funcN = 2; funcHDelta = -6; }
       else if (s === "oylchloride") { funcO = 1; funcCl = 1; funcHDelta = -3; }
       else if (s === "oylbromide") { funcO = 1; funcBr = 1; funcHDelta = -3; }
       else return null;
@@ -1328,11 +1463,12 @@
       const canGraph = !isCyclo && extraO === 0 && extraN === 0 && extraS === 0 && (dblBonds + trpBonds <= 1) && totalC <= 12
         && (funcO === 0 || isAcid || isAlcohol || isAldehyde || isKetone) && (funcN === 0 || isAmine) && funcCl === 0 && funcBr === 0;
 
+      const mg = buildMolecularGraph(trimmed);
       const sp = {
         id: `iupac_${pretty}_${s}`, formula: pretty, name: title, sub: "", aliases: [trimmed], elementCounts: counts
       };
-      if (canGraph) {
-        sp._graph = buildAliphaticGraph({ baseC, dblBonds, trpBonds, alkylBranches, halogenBranches, funcLocant, isAcid, isAlcohol, isAldehyde, isKetone, isAmine });
+      if (mg) { sp._graph = mg; } else if (canGraph) {
+        sp._graph = buildAliphaticGraph({ baseC, dblBonds, trpBonds, alkylBranches, halogenBranches, funcLocant, multiLocant, isAcid, isAlcohol, isAldehyde, isKetone, isAmine });
       }
       return materializeSpecies(sp);
     }
