@@ -2414,6 +2414,64 @@ enum ReactionEngine {
             if let al = findC([13: 1]), let naoh = hasNaOH {
                 return ReactionOutcome(equation: "2 \(al.formula) + 2 \(naoh.formula) + 2 H₂O → 2 NaAlO₂ + 3 H₂↑", reactionType: "Amphoteric Metal + Strong Base", conditions: "Aqueous NaOH", notes: "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.", reactantCoefficients: [al.id: 2, naoh.id: 2], products: [(s("NaAlO2"), 2), (s("H2"), 3)])
             }
+            if let benzAcid = findC([6: 7, 1: 6, 8: 2]), let meoh = findC([6: 1, 1: 4, 8: 1]) {
+                let meBenz = ChemicalSpecies(id: "C8H8O2", formula: "C₆H₅COOCH₃", name: "Methyl Benzoate", chineseName: "苯甲酸甲酯", aliases: [], elementCounts: [6: 8, 1: 8, 8: 2])
+                return ReactionOutcome(equation: "\(benzAcid.formula) + \(meoh.formula) ⇌ C₆H₅COOCH₃ + H₂O", reactionType: "Fischer Esterification", conditions: "Conc. H₂SO₄ Catalyst, Heat (Δ)", notes: "Benzoic acid and methanol condense to form methyl benzoate and water.", reactantCoefficients: [benzAcid.id: 1, meoh.id: 1], products: [(meBenz, 1), (s("H2O"), 1)])
+            }
+            if let benzAcid = findC([6: 7, 1: 6, 8: 2]), let naoh = hasNaOH {
+                return ReactionOutcome(equation: "\(benzAcid.formula) + \(naoh.formula) → C₆H₅COONa + H₂O", reactionType: "Acid–Base Neutralization", conditions: "Aqueous", notes: "Benzoic acid is neutralized by sodium hydroxide to form soluble sodium benzoate.", reactantCoefficients: [benzAcid.id: 1, naoh.id: 1], products: [(s("sodium benzoate"), 1), (s("H2O"), 1)])
+            }
+            if let formAcid = findC([6: 1, 1: 2, 8: 2]), let naoh = hasNaOH {
+                return ReactionOutcome(equation: "\(formAcid.formula) + \(naoh.formula) → HCOONa + H₂O", reactionType: "Acid–Base Neutralization", conditions: "Aqueous", notes: "Formic acid reacts with sodium hydroxide to form sodium formate and water.", reactantCoefficients: [formAcid.id: 1, naoh.id: 1], products: [(s("HCOONa"), 1), (s("H2O"), 1)])
+            }
+            if let oxAcid = findC([1: 2, 6: 2, 8: 4]), let naoh = hasNaOH {
+                return ReactionOutcome(equation: "\(oxAcid.formula) + 2 \(naoh.formula) → Na₂C₂O₄ + 2 H₂O", reactionType: "Acid–Base Neutralization", conditions: "Aqueous", notes: "Oxalic acid neutralizes sodium hydroxide to form sodium oxalate and water.", reactantCoefficients: [oxAcid.id: 1, naoh.id: 2], products: [(s("Na2C2O4"), 1), (s("H2O"), 2)])
+            }
+            if let acetone = findC([6: 3, 1: 6, 8: 1]), let h2 = findC([1: 2]) {
+                return ReactionOutcome(equation: "\(acetone.formula) + \(h2.formula) → C₃H₇OH", reactionType: "Catalytic Hydrogenation (Ketone Reduction)", conditions: "Ni / Pt Catalyst, Heat", notes: "Acetone is hydrogenated to isopropanol (2-propanol).", reactantCoefficients: [acetone.id: 1, h2.id: 1], products: [(s("isopropanol"), 1)])
+            }
+            if let acetald = findC([6: 2, 1: 4, 8: 1]), let h2 = findC([1: 2]) {
+                return ReactionOutcome(equation: "\(acetald.formula) + \(h2.formula) → C₂H₅OH", reactionType: "Catalytic Hydrogenation (Aldehyde Reduction)", conditions: "Ni / Pt Catalyst", notes: "Acetaldehyde is reduced by hydrogen to ethanol.", reactantCoefficients: [acetald.id: 1, h2.id: 1], products: [(s("C2H5OH"), 1)])
+            }
+            if let pcl3 = findC([15: 1, 17: 3]), let cl2 = findC([17: 2]) {
+                return ReactionOutcome(equation: "\(pcl3.formula) + \(cl2.formula) ⇌ PCl₅", reactionType: "Synthesis (Halogenation)", conditions: "Room Temp / Dry Cl₂", notes: "Phosphorus trichloride reacts with chlorine to form phosphorus pentachloride.", reactantCoefficients: [pcl3.id: 1, cl2.id: 1], products: [(s("PCl5"), 1)])
+            }
+            if let cao = findC([20: 1, 8: 1]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(cao.formula) + 2 \(hcl.formula) → CaCl₂ + H₂O", reactionType: "Acid–Base (Basic Oxide + Acid)", conditions: "Aqueous", notes: "Calcium oxide dissolves in hydrochloric acid to form calcium chloride and water.", reactantCoefficients: [cao.id: 1, hcl.id: 2], products: [(s("CaCl2"), 1), (s("H2O"), 1)])
+            }
+            if let mgo = findC([12: 1, 8: 1]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(mgo.formula) + 2 \(hcl.formula) → MgCl₂ + H₂O", reactionType: "Acid–Base (Basic Oxide + Acid)", conditions: "Aqueous", notes: "Magnesium oxide reacts with hydrochloric acid to form magnesium chloride and water.", reactantCoefficients: [mgo.id: 1, hcl.id: 2], products: [(s("MgCl2"), 1), (s("H2O"), 1)])
+            }
+            if let na2o = findC([11: 2, 8: 1]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(na2o.formula) + 2 \(hcl.formula) → 2 NaCl + H₂O", reactionType: "Acid–Base (Basic Oxide + Acid)", conditions: "Aqueous", notes: "Sodium oxide reacts with hydrochloric acid to form sodium chloride and water.", reactantCoefficients: [na2o.id: 1, hcl.id: 2], products: [(s("NaCl"), 2), (s("H2O"), 1)])
+            }
+            if let cuo = findC([29: 1, 8: 1]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(cuo.formula) + 2 \(hcl.formula) → CuCl₂ + H₂O", reactionType: "Acid–Base (Basic Oxide + Acid)", conditions: "Warm Aqueous", notes: "Black copper(II) oxide dissolves in hydrochloric acid to form green-blue copper(II) chloride.", reactantCoefficients: [cuo.id: 1, hcl.id: 2], products: [(s("CuCl2"), 1), (s("H2O"), 1)])
+            }
+            if let k2o = findC([19: 2, 8: 1]), let w = hasWater {
+                return ReactionOutcome(equation: "\(k2o.formula) + \(w.formula) → 2 KOH", reactionType: "Basic Oxide + Water", conditions: "Exothermic", notes: "Potassium oxide reacts vigorously with water to form potassium hydroxide.", reactantCoefficients: [k2o.id: 1, w.id: 1], products: [(s("KOH"), 2)])
+            }
+            if let bao = findC([56: 1, 8: 1]), let w = hasWater {
+                return ReactionOutcome(equation: "\(bao.formula) + \(w.formula) → Ba(OH)₂", reactionType: "Basic Oxide + Water", conditions: "Exothermic", notes: "Barium oxide reacts with water to form barium hydroxide.", reactantCoefficients: [bao.id: 1, w.id: 1], products: [(s("Ba(OH)2"), 1)])
+            }
+            if let co = findC([6: 1, 8: 1]), let cl2 = findC([17: 2]) {
+                return ReactionOutcome(equation: "\(co.formula) + \(cl2.formula) → COCl₂", reactionType: "Photochemical Synthesis", conditions: "Activated Carbon Catalyst / UV", notes: "Carbon monoxide and chlorine combine to form phosgene.", reactantCoefficients: [co.id: 1, cl2.id: 1], products: [(s("COCl2"), 1)])
+            }
+            if let so2 = hasSO2, let cl2 = findC([17: 2]) {
+                return ReactionOutcome(equation: "\(so2.formula) + \(cl2.formula) → SO₂Cl₂", reactionType: "Synthesis (Chlorination)", conditions: "Camphor / Activated Carbon Catalyst", notes: "Sulfur dioxide and chlorine combine to form sulfuryl chloride.", reactantCoefficients: [so2.id: 1, cl2.id: 1], products: [(s("SO2Cl2"), 1)])
+            }
+            if let fe = findC([26: 1]), let cl2 = findC([17: 2]) {
+                return ReactionOutcome(equation: "2 \(fe.formula) + 3 \(cl2.formula) → 2 FeCl₃", reactionType: "Direct Redox Synthesis", conditions: "Heat (Δ)", notes: "Iron burns in chlorine gas to form iron(III) chloride.", reactantCoefficients: [fe.id: 2, cl2.id: 3], products: [(s("FeCl3"), 2)])
+            }
+            if let fe = findC([26: 1]), let br2 = findC([35: 2]) {
+                return ReactionOutcome(equation: "2 \(fe.formula) + 3 \(br2.formula) → 2 FeBr₃", reactionType: "Direct Redox Synthesis", conditions: "Warm / Liquid Br₂", notes: "Iron reacts with bromine to form iron(III) bromide.", reactantCoefficients: [fe.id: 2, br2.id: 3], products: [(s("FeBr3"), 2)])
+            }
+            if let fe2o3 = findC([26: 2, 8: 3]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "\(fe2o3.formula) + 3 \(h2so4.formula) → Fe₂(SO₄)₃ + 3 H₂O", reactionType: "Acid–Base (Oxide + Acid)", conditions: "Warm Aqueous", notes: "Iron(III) oxide dissolves in sulfuric acid to form iron(III) sulfate and water.", reactantCoefficients: [fe2o3.id: 1, h2so4.id: 3], products: [(s("Fe2(SO4)3"), 1), (s("H2O"), 3)])
+            }
+            if let nh3 = findC([7: 1, 1: 3]), let acAcid = findC([6: 2, 1: 4, 8: 2]) {
+                return ReactionOutcome(equation: "\(nh3.formula) + \(acAcid.formula) → CH₃COONH₄", reactionType: "Acid–Base Neutralization (Synthesis)", conditions: "Aqueous / Gas", notes: "Ammonia neutralizes acetic acid to form ammonium acetate.", reactantCoefficients: [nh3.id: 1, acAcid.id: 1], products: [(s("CH3COONH4"), 1)])
+            }
         }
         if reactants.count == 3 {
             func findC(_ c: [Int: Int]) -> ChemicalSpecies? { reactants.first(where: { $0.elementCounts == c }) }
@@ -2926,6 +2984,8 @@ enum ReactionEngine {
             } else if catKey == "NH4" && anKey == "OH" {
                 productList.append((s("NH3"), coeff, "↑"))
                 productList.append((s("H2O"), coeff, ""))
+            } else if catKey == "H" && anKey == "S" {
+                productList.append((s("H2S"), coeff, "↑"))
             } else {
                 productList.append((sp, coeff, isPrecip ? "↓" : ""))
             }

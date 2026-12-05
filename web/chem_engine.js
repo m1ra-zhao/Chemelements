@@ -674,8 +674,8 @@
         adenine: [[7,6,7,6,6,6,7,6,7,7], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[3,6,1],[6,7,2],[7,8,1],[8,4,1],[5,9,1]]],
         guanine: [[7,6,7,6,6,6,7,6,7,8,7], [[0,1,1],[1,2,2],[2,3,1],[3,4,2],[4,5,1],[5,0,1],[3,6,1],[6,7,2],[7,8,1],[8,4,1],[5,9,2],[1,10,1]]],
         cytosine: [[7,6,7,6,6,6,8,7], [[0,1,1],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[1,6,2],[3,7,1]]],
-        thymine: [[7,6,7,6,6,6,8,8,6], [[0,1,1],[1,2,1],[2,3,1],[3,4,2],[4,5,1],[5,0,1],[1,6,2],[3,7,2],[4,8,1]]],
-        uracil: [[7,6,7,6,6,6,8,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,2],[4,5,1],[5,0,1],[1,6,2],[3,7,2]]],
+        thymine: [[7,6,7,6,6,6,8,8,6], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,2],[5,0,1],[1,6,2],[3,7,2],[4,8,1]]],
+        uracil: [[7,6,7,6,6,6,8,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,2],[5,0,1],[1,6,2],[3,7,2]]],
         dopamine: [[6,6,6,6,6,6,8,8,6,6,7], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[2,6,1],[3,7,1],[0,8,1],[8,9,1],[9,10,1]]],
         norepinephrine: [[6,6,6,6,6,6,8,8,6,6,7,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[2,6,1],[3,7,1],[0,8,1],[8,9,1],[9,10,1],[8,11,1]]],
         adrenaline: [[6,6,6,6,6,6,8,8,6,6,7,8,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[2,6,1],[3,7,1],[0,8,1],[8,9,1],[9,10,1],[8,11,1],[10,12,1]]],
@@ -718,7 +718,29 @@
         creatinine: [[7,6,7,6,6,7,6,8], [[0,1,2],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,1,1],[2,6,1],[4,7,2]]],
         ribose: [[6,6,6,6,8,6,8,8,8,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,0,1],[3,5,1],[0,6,1],[1,7,1],[2,8,1],[5,9,1]]],
         deoxyribose: [[6,6,6,6,8,6,8,8,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,0,1],[3,5,1],[0,6,1],[2,7,1],[5,8,1]]],
-        benzophenone: [[6,6,6,6,6,6,6,8,6,6,6,6,6,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[6,7,2],[6,8,1],[8,9,2],[9,10,1],[10,11,2],[11,12,1],[12,13,2],[13,8,1]]]
+        benzophenone: [[6,6,6,6,6,6,6,8,6,6,6,6,6,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[6,7,2],[6,8,1],[8,9,2],[9,10,1],[10,11,2],[11,12,1],[12,13,2],[13,8,1]]],
+        lidocaine: [[6,6,6,6,6,6,6,6,7,6,8,6,7,6,6,6,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[1,6,1],[5,7,1],[0,8,1],[8,9,1],[9,10,2],[9,11,1],[11,12,1],[12,13,1],[13,14,1],[12,15,1],[15,16,1]]],
+        procaine: [[6,6,6,6,6,6,7,6,8,8,6,6,7,6,6,6,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[3,6,1],[0,7,1],[7,8,2],[7,9,1],[9,10,1],[10,11,1],[11,12,1],[12,13,1],[13,14,1],[12,15,1],[15,16,1]]],
+        benzocaine: [[6,6,6,6,6,6,7,6,8,8,6,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[3,6,1],[0,7,1],[7,8,2],[7,9,1],[9,10,1],[10,11,1]]],
+        metformin: [[6,6,7,6,7,7,6,7,7], [[0,2,1],[1,2,1],[2,3,1],[3,4,2],[3,5,1],[5,6,1],[6,7,2],[6,8,1]]],
+        warfarin: [[6,6,6,6,6,6,8,6,8,6,6,8,6,6,6,8,6,6,6,6,6,6,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[5,6,1],[6,7,1],[7,8,2],[7,9,1],[9,10,2],[10,4,1],[10,11,1],[9,12,1],[12,13,1],[13,14,1],[14,15,2],[14,16,1],[12,17,1],[17,18,2],[18,19,1],[19,20,2],[20,21,1],[21,22,2],[22,17,1]]],
+        resveratrol: [[6,6,6,6,6,6,8,8,6,6,6,6,6,6,6,6,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[2,6,1],[4,7,1],[0,8,1],[8,9,2],[9,10,1],[10,11,2],[11,12,1],[12,13,2],[13,14,1],[14,15,2],[15,10,1],[13,16,1]]],
+        quercetin: [[6,6,6,6,6,6,8,8,8,6,6,6,8,8,6,6,6,6,6,6,8,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[1,6,1],[3,7,1],[4,8,1],[8,9,1],[9,10,2],[10,11,1],[11,5,1],[11,12,2],[10,13,1],[9,14,1],[14,15,2],[15,16,1],[16,17,2],[17,18,1],[18,19,2],[19,14,1],[16,20,1],[17,21,1]]],
+        camphorquinone: [[6,6,6,6,6,6,6,6,6,6,8,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1],[0,6,1],[6,3,1],[6,7,1],[6,8,1],[0,9,1],[1,10,2],[2,11,2]]],
+        curcumin: [[6,6,6,6,6,6,8,8,6,6,6,6,8,6,6,8,6,6,6,6,6,6,6,6,8,8,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[3,6,1],[2,7,1],[7,8,1],[0,9,1],[9,10,2],[10,11,1],[11,12,2],[11,13,1],[13,14,1],[14,15,2],[14,16,1],[16,17,2],[17,18,1],[18,19,2],[19,20,1],[20,21,2],[21,22,1],[22,23,2],[23,18,1],[21,24,1],[20,25,1],[25,26,1]]],
+        capsaicin: [[6,6,6,6,6,6,8,8,6,6,7,6,8,6,6,6,6,6,6,6,6,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[3,6,1],[2,7,1],[7,8,1],[0,9,1],[9,10,1],[10,11,1],[11,12,2],[11,13,1],[13,14,1],[14,15,1],[15,16,1],[16,17,1],[17,18,2],[18,19,1],[19,20,1],[19,21,1]]],
+        piperine: [[6,6,6,6,6,6,8,6,8,6,6,6,6,6,8,7,6,6,6,6,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[3,6,1],[6,7,1],[7,8,1],[8,4,1],[0,9,1],[9,10,2],[10,11,1],[11,12,2],[12,13,1],[13,14,2],[13,15,1],[15,16,1],[16,17,1],[17,18,1],[18,19,1],[19,20,1],[20,15,1]]],
+        retinol: [[6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,8], [[0,1,2],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1],[5,6,1],[5,7,1],[1,8,1],[0,9,1],[9,10,2],[10,11,1],[11,12,1],[11,13,2],[13,14,1],[14,15,2],[15,16,1],[16,17,1],[16,18,2],[18,19,1],[19,20,1]]],
+        testosterone: [[6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,8,6,6,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,2],[4,5,1],[5,0,1],[4,6,1],[6,7,1],[7,8,1],[8,9,1],[9,5,1],[8,10,1],[10,11,1],[11,12,1],[12,13,1],[13,9,1],[13,14,1],[14,15,1],[15,16,1],[16,12,1],[2,17,2],[12,18,1],[5,19,1],[16,20,1]]],
+        estradiol: [[6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,8,6,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[4,6,1],[6,7,1],[7,8,1],[8,9,1],[9,5,1],[8,10,1],[10,11,1],[11,12,1],[12,13,1],[13,9,1],[13,14,1],[14,15,1],[15,16,1],[16,12,1],[2,17,1],[12,18,1],[16,19,1]]],
+        progesterone: [[6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,8,6,6,6,8,6], [[0,1,1],[1,2,1],[2,3,1],[3,4,2],[4,5,1],[5,0,1],[4,6,1],[6,7,1],[7,8,1],[8,9,1],[9,5,1],[8,10,1],[10,11,1],[11,12,1],[12,13,1],[13,9,1],[13,14,1],[14,15,1],[15,16,1],[16,12,1],[2,17,2],[12,18,1],[5,19,1],[16,20,1],[20,21,2],[20,22,1]]],
+        cortisol: [[6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,8,6,6,6,8,6,8,8,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,2],[4,5,1],[5,0,1],[4,6,1],[6,7,1],[7,8,1],[8,9,1],[9,5,1],[8,10,1],[10,11,1],[11,12,1],[12,13,1],[13,9,1],[13,14,1],[14,15,1],[15,16,1],[16,12,1],[2,17,2],[12,18,1],[5,19,1],[16,20,1],[20,21,2],[20,22,1],[10,23,1],[16,24,1],[22,25,1]]],
+        morphine: [[6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,8,8,8,6,7,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[6,7,1],[7,8,1],[8,9,1],[9,5,1],[9,10,1],[10,15,1],[15,4,1],[10,11,1],[11,12,1],[12,13,2],[13,8,1],[9,14,1],[14,18,1],[18,19,1],[19,7,1],[19,20,1],[3,16,1],[11,17,1]]],
+        codeine: [[6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,8,8,8,6,7,6,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[6,7,1],[7,8,1],[8,9,1],[9,5,1],[9,10,1],[10,15,1],[15,4,1],[10,11,1],[11,12,1],[12,13,2],[13,8,1],[9,14,1],[14,18,1],[18,19,1],[19,7,1],[19,20,1],[3,16,1],[11,17,1],[16,21,1]]],
+        quinine: [[6,6,6,7,6,6,6,6,6,6,8,6,6,8,6,7,6,6,6,6,6,6,6,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[4,6,1],[6,7,2],[7,8,1],[8,9,2],[9,5,1],[7,10,1],[10,11,1],[0,12,1],[12,13,1],[12,14,1],[14,15,1],[14,16,1],[16,17,1],[15,18,1],[18,19,1],[19,17,1],[15,20,1],[20,21,1],[21,17,1],[16,22,1],[22,23,2]]],
+        riboflavin: [[6,6,6,6,6,6,7,6,6,7,6,7,6,7,6,6,8,8,6,6,6,6,6,8,8,8,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[1,14,1],[2,15,1],[5,6,1],[6,7,2],[7,8,1],[8,9,1],[9,4,1],[7,10,1],[10,16,2],[10,11,1],[11,12,1],[12,17,2],[12,13,1],[13,8,2],[9,18,1],[18,19,1],[19,20,1],[20,21,1],[21,22,1],[19,23,1],[20,24,1],[21,25,1],[22,26,1]]],
+        "beta-carotene": [Array(40).fill(6), [[0,1,2],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1],[5,6,1],[5,7,1],[1,8,1],[0,9,1],[9,10,2],[10,11,1],[11,12,2],[12,13,1],[13,14,2],[14,15,1],[15,16,2],[16,17,1],[17,18,2],[18,19,1],[19,20,2],[20,21,1],[21,22,2],[22,23,1],[23,24,2],[24,25,1],[25,26,2],[26,31,1],[11,27,1],[15,28,1],[20,29,1],[24,30,1],[31,32,2],[32,33,1],[33,34,1],[34,35,1],[35,36,1],[36,31,1],[36,37,1],[36,38,1],[32,39,1]]],
+        lycopene: [Array(40).fill(6), [[0,1,2],[1,2,1],[2,3,1],[3,4,1],[4,5,2],[5,6,1],[6,7,2],[7,8,1],[8,9,2],[9,10,1],[10,11,2],[11,12,1],[12,13,2],[13,14,1],[14,15,2],[15,16,1],[16,17,2],[17,18,1],[18,19,2],[19,20,1],[20,21,2],[21,22,1],[22,23,2],[23,24,1],[24,25,2],[25,26,1],[26,27,1],[27,28,1],[28,29,2],[0,30,1],[0,31,1],[4,32,1],[8,33,1],[12,34,1],[17,35,1],[21,36,1],[25,37,1],[29,38,1],[29,39,1]]]
       };
       const entry = specs[key];
       if (!entry) return null;
@@ -2052,6 +2074,51 @@
           const naalo2 = resolve("NaAlO2");
           return mkOut(`2 ${alElem.formula} + 2 ${hasNaOH.formula} + 2 H₂O → 2 NaAlO₂ + 3 H₂↑`, "Amphoteric Metal + Strong Base", "Aqueous NaOH", "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.", { [alElem.id]: 2, [hasNaOH.id]: 2 }, [[naalo2, 2], ["H2", 3]]);
         }
+        const benzAcid = findByCounts({ 6: 7, 1: 6, 8: 2 });
+        if (benzAcid && meoh) {
+          const meBenz = materializeSpecies({ id: "C8H8O2", formula: "C₆H₅COOCH₃", name: "Methyl Benzoate", sub: "", aliases: [], elementCounts: { 6: 8, 1: 8, 8: 2 } });
+          return mkOut(`${benzAcid.formula} + ${meoh.formula} ⇌ C₆H₅COOCH₃ + H₂O`, "Fischer Esterification", "Conc. H₂SO₄ Catalyst, Heat (Δ)", "Benzoic acid and methanol condense to form methyl benzoate and water.", { [benzAcid.id]: 1, [meoh.id]: 1 }, [[meBenz, 1], ["H2O", 1]]);
+        }
+        if (benzAcid && hasNaOH) {
+          const naBenz = resolve("sodium benzoate");
+          return mkOut(`${benzAcid.formula} + ${hasNaOH.formula} → C₆H₅COONa + H₂O`, "Acid–Base Neutralization", "Aqueous", "Benzoic acid is neutralized by sodium hydroxide to form soluble sodium benzoate.", { [benzAcid.id]: 1, [hasNaOH.id]: 1 }, [[naBenz, 1], ["H2O", 1]]);
+        }
+        const formAcid = findByCounts({ 6: 1, 1: 2, 8: 2 });
+        if (formAcid && hasNaOH) {
+          const naForm = resolve("HCOONa");
+          return mkOut(`${formAcid.formula} + ${hasNaOH.formula} → HCOONa + H₂O`, "Acid–Base Neutralization", "Aqueous", "Formic acid reacts with sodium hydroxide to form sodium formate and water.", { [formAcid.id]: 1, [hasNaOH.id]: 1 }, [[naForm, 1], ["H2O", 1]]);
+        }
+        const oxAcid = findByCounts({ 1: 2, 6: 2, 8: 4 });
+        if (oxAcid && hasNaOH) {
+          const naOx = resolve("Na2C2O4");
+          return mkOut(`${oxAcid.formula} + 2 ${hasNaOH.formula} → Na₂C₂O₄ + 2 H₂O`, "Acid–Base Neutralization", "Aqueous", "Oxalic acid neutralizes sodium hydroxide to form sodium oxalate and water.", { [oxAcid.id]: 1, [hasNaOH.id]: 2 }, [[naOx, 1], ["H2O", 2]]);
+        }
+        const acetone = findByCounts({ 6: 3, 1: 6, 8: 1 });
+        if (acetone && h2) {
+          const ipoh = resolve("isopropanol");
+          return mkOut(`${acetone.formula} + ${h2.formula} → C₃H₇OH`, "Catalytic Hydrogenation (Ketone Reduction)", "Ni / Pt Catalyst, Heat", "Acetone is hydrogenated to isopropanol (2-propanol).", { [acetone.id]: 1, [h2.id]: 1 }, [[ipoh, 1]]);
+        }
+        const acetald = findByCounts({ 6: 2, 1: 4, 8: 1 });
+        if (acetald && h2) {
+          return mkOut(`${acetald.formula} + ${h2.formula} → C₂H₅OH`, "Catalytic Hydrogenation (Aldehyde Reduction)", "Ni / Pt Catalyst", "Acetaldehyde is reduced by hydrogen to ethanol.", { [acetald.id]: 1, [h2.id]: 1 }, [["C2H5OH", 1]]);
+        }
+        if (pcl3 && cl2) return mkOut(`${pcl3.formula} + ${cl2.formula} ⇌ PCl₅`, "Synthesis (Halogenation)", "Room Temp / Dry Cl₂", "Phosphorus trichloride reacts with chlorine to form phosphorus pentachloride.", { [pcl3.id]: 1, [cl2.id]: 1 }, [[resolve("PCl5"), 1]]);
+        if (cao && hasHCl) return mkOut(`${cao.formula} + 2 ${hasHCl.formula} → CaCl₂ + H₂O`, "Acid–Base (Basic Oxide + Acid)", "Aqueous", "Calcium oxide dissolves in hydrochloric acid to form calcium chloride and water.", { [cao.id]: 1, [hasHCl.id]: 2 }, [["CaCl2", 1], ["H2O", 1]]);
+        const mgo = findByCounts({ 12: 1, 8: 1 });
+        if (mgo && hasHCl) return mkOut(`${mgo.formula} + 2 ${hasHCl.formula} → MgCl₂ + H₂O`, "Acid–Base (Basic Oxide + Acid)", "Aqueous", "Magnesium oxide reacts with hydrochloric acid to form magnesium chloride and water.", { [mgo.id]: 1, [hasHCl.id]: 2 }, [["MgCl2", 1], ["H2O", 1]]);
+        if (na2o && hasHCl) return mkOut(`${na2o.formula} + 2 ${hasHCl.formula} → 2 NaCl + H₂O`, "Acid–Base (Basic Oxide + Acid)", "Aqueous", "Sodium oxide reacts with hydrochloric acid to form sodium chloride and water.", { [na2o.id]: 1, [hasHCl.id]: 2 }, [["NaCl", 2], ["H2O", 1]]);
+        if (cuo && hasHCl) return mkOut(`${cuo.formula} + 2 ${hasHCl.formula} → CuCl₂ + H₂O`, "Acid–Base (Basic Oxide + Acid)", "Warm Aqueous", "Black copper(II) oxide dissolves in hydrochloric acid to form green-blue copper(II) chloride.", { [cuo.id]: 1, [hasHCl.id]: 2 }, [[resolve("CuCl2"), 1], ["H2O", 1]]);
+        const k2o = findByCounts({ 19: 2, 8: 1 });
+        if (k2o && hasWater) return mkOut(`${k2o.formula} + ${hasWater.formula} → 2 KOH`, "Basic Oxide + Water", "Exothermic", "Potassium oxide reacts vigorously with water to form potassium hydroxide.", { [k2o.id]: 1, [hasWater.id]: 1 }, [[resolve("KOH"), 2]]);
+        const bao = findByCounts({ 56: 1, 8: 1 });
+        if (bao && hasWater) return mkOut(`${bao.formula} + ${hasWater.formula} → Ba(OH)₂`, "Basic Oxide + Water", "Exothermic", "Barium oxide reacts with water to form barium hydroxide.", { [bao.id]: 1, [hasWater.id]: 1 }, [[resolve("Ba(OH)2"), 1]]);
+        if (co && cl2) return mkOut(`${co.formula} + ${cl2.formula} → COCl₂`, "Photochemical Synthesis", "Activated Carbon Catalyst / UV", "Carbon monoxide and chlorine combine to form phosgene.", { [co.id]: 1, [cl2.id]: 1 }, [[resolve("COCl2"), 1]]);
+        if (hasSO2 && cl2) return mkOut(`${hasSO2.formula} + ${cl2.formula} → SO₂Cl₂`, "Synthesis (Chlorination)", "Camphor / Activated Carbon Catalyst", "Sulfur dioxide and chlorine combine to form sulfuryl chloride.", { [hasSO2.id]: 1, [cl2.id]: 1 }, [[resolve("SO2Cl2"), 1]]);
+        if (feElem && cl2) return mkOut(`2 ${feElem.formula} + 3 ${cl2.formula} → 2 FeCl₃`, "Direct Redox Synthesis", "Heat (Δ)", "Iron burns in chlorine gas to form iron(III) chloride.", { [feElem.id]: 2, [cl2.id]: 3 }, [[resolve("FeCl3"), 2]]);
+        if (feElem && br2) return mkOut(`2 ${feElem.formula} + 3 ${br2.formula} → 2 FeBr₃`, "Direct Redox Synthesis", "Warm / Liquid Br₂", "Iron reacts with bromine to form iron(III) bromide.", { [feElem.id]: 2, [br2.id]: 3 }, [[resolve("FeBr3"), 2]]);
+        if (fe2o3 && h2so4) return mkOut(`${fe2o3.formula} + 3 ${h2so4.formula} → Fe₂(SO₄)₃ + 3 H₂O`, "Acid–Base (Oxide + Acid)", "Warm Aqueous", "Iron(III) oxide dissolves in sulfuric acid to form iron(III) sulfate and water.", { [fe2o3.id]: 1, [h2so4.id]: 3 }, [[resolve("Fe2(SO4)3"), 1], ["H2O", 3]]);
+        const acAcid = findByCounts({ 6: 2, 1: 4, 8: 2 });
+        if (nh3 && acAcid) return mkOut(`${nh3.formula} + ${acAcid.formula} → CH₃COONH₄`, "Acid–Base Neutralization (Synthesis)", "Aqueous / Gas", "Ammonia neutralizes acetic acid to form ammonium acetate.", { [nh3.id]: 1, [acAcid.id]: 1 }, [[resolve("CH3COONH4"), 1]]);
       }
       if (reactants.length === 3) {
         const findByCounts = c => reactants.find(r => countsEqual(r.elementCounts, c));
@@ -2255,6 +2322,8 @@
             } else if (cKey === "NH4" && aKey === "OH") {
               pList.push({ species: byID.get("NH3"), coefficient: coeff, suffix: "↑" });
               pList.push({ species: byID.get("H2O"), coefficient: coeff, suffix: "" });
+            } else if (cKey === "H" && aKey === "S") {
+              pList.push({ species: resolve("H2S"), coefficient: coeff, suffix: "↑" });
             } else {
               pList.push({ species: sp, coefficient: coeff, suffix: isPrecip ? "↓" : "" });
             }
