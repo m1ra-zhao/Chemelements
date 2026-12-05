@@ -655,6 +655,86 @@
       return { atoms, bonds };
     }
 
+    function buildMolecularGraph(key) {
+      const specs = {
+        "formic acid": [[6,8,8], [[0,1,2],[0,2,1]]],
+        caffeine: [[7,6,7,6,6,6,7,6,7,8,8,6,6,6], [[0,1,1],[1,2,1],[2,3,1],[3,4,2],[4,5,1],[5,0,1],[4,6,1],[6,7,1],[7,8,2],[8,3,1],[1,9,2],[5,10,2],[0,11,1],[2,12,1],[6,13,1]]],
+        naphthalene: [[6,6,6,6,6,6,6,6,6,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[4,6,1],[6,7,2],[7,8,1],[8,9,2],[9,3,1]]],
+        anthracene: [[6,6,6,6,6,6,6,6,6,6,6,6,6,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[4,6,1],[6,7,2],[7,8,1],[8,9,2],[9,3,1],[8,10,1],[10,11,2],[11,12,1],[12,13,2],[13,7,1]]],
+        furan: [[6,6,6,6,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,0,1]]],
+        tetrahydrofuran: [[6,6,6,6,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,0,1]]],
+        thf: [[6,6,6,6,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,0,1]]],
+        thiophene: [[6,6,6,6,16], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,0,1]]],
+        pyrrole: [[6,6,6,6,7], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,0,1]]],
+        imidazole: [[6,6,7,6,7], [[0,1,2],[1,2,1],[2,3,1],[3,4,2],[4,0,1]]],
+        pyrimidine: [[6,7,6,7,6,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1]]],
+        indole: [[6,6,7,6,6,6,6,6,6], [[0,1,2],[1,2,1],[2,3,1],[3,4,2],[4,0,1],[4,5,1],[5,6,2],[6,7,1],[7,8,2],[8,3,1]]],
+        quinoline: [[6,6,6,7,6,6,6,6,6,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[4,6,1],[6,7,2],[7,8,1],[8,9,2],[9,5,1]]],
+        purine: [[7,6,7,6,6,6,7,6,7], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[3,6,1],[6,7,2],[7,8,1],[8,4,1]]],
+        adenine: [[7,6,7,6,6,6,7,6,7,7], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[3,6,1],[6,7,2],[7,8,1],[8,4,1],[5,9,1]]],
+        guanine: [[7,6,7,6,6,6,7,6,7,8,7], [[0,1,1],[1,2,2],[2,3,1],[3,4,2],[4,5,1],[5,0,1],[3,6,1],[6,7,2],[7,8,1],[8,4,1],[5,9,2],[1,10,1]]],
+        cytosine: [[7,6,7,6,6,6,8,7], [[0,1,1],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[1,6,2],[3,7,1]]],
+        thymine: [[7,6,7,6,6,6,8,8,6], [[0,1,1],[1,2,1],[2,3,1],[3,4,2],[4,5,1],[5,0,1],[1,6,2],[3,7,2],[4,8,1]]],
+        uracil: [[7,6,7,6,6,6,8,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,2],[4,5,1],[5,0,1],[1,6,2],[3,7,2]]],
+        dopamine: [[6,6,6,6,6,6,8,8,6,6,7], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[2,6,1],[3,7,1],[0,8,1],[8,9,1],[9,10,1]]],
+        norepinephrine: [[6,6,6,6,6,6,8,8,6,6,7,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[2,6,1],[3,7,1],[0,8,1],[8,9,1],[9,10,1],[8,11,1]]],
+        adrenaline: [[6,6,6,6,6,6,8,8,6,6,7,8,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[2,6,1],[3,7,1],[0,8,1],[8,9,1],[9,10,1],[8,11,1],[10,12,1]]],
+        epinephrine: [[6,6,6,6,6,6,8,8,6,6,7,8,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[2,6,1],[3,7,1],[0,8,1],[8,9,1],[9,10,1],[8,11,1],[10,12,1]]],
+        serotonin: [[6,6,7,6,6,6,6,6,6,8,6,6,7], [[0,1,2],[1,2,1],[2,3,1],[3,4,2],[4,0,1],[4,5,1],[5,6,2],[6,7,1],[7,8,2],[8,3,1],[6,9,1],[0,10,1],[10,11,1],[11,12,1]]],
+        histamine: [[6,6,7,6,7,6,6,7], [[0,1,2],[1,2,1],[2,3,1],[3,4,2],[4,0,1],[0,5,1],[5,6,1],[6,7,1]]],
+        ibuprofen: [[6,6,6,6,6,6,6,6,6,6,6,6,6,8,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[6,7,1],[6,8,1],[8,13,2],[8,14,1],[3,9,1],[9,10,1],[10,11,1],[10,12,1]]],
+        paracetamol: [[6,6,6,6,6,6,8,7,6,8,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[3,6,1],[0,7,1],[7,8,1],[8,9,2],[8,10,1]]],
+        acetaminophen: [[6,6,6,6,6,6,8,7,6,8,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[3,6,1],[0,7,1],[7,8,1],[8,9,2],[8,10,1]]],
+        nicotine: [[6,7,6,6,6,6,6,6,6,7,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[2,6,1],[6,7,1],[7,8,1],[8,9,1],[9,6,1],[9,10,1]]],
+        vanillin: [[6,6,6,6,6,6,6,8,8,8,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[6,7,2],[3,8,1],[2,9,1],[9,10,1]]],
+        catechol: [[6,6,6,6,6,6,8,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[1,7,1]]],
+        hydroquinone: [[6,6,6,6,6,6,8,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[3,7,1]]],
+        niacin: [[6,7,6,6,6,6,6,8,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[2,6,1],[6,7,2],[6,8,1]]],
+        "nicotinic acid": [[6,7,6,6,6,6,6,8,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[2,6,1],[6,7,2],[6,8,1]]],
+        "phthalic acid": [[6,6,6,6,6,6,6,8,8,6,8,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[6,7,2],[6,8,1],[1,9,1],[9,10,2],[9,11,1]]],
+        "terephthalic acid": [[6,6,6,6,6,6,6,8,8,6,8,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[6,7,2],[6,8,1],[3,9,1],[9,10,2],[9,11,1]]],
+        melamine: [[6,7,6,7,6,7,7,7,7], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[2,7,1],[4,8,1]]],
+        thiourea: [[6,16,7,7], [[0,1,2],[0,2,1],[0,3,1]]],
+        guanidine: [[6,7,7,7], [[0,1,2],[0,2,1],[0,3,1]]],
+        caprolactam: [[6,7,6,6,6,6,6,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,6,1],[6,0,1],[0,7,2]]],
+        "bisphenol a": [[6,6,6,6,6,6,8,6,6,6,6,6,6,6,6,6,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[3,6,1],[0,7,1],[7,8,1],[7,9,1],[7,10,1],[10,11,2],[11,12,1],[12,13,2],[13,14,1],[14,15,2],[15,10,1],[13,16,1]]],
+        camphor: [[6,6,6,6,6,6,6,6,6,6,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1],[0,6,1],[6,3,1],[6,7,1],[6,8,1],[0,9,1],[1,10,2]]],
+        cinnamaldehyde: [[6,6,6,6,6,6,6,6,6,8], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[6,7,2],[7,8,1],[8,9,2]]],
+        limonene: [[6,6,6,6,6,6,6,6,6,6], [[0,1,2],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1],[0,6,1],[3,7,1],[7,8,2],[7,9,1]]],
+        acrylonitrile: [[6,6,6,7], [[0,1,2],[1,2,1],[2,3,3]]],
+        acrylamide: [[6,6,6,8,7], [[0,1,2],[1,2,1],[2,3,2],[2,4,1]]],
+        "ethylene oxide": [[6,6,8], [[0,1,1],[1,2,1],[2,0,1]]],
+        oxirane: [[6,6,8], [[0,1,1],[1,2,1],[2,0,1]]],
+        epichlorohydrin: [[6,6,8,6,17], [[0,1,1],[1,2,1],[2,0,1],[0,3,1],[3,4,1]]],
+        cyclohexanol: [[6,6,6,6,6,6,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1],[0,6,1]]],
+        cyclohexanone: [[6,6,6,6,6,6,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1],[0,6,2]]],
+        morpholine: [[6,6,8,6,6,7], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1]]],
+        piperidine: [[6,6,6,6,6,7], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1]]],
+        piperazine: [[6,6,7,6,6,7], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1]]],
+        pyrrolidine: [[6,6,6,6,7], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,0,1]]],
+        "1,4-dioxane": [[6,6,8,6,6,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1]]],
+        dioxane: [[6,6,8,6,6,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1]]],
+        creatine: [[7,6,7,7,6,6,6,8,8], [[0,1,2],[1,2,1],[1,3,1],[3,4,1],[3,5,1],[5,6,1],[6,7,2],[6,8,1]]],
+        creatinine: [[7,6,7,6,6,7,6,8], [[0,1,2],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,1,1],[2,6,1],[4,7,2]]],
+        ribose: [[6,6,6,6,8,6,8,8,8,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,0,1],[3,5,1],[0,6,1],[1,7,1],[2,8,1],[5,9,1]]],
+        deoxyribose: [[6,6,6,6,8,6,8,8,8], [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,0,1],[3,5,1],[0,6,1],[2,7,1],[5,8,1]]],
+        benzophenone: [[6,6,6,6,6,6,6,8,6,6,6,6,6,6], [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[6,7,2],[6,8,1],[8,9,2],[9,10,1],[10,11,2],[11,12,1],[12,13,2],[13,8,1]]]
+      };
+      const entry = specs[key];
+      if (!entry) return null;
+      const atoms = [...entry[0]];
+      const bonds = entry[1].map(b => [...b]);
+      const used = new Array(atoms.length).fill(0);
+      bonds.forEach(([u, v, o]) => { used[u] += o; used[v] += o; });
+      const heavyN = atoms.length;
+      for (let i = 0; i < heavyN; i++) {
+        const cap = typicalValence(atoms[i]);
+        const need = Math.max(0, cap - used[i]);
+        for (let k = 0; k < need; k++) { bonds.push([i, atoms.length, 1]); atoms.push(1); }
+      }
+      return { atoms, bonds };
+    }
+
     function buildEsterGraph(acidC, alcC) {
       const atoms = [], bonds = [];
       for (let i = 0; i < acidC - 1; i++) {
@@ -900,12 +980,17 @@
         "m-xylene": ["C₈H₁₀", { 6: 8, 1: 10 }], "p-xylene": ["C₈H₁₀", { 6: 8, 1: 10 }],
         tetrahydrofuran: ["C₄H₈O", { 6: 4, 1: 8, 8: 1 }], thf: ["C₄H₈O", { 6: 4, 1: 8, 8: 1 }],
         furan: ["C₄H₄O", { 6: 4, 1: 4, 8: 1 }], quinoline: ["C₉H₇N", { 6: 9, 1: 7, 7: 1 }],
-        indole: ["C₈H₇N", { 6: 8, 1: 7, 7: 1 }], pyrrole: ["C₄H₅N", { 6: 4, 1: 5, 7: 1 }]
+        indole: ["C₈H₇N", { 6: 8, 1: 7, 7: 1 }], pyrrole: ["C₄H₅N", { 6: 4, 1: 5, 7: 1 }],
+        thiophene: ["C₄H₄S", { 6: 4, 1: 4, 16: 1 }], imidazole: ["C₃H₄N₂", { 6: 3, 1: 4, 7: 2 }],
+        pyrimidine: ["C₄H₄N₂", { 6: 4, 1: 4, 7: 2 }], purine: ["C₅H₄N₄", { 6: 5, 1: 4, 7: 4 }]
       };
       if (polyArom[trimmed]) {
         const [f, c] = polyArom[trimmed];
         const title = raw.trim().replace(/\b\w/g, m => m.toUpperCase());
-        return materializeSpecies({ id: `iupac_${f}`, formula: f, name: title, sub: "", aliases: [trimmed], elementCounts: c });
+        const sp = { id: `iupac_${f}`, formula: f, name: title, sub: "", aliases: [trimmed], elementCounts: c };
+        const mg = buildMolecularGraph(trimmed);
+        if (mg) sp._graph = mg;
+        return materializeSpecies(sp);
       }
       {
         let s = trimmed.replace(/\b\d+(,\d+)*-/g, "").replace(/-\d+(,\d+)*-/g, "").replace(/[-\s]/g, "");
@@ -1036,6 +1121,38 @@
         "terephthalic acid": ["C₈H₆O₄", { 6: 8, 1: 6, 8: 4 }],
         caprolactam: ["C₆H₁₁NO", { 6: 6, 1: 11, 7: 1, 8: 1 }],
         "bisphenol a": ["C₁₅H₁₆O₂", { 6: 15, 1: 16, 8: 2 }],
+        adenine: ["C₅H₅N₅", { 6: 5, 1: 5, 7: 5 }],
+        guanine: ["C₅H₅N₅O", { 6: 5, 1: 5, 7: 5, 8: 1 }],
+        cytosine: ["C₄H₅N₃O", { 6: 4, 1: 5, 7: 3, 8: 1 }],
+        thymine: ["C₅H₆N₂O₂", { 6: 5, 1: 6, 7: 2, 8: 2 }],
+        uracil: ["C₄H₄N₂O₂", { 6: 4, 1: 4, 7: 2, 8: 2 }],
+        morphine: ["C₁₇H₁₉NO₃", { 6: 17, 1: 19, 7: 1, 8: 3 }],
+        codeine: ["C₁₈H₂₁NO₃", { 6: 18, 1: 21, 7: 1, 8: 3 }],
+        lidocaine: ["C₁₄H₂₂N₂O", { 6: 14, 1: 22, 7: 2, 8: 1 }],
+        procaine: ["C₁₃H₂₀N₂O₂", { 6: 13, 1: 20, 7: 2, 8: 2 }],
+        benzocaine: ["C₉H₁₁NO₂", { 6: 9, 1: 11, 7: 1, 8: 2 }],
+        metformin: ["C₄H₁₁N₅", { 6: 4, 1: 11, 7: 5 }],
+        warfarin: ["C₁₉H₁₆O₄", { 6: 19, 1: 16, 8: 4 }],
+        testosterone: ["C₁₉H₂₈O₂", { 6: 19, 1: 28, 8: 2 }],
+        estradiol: ["C₁₈H₂₄O₂", { 6: 18, 1: 24, 8: 2 }],
+        progesterone: ["C₂₁H₃₀O₂", { 6: 21, 1: 30, 8: 2 }],
+        cortisol: ["C₂₁H₃₀O₅", { 6: 21, 1: 30, 8: 5 }],
+        norepinephrine: ["C₈H₁₁NO₃", { 6: 8, 1: 11, 7: 1, 8: 3 }],
+        retinol: ["C₂₀H₃₀O", { 6: 20, 1: 30, 8: 1 }],
+        riboflavin: ["C₁₇H₂₀N₄O₆", { 6: 17, 1: 20, 7: 4, 8: 6 }],
+        thiamine: ["C₁₂H₁₇N₄OS", { 6: 12, 1: 17, 7: 4, 8: 1, 16: 1 }],
+        benzophenone: ["C₁₃H₁₀O", { 6: 13, 1: 10, 8: 1 }],
+        quinine: ["C₂₀H₂₄N₂O₂", { 6: 20, 1: 24, 7: 2, 8: 2 }],
+        capsaicin: ["C₁₈H₂₇NO₃", { 6: 18, 1: 27, 7: 1, 8: 3 }],
+        piperine: ["C₁₇H₁₉NO₃", { 6: 17, 1: 19, 7: 1, 8: 3 }],
+        curcumin: ["C₂₁H₂₀O₆", { 6: 21, 1: 20, 8: 6 }],
+        resveratrol: ["C₁₄H₁₂O₃", { 6: 14, 1: 12, 8: 3 }],
+        quercetin: ["C₁₅H₁₀O₇", { 6: 15, 1: 10, 8: 7 }],
+        "beta-carotene": ["C₄₀H₅₆", { 6: 40, 1: 56 }],
+        lycopene: ["C₄₀H₅₆", { 6: 40, 1: 56 }],
+        camphorquinone: ["C₁₀H₁₄O₂", { 6: 10, 1: 14, 8: 2 }],
+        cyclohexanol: ["C₆H₁₂O", { 6: 6, 1: 12, 8: 1 }],
+        cyclohexanone: ["C₆H₁₀O", { 6: 6, 1: 10, 8: 1 }],
         formaldehyde: ["CH₂O", { 6: 1, 1: 2, 8: 1 }], acetaldehyde: ["C₂H₄O", { 6: 2, 1: 4, 8: 1 }],
         acetone: ["C₃H₆O", { 6: 3, 1: 6, 8: 1 }], "formic acid": ["HCOOH", { 6: 1, 1: 2, 8: 2 }],
         "acetic acid": ["CH₃COOH", { 6: 2, 1: 4, 8: 2 }], "propionic acid": ["C₃H₆O₂", { 6: 3, 1: 6, 8: 2 }],
@@ -1062,7 +1179,7 @@
         const [f, c] = trivAlip[trimmed];
         const title = raw.trim().replace(/\b\w/g, m => m.toUpperCase());
         const sp = { id: `iupac_${f}`, formula: f, name: title, sub: "", aliases: [trimmed], elementCounts: c };
-        const aaGraph = buildAminoAcidGraph(trimmed);
+        const aaGraph = buildAminoAcidGraph(trimmed) || buildMolecularGraph(trimmed);
         if (aaGraph) sp._graph = aaGraph;
         return materializeSpecies(sp);
       }
@@ -1512,6 +1629,56 @@
             products: [{ species: byID.get("CaCO3"), coefficient: 1 }, { species: byID.get("H2O"), coefficient: 1 }, { species: byID.get("CO2"), coefficient: 1 }]
           };
         }
+        if (countsEqual(r0.elementCounts, { 29: 2, 8: 5, 1: 2, 6: 1 })) {
+          return {
+            equation: "Cu₂(OH)₂CO₃ → 2 CuO + H₂O + CO₂↑",
+            reactionType: "Thermal Decomposition",
+            conditions: "Heat (Δ)",
+            notes: "Basic copper(II) carbonate (malachite) decomposes on heating into black copper(II) oxide, steam, and CO₂.",
+            reactantCoefficients: { [r0.id]: 1 },
+            products: [{ species: byID.get("CuO"), coefficient: 2 }, { species: byID.get("H2O"), coefficient: 1 }, { species: byID.get("CO2"), coefficient: 1 }]
+          };
+        }
+        if (countsEqual(r0.elementCounts, { 26: 1, 16: 1, 8: 4 })) {
+          return {
+            equation: "2 FeSO₄ → Fe₂O₃ + SO₂↑ + SO₃↑",
+            reactionType: "Thermal Decomposition",
+            conditions: "Strong Heat (Δ)",
+            notes: "Anhydrous iron(II) sulfate decomposes on strong heating into iron(III) oxide, sulfur dioxide, and sulfur trioxide.",
+            reactantCoefficients: { [r0.id]: 2 },
+            products: [{ species: byID.get("Fe2O3"), coefficient: 1 }, { species: byID.get("SO2"), coefficient: 1 }, { species: byID.get("SO3"), coefficient: 1 }]
+          };
+        }
+        if (countsEqual(r0.elementCounts, { 7: 2, 1: 4, 8: 2 })) {
+          return {
+            equation: "NH₄NO₂ → N₂↑ + 2 H₂O",
+            reactionType: "Thermal Decomposition (Redox)",
+            conditions: "Gentle Heat (~70 °C)",
+            notes: "Ammonium nitrite decomposes cleanly into nitrogen gas and water.",
+            reactantCoefficients: { [r0.id]: 1 },
+            products: [{ species: byID.get("N2"), coefficient: 1 }, { species: byID.get("H2O"), coefficient: 2 }]
+          };
+        }
+        if (countsEqual(r0.elementCounts, { 47: 2, 8: 1 })) {
+          return {
+            equation: "2 Ag₂O → 4 Ag + O₂↑",
+            reactionType: "Thermal Decomposition",
+            conditions: "Heat (> 200 °C)",
+            notes: "Silver(I) oxide decomposes on gentle heating to metallic silver and oxygen gas.",
+            reactantCoefficients: { [r0.id]: 2 },
+            products: [{ species: resolve("Ag"), coefficient: 4 }, { species: byID.get("O2"), coefficient: 1 }]
+          };
+        }
+        if (countsEqual(r0.elementCounts, { 80: 1, 8: 1 })) {
+          return {
+            equation: "2 HgO → 2 Hg + O₂↑",
+            reactionType: "Thermal Decomposition",
+            conditions: "Heat (> 400 °C)",
+            notes: "Mercury(II) oxide decomposes on heating into liquid mercury and oxygen gas (Priestley's experiment).",
+            reactantCoefficients: { [r0.id]: 2 },
+            products: [{ species: resolve("Hg"), coefficient: 2 }, { species: byID.get("O2"), coefficient: 1 }]
+          };
+        }
       }
       if (reactants.length === 2 && idSet.has("C2H4") && idSet.has("Br2")) {
         const prod = resolve("1,2-dibromoethane");
@@ -1848,6 +2015,39 @@
         if (h2o2 && h2s) {
           return mkOut(`${h2o2.formula} + ${h2s.formula} → S↓ + 2 H₂O`, "Peroxide Oxidation (Redox)", "Aqueous", "Hydrogen peroxide oxidizes hydrogen sulfide to precipitate elemental sulfur.", { [h2o2.id]: 1, [h2s.id]: 1 }, [["S", 1], ["H2O", 2]]);
         }
+        const cu2s = findByCounts({ 29: 2, 16: 1 });
+        if (cu2s && o2) return mkOut(`2 ${cu2s.formula} + 3 ${o2.formula} → 2 Cu₂O + 2 SO₂↑`, "Sulfide Roasting (Metallurgy)", "High Heat (Δ)", "Copper(I) sulfide is roasted in air to copper(I) oxide and sulfur dioxide.", { [cu2s.id]: 2, [o2.id]: 3 }, [[resolve("Cu2O"), 2], ["SO2", 2]]);
+        const zns = findByCounts({ 30: 1, 16: 1 });
+        if (zns && o2) return mkOut(`2 ${zns.formula} + 3 ${o2.formula} → 2 ZnO + 2 SO₂↑`, "Sulfide Roasting (Metallurgy)", "High Heat (Δ)", "Zinc blende is roasted in oxygen to zinc oxide and sulfur dioxide.", { [zns.id]: 2, [o2.id]: 3 }, [["ZnO", 2], ["SO2", 2]]);
+        const pbs = findByCounts({ 82: 1, 16: 1 });
+        if (pbs && o2) return mkOut(`2 ${pbs.formula} + 3 ${o2.formula} → 2 PbO + 2 SO₂↑`, "Sulfide Roasting (Metallurgy)", "High Heat (Δ)", "Galena is roasted in air to lead(II) oxide and sulfur dioxide.", { [pbs.id]: 2, [o2.id]: 3 }, [[resolve("PbO"), 2], ["SO2", 2]]);
+        if (fes && o2) return mkOut(`4 ${fes.formula} + 7 ${o2.formula} → 2 Fe₂O₃ + 4 SO₂↑`, "Sulfide Roasting", "High Heat (Δ)", "Iron(II) sulfide is roasted in excess oxygen to iron(III) oxide and sulfur dioxide.", { [fes.id]: 4, [o2.id]: 7 }, [["Fe2O3", 2], ["SO2", 4]]);
+        if (nh3 && cuo) return mkOut(`2 ${nh3.formula} + 3 ${cuo.formula} → 3 Cu + N₂↑ + 3 H₂O`, "Oxide Reduction by Ammonia", "Heat (Δ)", "Ammonia reduces hot copper(II) oxide to metallic copper, nitrogen gas, and steam.", { [nh3.id]: 2, [cuo.id]: 3 }, [["Cu", 3], ["N2", 1], ["H2O", 3]]);
+        if (nh3 && cl2) return mkOut(`8 ${nh3.formula} + 3 ${cl2.formula} → N₂↑ + 6 NH₄Cl`, "Redox (Ammonia + Chlorine)", "Room Temperature", "Excess ammonia reacts with chlorine gas to form nitrogen and white ammonium chloride smoke.", { [nh3.id]: 8, [cl2.id]: 3 }, [["N2", 1], ["NH4Cl", 6]]);
+        const kclo3 = findByCounts({ 19: 1, 17: 1, 8: 3 });
+        if (kclo3 && hasHCl) return mkOut(`${kclo3.formula} + 6 ${hasHCl.formula} → KCl + 3 Cl₂↑ + 3 H₂O`, "Comproportionation (Redox)", "Conc. HCl", "Potassium chlorate oxidizes hydrochloric acid to evolve chlorine gas.", { [kclo3.id]: 1, [hasHCl.id]: 6 }, [[resolve("KCl"), 1], ["Cl2", 3], ["H2O", 3]]);
+        const kbro3 = findByCounts({ 19: 1, 35: 1, 8: 3 }), hbr = findByCounts({ 1: 1, 35: 1 });
+        if (kbro3 && hbr) return mkOut(`${kbro3.formula} + 6 ${hbr.formula} → KBr + 3 Br₂ + 3 H₂O`, "Comproportionation (Redox)", "Aqueous", "Potassium bromate oxidizes hydrobromic acid to elemental bromine.", { [kbro3.id]: 1, [hbr.id]: 6 }, [[resolve("KBr"), 1], ["Br2", 3], ["H2O", 3]]);
+        const i2 = findByCounts({ 53: 2 });
+        if (i2 && na2s2o3) return mkOut(`${i2.formula} + 2 ${na2s2o3.formula} → 2 NaI + Na₂S₄O₆`, "Iodometric Titration (Redox)", "Aqueous", "Iodine is reduced by thiosulfate to iodide while forming sodium tetrathionate.", { [i2.id]: 1, [na2s2o3.id]: 2 }, [[resolve("NaI"), 2], [resolve("Na2S4O6"), 1]]);
+        const cuso4 = findByCounts({ 29: 1, 16: 1, 8: 4 });
+        if (cuso4 && ki) return mkOut(`2 ${cuso4.formula} + 4 ${ki.formula} → 2 CuI↓ + I₂ + 2 K₂SO₄`, "Redox / Precipitation", "Aqueous", "Copper(II) sulfate oxidizes iodide to iodine and precipitates white copper(I) iodide.", { [cuso4.id]: 2, [ki.id]: 4 }, [[resolve("CuI"), 2], ["I2", 1], [resolve("K2SO4"), 2]]);
+        const bao2 = findByCounts({ 56: 1, 8: 2 });
+        if (bao2 && h2so4) return mkOut(`${bao2.formula} + ${h2so4.formula} → BaSO₄↓ + H₂O₂`, "Peroxide Preparation", "Cold Aqueous", "Barium peroxide reacts with sulfuric acid to precipitate barium sulfate and yield hydrogen peroxide.", { [bao2.id]: 1, [h2so4.id]: 1 }, [["BaSO4", 1], ["H2O2", 1]]);
+        const p4o10 = findByCounts({ 15: 4, 8: 10 });
+        if (cao && p4o10) return mkOut(`6 ${cao.formula} + ${p4o10.formula} → 2 Ca₃(PO₄)₂`, "Basic Oxide + Acidic Oxide", "High Heat (Δ)", "Calcium oxide reacts with phosphorus pentoxide to form calcium phosphate.", { [cao.id]: 6, [p4o10.id]: 1 }, [[resolve("Ca3(PO4)2"), 2]]);
+        if (cao && sio2) return mkOut(`${cao.formula} + ${sio2.formula} → CaSiO₃`, "Blast Furnace Slag Formation", "High Heat (> 1200 °C)", "Lime flux combines with silica impurity to form molten calcium silicate slag.", { [cao.id]: 1, [sio2.id]: 1 }, [[resolve("CaSiO3"), 1]]);
+        if (etoh && hbr) return mkOut(`${etoh.formula} + ${hbr.formula} → C₂H₅Br + H₂O`, "Nucleophilic Substitution (SN2)", "H₂SO₄ Catalyst, Heat (Δ)", "Ethanol reacts with hydrobromic acid to form bromoethane and water.", { [etoh.id]: 1, [hbr.id]: 1 }, [["C2H5Br", 1], ["H2O", 1]]);
+        const meoh = findByCounts({ 6: 1, 1: 4, 8: 1 });
+        if (meoh && hbr) return mkOut(`${meoh.formula} + ${hbr.formula} → CH₃Br + H₂O`, "Nucleophilic Substitution (SN2)", "Heat (Δ)", "Methanol reacts with hydrobromic acid to form bromomethane and water.", { [meoh.id]: 1, [hbr.id]: 1 }, [[resolve("CH3Br"), 1], ["H2O", 1]]);
+        if (meoh && co) return mkOut(`${meoh.formula} + ${co.formula} → CH₃COOH`, "Monsanto Acetic Acid Process", "Rh / I⁻ Catalyst, 180 °C, 30 atm", "Carbonylation of methanol yields acetic acid.", { [meoh.id]: 1, [co.id]: 1 }, [["CH3COOH", 1]]);
+        if (c2h2 && hasWater) return mkOut(`${c2h2.formula} + ${hasWater.formula} → CH₃CHO`, "Kucherov Alkyne Hydration", "HgSO₄ / H₂SO₄ Catalyst, 60 °C", "Ethyne hydrates via vinyl alcohol tautomerization to acetaldehyde.", { [c2h2.id]: 1, [hasWater.id]: 1 }, [["CH3CHO", 1]]);
+        if (c2h2 && hasHCl) return mkOut(`${c2h2.formula} + ${hasHCl.formula} → C₂H₃Cl`, "Alkyne Hydrochlorination", "HgCl₂ Catalyst, 150 °C", "Hydrogen chloride adds across acetylene to produce vinyl chloride monomer.", { [c2h2.id]: 1, [hasHCl.id]: 1 }, [[resolve("vinyl chloride"), 1]]);
+        const c6h6 = findByCounts({ 6: 6, 1: 6 }), h2 = findByCounts({ 1: 2 });
+        if (c6h6 && h2) return mkOut(`${c6h6.formula} + 3 ${h2.formula} → C₆H₁₂`, "Catalytic Hydrogenation", "Ni / Pt Catalyst, 150 °C, High Pressure", "Benzene is fully hydrogenated to cyclohexane.", { [c6h6.id]: 1, [h2.id]: 3 }, [[resolve("cyclohexane"), 1]]);
+        const phoh = findByCounts({ 6: 6, 1: 6, 8: 1 });
+        if (phoh && br2) return mkOut(`${phoh.formula} + 3 ${br2.formula} → C₆H₂Br₃OH↓ + 3 HBr`, "Electrophilic Aromatic Bromination", "Aqueous Bromine Water", "Phenol rapidly reacts with bromine water to form a white precipitate of 2,4,6-tribromophenol.", { [phoh.id]: 1, [br2.id]: 3 }, [[resolve("C6H3Br3O"), 1], ["HBr", 3]]);
+        if (h2s && i2) return mkOut(`${h2s.formula} + ${i2.formula} → 2 HI + S↓`, "Redox (Iodine Oxidation)", "Aqueous", "Iodine oxidizes hydrogen sulfide to elemental sulfur and hydroiodic acid.", { [h2s.id]: 1, [i2.id]: 1 }, [["HI", 2], ["S", 1]]);
         if (alElem && hasNaOH) {
           const naalo2 = resolve("NaAlO2");
           return mkOut(`2 ${alElem.formula} + 2 ${hasNaOH.formula} + 2 H₂O → 2 NaAlO₂ + 3 H₂↑`, "Amphoteric Metal + Strong Base", "Aqueous NaOH", "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.", { [alElem.id]: 2, [hasNaOH.id]: 2 }, [[naalo2, 2], ["H2", 3]]);
@@ -1938,6 +2138,34 @@
             products: [{ species: byID.get("H2SO4"), coefficient: 1 }, { species: byID.get("HCl"), coefficient: 2 }]
           };
         }
+        const no2 = findByCounts({ 7: 1, 8: 2 });
+        if (no2 && o2 && w) return { equation: `4 ${no2.formula} + ${o2.formula} + 2 ${w.formula} → 4 HNO₃`, reactionType: "Ostwald Absorption (Redox)", conditions: "Aqueous", notes: "Nitrogen dioxide and oxygen are absorbed in water to produce nitric acid cleanly.", reactantCoefficients: { [no2.id]: 4, [o2.id]: 1, [w.id]: 2 }, products: [{ species: byID.get("HNO3"), coefficient: 4 }] };
+        const no = findByCounts({ 7: 1, 8: 1 });
+        if (no && o2 && w) return { equation: `4 ${no.formula} + 3 ${o2.formula} + 2 ${w.formula} → 4 HNO₃`, reactionType: "Ostwald Oxidation & Absorption", conditions: "Aqueous", notes: "Nitric oxide is oxidized by oxygen in water to form nitric acid.", reactantCoefficients: { [no.id]: 4, [o2.id]: 3, [w.id]: 2 }, products: [{ species: byID.get("HNO3"), coefficient: 4 }] };
+        if (so2 && kmno4 && w) return { equation: `5 ${so2.formula} + 2 ${kmno4.formula} + 2 ${w.formula} → K₂SO₄ + 2 MnSO₄ + 2 H₂SO₄`, reactionType: "Redox (Permanganate + SO₂)", conditions: "Aqueous", notes: "Sulfur dioxide decolorizes purple potassium permanganate solution.", reactantCoefficients: { [so2.id]: 5, [kmno4.id]: 2, [w.id]: 2 }, products: [{ species: resolve("K2SO4"), coefficient: 1 }, { species: resolve("MnSO4"), coefficient: 2 }, { species: byID.get("H2SO4"), coefficient: 2 }] };
+        const h2s = findByCounts({ 1: 2, 16: 1 });
+        if (h2s && kmno4 && h2so4) return { equation: `5 ${h2s.formula} + 2 ${kmno4.formula} + 3 ${h2so4.formula} → K₂SO₄ + 2 MnSO₄ + 5 S↓ + 8 H₂O`, reactionType: "Redox (Permanganate + H₂S)", conditions: "Acidic Aqueous", notes: "Acidified permanganate oxidizes hydrogen sulfide to elemental sulfur.", reactantCoefficients: { [h2s.id]: 5, [kmno4.id]: 2, [h2so4.id]: 3 }, products: [{ species: resolve("K2SO4"), coefficient: 1 }, { species: resolve("MnSO4"), coefficient: 2 }, { species: byID.get("S"), coefficient: 5 }, { species: byID.get("H2O"), coefficient: 8 }] };
+        const ki = findByCounts({ 19: 1, 53: 1 });
+        if (ki && kmno4 && h2so4) return { equation: `10 ${ki.formula} + 2 ${kmno4.formula} + 8 ${h2so4.formula} → 6 K₂SO₄ + 2 MnSO₄ + 5 I₂ + 8 H₂O`, reactionType: "Redox Titration (Permanganate + Iodide)", conditions: "Acidic Aqueous", notes: "Acidified permanganate oxidizes iodide to iodine.", reactantCoefficients: { [ki.id]: 10, [kmno4.id]: 2, [h2so4.id]: 8 }, products: [{ species: resolve("K2SO4"), coefficient: 6 }, { species: resolve("MnSO4"), coefficient: 2 }, { species: byID.get("I2"), coefficient: 5 }, { species: byID.get("H2O"), coefficient: 8 }] };
+        if (feso4 && kmno4 && h2so4) return { equation: `10 ${feso4.formula} + 2 ${kmno4.formula} + 8 ${h2so4.formula} → K₂SO₄ + 2 MnSO₄ + 5 Fe₂(SO₄)₃ + 8 H₂O`, reactionType: "Redox Titration (Permanganate + Iron(II))", conditions: "Acidic Aqueous", notes: "Classic permanganatometric titration of iron(II) sulfate to iron(III) sulfate.", reactantCoefficients: { [feso4.id]: 10, [kmno4.id]: 2, [h2so4.id]: 8 }, products: [{ species: resolve("K2SO4"), coefficient: 1 }, { species: resolve("MnSO4"), coefficient: 2 }, { species: resolve("Fe2(SO4)3"), coefficient: 5 }, { species: byID.get("H2O"), coefficient: 8 }] };
+        const h2c2o4 = findByCounts({ 1: 2, 6: 2, 8: 4 });
+        if (h2c2o4 && kmno4 && h2so4) return { equation: `5 ${h2c2o4.formula} + 2 ${kmno4.formula} + 3 ${h2so4.formula} → K₂SO₄ + 2 MnSO₄ + 10 CO₂↑ + 8 H₂O`, reactionType: "Redox Titration (Permanganate + Oxalic Acid)", conditions: "Acidic Aqueous, Warm (60 °C)", notes: "Autocatalytic redox titration of oxalic acid by permanganate.", reactantCoefficients: { [h2c2o4.id]: 5, [kmno4.id]: 2, [h2so4.id]: 3 }, products: [{ species: resolve("K2SO4"), coefficient: 1 }, { species: resolve("MnSO4"), coefficient: 2 }, { species: byID.get("CO2"), coefficient: 10 }, { species: byID.get("H2O"), coefficient: 8 }] };
+        const na2so3 = findByCounts({ 11: 2, 16: 1, 8: 3 });
+        if (na2so3 && kmno4 && h2so4) return { equation: `5 ${na2so3.formula} + 2 ${kmno4.formula} + 3 ${h2so4.formula} → 5 Na₂SO₄ + K₂SO₄ + 2 MnSO₄ + 3 H₂O`, reactionType: "Redox (Permanganate + Sulfite)", conditions: "Acidic Aqueous", notes: "Acidified permanganate oxidizes sulfite ions to sulfate.", reactantCoefficients: { [na2so3.id]: 5, [kmno4.id]: 2, [h2so4.id]: 3 }, products: [{ species: byID.get("Na2SO4"), coefficient: 5 }, { species: resolve("K2SO4"), coefficient: 1 }, { species: resolve("MnSO4"), coefficient: 2 }, { species: byID.get("H2O"), coefficient: 3 }] };
+        const kio3 = findByCounts({ 19: 1, 53: 1, 8: 3 });
+        if (kio3 && ki && h2so4) return { equation: `${kio3.formula} + 5 ${ki.formula} + 3 ${h2so4.formula} → 3 K₂SO₄ + 3 I₂ + 3 H₂O`, reactionType: "Comproportionation (Iodate + Iodide)", conditions: "Acidic Aqueous", notes: "Iodate and iodide comproportionate in acid to liberate iodine.", reactantCoefficients: { [kio3.id]: 1, [ki.id]: 5, [h2so4.id]: 3 }, products: [{ species: resolve("K2SO4"), coefficient: 3 }, { species: byID.get("I2"), coefficient: 3 }, { species: byID.get("H2O"), coefficient: 3 }] };
+        const sio2 = findByCounts({ 14: 1, 8: 2 }), c = findByCounts({ 6: 1 });
+        if (sio2 && c && cl2) return { equation: `${sio2.formula} + 2 ${c.formula} + 2 ${cl2.formula} → SiCl₄ + 2 CO↑`, reactionType: "Carbochlorination", conditions: "High Heat (~1000 °C)", notes: "Silica reacts with carbon and chlorine at high temperature to form silicon tetrachloride.", reactantCoefficients: { [sio2.id]: 1, [c.id]: 2, [cl2.id]: 2 }, products: [{ species: resolve("SiCl4"), coefficient: 1 }, { species: byID.get("CO"), coefficient: 2 }] };
+        const tio2 = findByCounts({ 22: 1, 8: 2 });
+        if (tio2 && c && cl2) return { equation: `${tio2.formula} + 2 ${c.formula} + 2 ${cl2.formula} → TiCl₄ + 2 CO↑`, reactionType: "Kroll Process (Carbochlorination)", conditions: "~900 °C", notes: "Titanium dioxide is chlorinated with carbon and chlorine to titanium tetrachloride.", reactantCoefficients: { [tio2.id]: 1, [c.id]: 2, [cl2.id]: 2 }, products: [{ species: resolve("TiCl4"), coefficient: 1 }, { species: byID.get("CO"), coefficient: 2 }] };
+        const i2 = findByCounts({ 53: 2 });
+        if (so2 && i2 && w) return { equation: `${so2.formula} + ${i2.formula} + 2 ${w.formula} → H₂SO₄ + 2 HI`, reactionType: "Bunsen Reaction (Redox)", conditions: "Aqueous", notes: "Sulfur dioxide reduces iodine in water to form sulfuric and hydroiodic acids.", reactantCoefficients: { [so2.id]: 1, [i2.id]: 1, [w.id]: 2 }, products: [{ species: byID.get("H2SO4"), coefficient: 1 }, { species: resolve("HI"), coefficient: 2 }] };
+        if (h2o2 && ki && h2so4) return { equation: `${h2o2.formula} + 2 ${ki.formula} + ${h2so4.formula} → K₂SO₄ + I₂ + 2 H₂O`, reactionType: "Peroxide Oxidation (Redox)", conditions: "Acidic Aqueous", notes: "Acidified hydrogen peroxide oxidizes iodide to brown iodine.", reactantCoefficients: { [h2o2.id]: 1, [ki.id]: 2, [h2so4.id]: 1 }, products: [{ species: resolve("K2SO4"), coefficient: 1 }, { species: byID.get("I2"), coefficient: 1 }, { species: byID.get("H2O"), coefficient: 2 }] };
+        if (h2o2 && feso4 && h2so4) return { equation: `${h2o2.formula} + 2 ${feso4.formula} + ${h2so4.formula} → Fe₂(SO₄)₃ + 2 H₂O`, reactionType: "Fenton / Iron(II) Oxidation", conditions: "Acidic Aqueous", notes: "Hydrogen peroxide oxidizes iron(II) sulfate to iron(III) sulfate in acid.", reactantCoefficients: { [h2o2.id]: 1, [feso4.id]: 2, [h2so4.id]: 1 }, products: [{ species: resolve("Fe2(SO4)3"), coefficient: 1 }, { species: byID.get("H2O"), coefficient: 2 }] };
+        const naclo = findByCounts({ 11: 1, 17: 1, 8: 1 });
+        if (naclo && co2 && w) return { equation: `${naclo.formula} + ${co2.formula} + ${w.formula} → NaHCO₃ + HClO`, reactionType: "Weak Acid Displacement", conditions: "Aqueous", notes: "Carbonic acid displaces hypochlorous acid from sodium hypochlorite, activating bleach.", reactantCoefficients: { [naclo.id]: 1, [co2.id]: 1, [w.id]: 1 }, products: [{ species: byID.get("NaHCO3"), coefficient: 1 }, { species: resolve("HClO"), coefficient: 1 }] };
+        const caclo2 = findByCounts({ 20: 1, 17: 2, 8: 2 });
+        if (caclo2 && co2 && w) return { equation: `${caclo2.formula} + ${co2.formula} + ${w.formula} → CaCO₃↓ + 2 HClO`, reactionType: "Bleaching Powder Activation", conditions: "Moist Air / Aqueous", notes: "Atmospheric CO₂ reacts with bleaching powder to release hypochlorous acid.", reactantCoefficients: { [caclo2.id]: 1, [co2.id]: 1, [w.id]: 1 }, products: [{ species: byID.get("CaCO3"), coefficient: 1 }, { species: resolve("HClO"), coefficient: 2 }] };
       }
 
       // 2. General Hydrocarbon / Alcohol Combustion

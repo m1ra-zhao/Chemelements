@@ -645,7 +645,11 @@ enum ChemicalSpeciesCatalog {
                 ])
             }
         ),
-        ChemicalSpecies(id: "HCOOH", formula: "HCOOH", name: "Formic Acid", chineseName: "Methanoic acid", aliases: ["hcooh", "ch2o2", "formic acid", "methanoic acid"], elementCounts: [6: 1, 1: 2, 8: 2]),
+        ChemicalSpecies(
+            id: "HCOOH", formula: "HCOOH", name: "Formic Acid", chineseName: "Methanoic acid",
+            aliases: ["hcooh", "ch2o2", "formic acid", "methanoic acid"], elementCounts: [6: 1, 1: 2, 8: 2],
+            customBonds: { _ in ([6, 8, 8, 1, 1], [(0, 1, .double), (0, 2, .single), (0, 3, .single), (2, 4, .single)]) }
+        ),
         ChemicalSpecies(id: "H2C2O4", formula: "H₂C₂O₄", name: "Oxalic Acid", chineseName: "Ethanedioic acid", aliases: ["h2c2o4", "oxalic acid", "ethanedioic acid"], elementCounts: [1: 2, 6: 2, 8: 4]),
         ChemicalSpecies(id: "CHCl3", formula: "CHCl₃", name: "Chloroform", chineseName: "Trichloromethane", aliases: ["chcl3", "chloroform", "trichloromethane"], elementCounts: [6: 1, 1: 1, 17: 3]),
         ChemicalSpecies(id: "CCl4", formula: "CCl₄", name: "Carbon Tetrachloride", chineseName: "Tetrachloromethane", aliases: ["ccl4", "carbon tetrachloride", "tetrachloromethane"], elementCounts: [6: 1, 17: 4]),
@@ -736,7 +740,11 @@ enum ChemicalSpeciesCatalog {
                 ])
             }
         ),
-        ChemicalSpecies(id: "C8H10N4O2", formula: "C₈H₁₀N₄O₂", name: "Caffeine", chineseName: "Caffeine", aliases: ["c8h10n4o2", "caffeine"], elementCounts: [6: 8, 1: 10, 7: 4, 8: 2]),
+        ChemicalSpecies(
+            id: "C8H10N4O2", formula: "C₈H₁₀N₄O₂", name: "Caffeine", chineseName: "Caffeine",
+            aliases: ["c8h10n4o2", "caffeine"], elementCounts: [6: 8, 1: 10, 7: 4, 8: 2],
+            customBonds: { _ in IUPACParser.buildMolecularGraph("caffeine") ?? ([], []) }
+        ),
 
         // Named-Reaction Substrates, Reagents & Products
         ChemicalSpecies(id: "C7H6O3", formula: "C₇H₆O₃", name: "Salicylic Acid", chineseName: "2-Hydroxybenzoic acid", aliases: ["c7h6o3", "salicylic acid", "2-hydroxybenzoic acid"], elementCounts: [6: 7, 1: 6, 8: 3]),
@@ -2045,6 +2053,21 @@ enum ReactionEngine {
             if r0.elementCounts == [20: 1, 1: 2, 6: 2, 8: 6] {
                 return ReactionOutcome(equation: "Ca(HCO₃)₂ → CaCO₃↓ + H₂O + CO₂↑", reactionType: "Thermal Decomposition", conditions: "Boiling / Heat (Δ)", notes: "Calcium bicarbonate decomposes on heating to precipitate calcium carbonate (temporary hardness scale).", reactantCoefficients: [r0.id: 1], products: [(s("CaCO3"), 1), (s("H2O"), 1), (s("CO2"), 1)])
             }
+            if r0.elementCounts == [29: 2, 8: 5, 1: 2, 6: 1] {
+                return ReactionOutcome(equation: "Cu₂(OH)₂CO₃ → 2 CuO + H₂O + CO₂↑", reactionType: "Thermal Decomposition", conditions: "Heat (Δ)", notes: "Basic copper(II) carbonate (malachite) decomposes on heating into black copper(II) oxide, steam, and CO₂.", reactantCoefficients: [r0.id: 1], products: [(s("CuO"), 2), (s("H2O"), 1), (s("CO2"), 1)])
+            }
+            if r0.elementCounts == [26: 1, 16: 1, 8: 4] {
+                return ReactionOutcome(equation: "2 FeSO₄ → Fe₂O₃ + SO₂↑ + SO₃↑", reactionType: "Thermal Decomposition", conditions: "Strong Heat (Δ)", notes: "Anhydrous iron(II) sulfate decomposes on strong heating into iron(III) oxide, sulfur dioxide, and sulfur trioxide.", reactantCoefficients: [r0.id: 2], products: [(s("Fe2O3"), 1), (s("SO2"), 1), (s("SO3"), 1)])
+            }
+            if r0.elementCounts == [7: 2, 1: 4, 8: 2] {
+                return ReactionOutcome(equation: "NH₄NO₂ → N₂↑ + 2 H₂O", reactionType: "Thermal Decomposition (Redox)", conditions: "Gentle Heat (~70 °C)", notes: "Ammonium nitrite decomposes cleanly into nitrogen gas and water.", reactantCoefficients: [r0.id: 1], products: [(s("N2"), 1), (s("H2O"), 2)])
+            }
+            if r0.elementCounts == [47: 2, 8: 1] {
+                return ReactionOutcome(equation: "2 Ag₂O → 4 Ag + O₂↑", reactionType: "Thermal Decomposition", conditions: "Heat (> 200 °C)", notes: "Silver(I) oxide decomposes on gentle heating to metallic silver and oxygen gas.", reactantCoefficients: [r0.id: 2], products: [(s("Ag"), 4), (s("O2"), 1)])
+            }
+            if r0.elementCounts == [80: 1, 8: 1] {
+                return ReactionOutcome(equation: "2 HgO → 2 Hg + O₂↑", reactionType: "Thermal Decomposition", conditions: "Heat (> 400 °C)", notes: "Mercury(II) oxide decomposes on heating into liquid mercury and oxygen gas (Priestley's experiment).", reactantCoefficients: [r0.id: 2], products: [(s("Hg"), 2), (s("O2"), 1)])
+            }
         }
 
         // General hydrocarbon / alcohol complete combustion: CxHy(Oz) + O2 -> CO2 + H2O
@@ -2325,6 +2348,69 @@ enum ReactionEngine {
             if let h2o2 = findC([1: 2, 8: 2]), let h2s = findC([1: 2, 16: 1]) {
                 return ReactionOutcome(equation: "\(h2o2.formula) + \(h2s.formula) → S↓ + 2 H₂O", reactionType: "Peroxide Oxidation (Redox)", conditions: "Aqueous", notes: "Hydrogen peroxide oxidizes hydrogen sulfide to precipitate elemental sulfur.", reactantCoefficients: [h2o2.id: 1, h2s.id: 1], products: [(s("S"), 1), (s("H2O"), 2)])
             }
+            if let cu2s = findC([29: 2, 16: 1]), let o2 = findC([8: 2]) {
+                return ReactionOutcome(equation: "2 \(cu2s.formula) + 3 \(o2.formula) → 2 Cu₂O + 2 SO₂↑", reactionType: "Sulfide Roasting (Metallurgy)", conditions: "High Heat (Δ)", notes: "Copper(I) sulfide is roasted in air to copper(I) oxide and sulfur dioxide.", reactantCoefficients: [cu2s.id: 2, o2.id: 3], products: [(s("Cu2O"), 2), (s("SO2"), 2)])
+            }
+            if let zns = findC([30: 1, 16: 1]), let o2 = findC([8: 2]) {
+                return ReactionOutcome(equation: "2 \(zns.formula) + 3 \(o2.formula) → 2 ZnO + 2 SO₂↑", reactionType: "Sulfide Roasting (Metallurgy)", conditions: "High Heat (Δ)", notes: "Zinc blende is roasted in oxygen to zinc oxide and sulfur dioxide.", reactantCoefficients: [zns.id: 2, o2.id: 3], products: [(s("ZnO"), 2), (s("SO2"), 2)])
+            }
+            if let pbs = findC([82: 1, 16: 1]), let o2 = findC([8: 2]) {
+                return ReactionOutcome(equation: "2 \(pbs.formula) + 3 \(o2.formula) → 2 PbO + 2 SO₂↑", reactionType: "Sulfide Roasting (Metallurgy)", conditions: "High Heat (Δ)", notes: "Galena is roasted in air to lead(II) oxide and sulfur dioxide.", reactantCoefficients: [pbs.id: 2, o2.id: 3], products: [(s("PbO"), 2), (s("SO2"), 2)])
+            }
+            if let fes = findC([26: 1, 16: 1]), let o2 = findC([8: 2]) {
+                return ReactionOutcome(equation: "4 \(fes.formula) + 7 \(o2.formula) → 2 Fe₂O₃ + 4 SO₂↑", reactionType: "Sulfide Roasting", conditions: "High Heat (Δ)", notes: "Iron(II) sulfide is roasted in excess oxygen to iron(III) oxide and sulfur dioxide.", reactantCoefficients: [fes.id: 4, o2.id: 7], products: [(s("Fe2O3"), 2), (s("SO2"), 4)])
+            }
+            if let nh3 = findC([7: 1, 1: 3]), let cuo = findC([29: 1, 8: 1]) {
+                return ReactionOutcome(equation: "2 \(nh3.formula) + 3 \(cuo.formula) → 3 Cu + N₂↑ + 3 H₂O", reactionType: "Oxide Reduction by Ammonia", conditions: "Heat (Δ)", notes: "Ammonia reduces hot copper(II) oxide to metallic copper, nitrogen gas, and steam.", reactantCoefficients: [nh3.id: 2, cuo.id: 3], products: [(s("Cu"), 3), (s("N2"), 1), (s("H2O"), 3)])
+            }
+            if let nh3 = findC([7: 1, 1: 3]), let cl2 = findC([17: 2]) {
+                return ReactionOutcome(equation: "8 \(nh3.formula) + 3 \(cl2.formula) → N₂↑ + 6 NH₄Cl", reactionType: "Redox (Ammonia + Chlorine)", conditions: "Room Temperature", notes: "Excess ammonia reacts with chlorine gas to form nitrogen and white ammonium chloride smoke.", reactantCoefficients: [nh3.id: 8, cl2.id: 3], products: [(s("N2"), 1), (s("NH4Cl"), 6)])
+            }
+            if let kclo3 = findC([19: 1, 17: 1, 8: 3]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(kclo3.formula) + 6 \(hcl.formula) → KCl + 3 Cl₂↑ + 3 H₂O", reactionType: "Comproportionation (Redox)", conditions: "Conc. HCl", notes: "Potassium chlorate oxidizes hydrochloric acid to evolve chlorine gas.", reactantCoefficients: [kclo3.id: 1, hcl.id: 6], products: [(s("KCl"), 1), (s("Cl2"), 3), (s("H2O"), 3)])
+            }
+            if let kbro3 = findC([19: 1, 35: 1, 8: 3]), let hbr = findC([1: 1, 35: 1]) {
+                return ReactionOutcome(equation: "\(kbro3.formula) + 6 \(hbr.formula) → KBr + 3 Br₂ + 3 H₂O", reactionType: "Comproportionation (Redox)", conditions: "Aqueous", notes: "Potassium bromate oxidizes hydrobromic acid to elemental bromine.", reactantCoefficients: [kbro3.id: 1, hbr.id: 6], products: [(s("KBr"), 1), (s("Br2"), 3), (s("H2O"), 3)])
+            }
+            if let i2 = findC([53: 2]), let na2s2o3 = findC([11: 2, 16: 2, 8: 3]) {
+                return ReactionOutcome(equation: "\(i2.formula) + 2 \(na2s2o3.formula) → 2 NaI + Na₂S₄O₆", reactionType: "Iodometric Titration (Redox)", conditions: "Aqueous", notes: "Iodine is reduced by thiosulfate to iodide while forming sodium tetrathionate.", reactantCoefficients: [i2.id: 1, na2s2o3.id: 2], products: [(s("NaI"), 2), (s("Na2S4O6"), 1)])
+            }
+            if let cuso4 = findC([29: 1, 16: 1, 8: 4]), let ki = findC([19: 1, 53: 1]) {
+                return ReactionOutcome(equation: "2 \(cuso4.formula) + 4 \(ki.formula) → 2 CuI↓ + I₂ + 2 K₂SO₄", reactionType: "Redox / Precipitation", conditions: "Aqueous", notes: "Copper(II) sulfate oxidizes iodide to iodine and precipitates white copper(I) iodide.", reactantCoefficients: [cuso4.id: 2, ki.id: 4], products: [(s("CuI"), 2), (s("I2"), 1), (s("K2SO4"), 2)])
+            }
+            if let bao2 = findC([56: 1, 8: 2]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "\(bao2.formula) + \(h2so4.formula) → BaSO₄↓ + H₂O₂", reactionType: "Peroxide Preparation", conditions: "Cold Aqueous", notes: "Barium peroxide reacts with sulfuric acid to precipitate barium sulfate and yield hydrogen peroxide.", reactantCoefficients: [bao2.id: 1, h2so4.id: 1], products: [(s("BaSO4"), 1), (s("H2O2"), 1)])
+            }
+            if let cao = findC([20: 1, 8: 1]), let p4o10 = findC([15: 4, 8: 10]) {
+                return ReactionOutcome(equation: "6 \(cao.formula) + \(p4o10.formula) → 2 Ca₃(PO₄)₂", reactionType: "Basic Oxide + Acidic Oxide", conditions: "High Heat (Δ)", notes: "Calcium oxide reacts with phosphorus pentoxide to form calcium phosphate.", reactantCoefficients: [cao.id: 6, p4o10.id: 1], products: [(s("Ca3(PO4)2"), 2)])
+            }
+            if let cao = findC([20: 1, 8: 1]), let sio2 = findC([14: 1, 8: 2]) {
+                return ReactionOutcome(equation: "\(cao.formula) + \(sio2.formula) → CaSiO₃", reactionType: "Blast Furnace Slag Formation", conditions: "High Heat (> 1200 °C)", notes: "Lime flux combines with silica impurity to form molten calcium silicate slag.", reactantCoefficients: [cao.id: 1, sio2.id: 1], products: [(s("CaSiO3"), 1)])
+            }
+            if let etoh = findC([6: 2, 1: 6, 8: 1]), let hbr = findC([1: 1, 35: 1]) {
+                return ReactionOutcome(equation: "\(etoh.formula) + \(hbr.formula) → C₂H₅Br + H₂O", reactionType: "Nucleophilic Substitution (SN2)", conditions: "H₂SO₄ Catalyst, Heat (Δ)", notes: "Ethanol reacts with hydrobromic acid to form bromoethane and water.", reactantCoefficients: [etoh.id: 1, hbr.id: 1], products: [(s("C2H5Br"), 1), (s("H2O"), 1)])
+            }
+            if let meoh = findC([6: 1, 1: 4, 8: 1]), let hbr = findC([1: 1, 35: 1]) {
+                return ReactionOutcome(equation: "\(meoh.formula) + \(hbr.formula) → CH₃Br + H₂O", reactionType: "Nucleophilic Substitution (SN2)", conditions: "Heat (Δ)", notes: "Methanol reacts with hydrobromic acid to form bromomethane and water.", reactantCoefficients: [meoh.id: 1, hbr.id: 1], products: [(s("CH3Br"), 1), (s("H2O"), 1)])
+            }
+            if let meoh = findC([6: 1, 1: 4, 8: 1]), let co = findC([6: 1, 8: 1]) {
+                return ReactionOutcome(equation: "\(meoh.formula) + \(co.formula) → CH₃COOH", reactionType: "Monsanto Acetic Acid Process", conditions: "Rh / I⁻ Catalyst, 180 °C, 30 atm", notes: "Carbonylation of methanol yields acetic acid.", reactantCoefficients: [meoh.id: 1, co.id: 1], products: [(s("CH3COOH"), 1)])
+            }
+            if let c2h2 = findC([6: 2, 1: 2]), let w = hasWater {
+                return ReactionOutcome(equation: "\(c2h2.formula) + \(w.formula) → CH₃CHO", reactionType: "Kucherov Alkyne Hydration", conditions: "HgSO₄ / H₂SO₄ Catalyst, 60 °C", notes: "Ethyne hydrates via vinyl alcohol tautomerization to acetaldehyde.", reactantCoefficients: [c2h2.id: 1, w.id: 1], products: [(s("CH3CHO"), 1)])
+            }
+            if let c2h2 = findC([6: 2, 1: 2]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(c2h2.formula) + \(hcl.formula) → C₂H₃Cl", reactionType: "Alkyne Hydrochlorination", conditions: "HgCl₂ Catalyst, 150 °C", notes: "Hydrogen chloride adds across acetylene to produce vinyl chloride monomer.", reactantCoefficients: [c2h2.id: 1, hcl.id: 1], products: [(s("C2H3Cl"), 1)])
+            }
+            if let c6h6 = findC([6: 6, 1: 6]), let h2 = findC([1: 2]) {
+                return ReactionOutcome(equation: "\(c6h6.formula) + 3 \(h2.formula) → C₆H₁₂", reactionType: "Catalytic Hydrogenation", conditions: "Ni / Pt Catalyst, 150 °C, High Pressure", notes: "Benzene is fully hydrogenated to cyclohexane.", reactantCoefficients: [c6h6.id: 1, h2.id: 3], products: [(s("cyclohexane"), 1)])
+            }
+            if let phoh = findC([6: 6, 1: 6, 8: 1]), let br2 = findC([35: 2]) {
+                return ReactionOutcome(equation: "\(phoh.formula) + 3 \(br2.formula) → C₆H₂Br₃OH↓ + 3 HBr", reactionType: "Electrophilic Aromatic Bromination", conditions: "Aqueous Bromine Water", notes: "Phenol rapidly reacts with bromine water to form a white precipitate of 2,4,6-tribromophenol.", reactantCoefficients: [phoh.id: 1, br2.id: 3], products: [(s("C6H3Br3O"), 1), (s("HBr"), 3)])
+            }
+            if let h2s = findC([1: 2, 16: 1]), let i2 = findC([53: 2]) {
+                return ReactionOutcome(equation: "\(h2s.formula) + \(i2.formula) → 2 HI + S↓", reactionType: "Redox (Iodine Oxidation)", conditions: "Aqueous", notes: "Iodine oxidizes hydrogen sulfide to elemental sulfur and hydroiodic acid.", reactantCoefficients: [h2s.id: 1, i2.id: 1], products: [(s("HI"), 2), (s("S"), 1)])
+            }
             if let al = findC([13: 1]), let naoh = hasNaOH {
                 return ReactionOutcome(equation: "2 \(al.formula) + 2 \(naoh.formula) + 2 H₂O → 2 NaAlO₂ + 3 H₂↑", reactionType: "Amphoteric Metal + Strong Base", conditions: "Aqueous NaOH", notes: "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.", reactantCoefficients: [al.id: 2, naoh.id: 2], products: [(s("NaAlO2"), 2), (s("H2"), 3)])
             }
@@ -2351,6 +2437,54 @@ enum ReactionEngine {
             }
             if let cl2 = findC([17: 2]), let so2 = findC([16: 1, 8: 2]), let w = findC([1: 2, 8: 1]) {
                 return ReactionOutcome(equation: "\(cl2.formula) + \(so2.formula) + 2 \(w.formula) → H₂SO₄ + 2 HCl", reactionType: "Redox (Halogen + SO₂ in Water)", conditions: "Aqueous", notes: "Chlorine oxidizes sulfur dioxide in aqueous solution to sulfuric acid and hydrochloric acid.", reactantCoefficients: [cl2.id: 1, so2.id: 1, w.id: 2], products: [(s("H2SO4"), 1), (s("HCl"), 2)])
+            }
+            if let no2 = findC([7: 1, 8: 2]), let o2 = findC([8: 2]), let w = findC([1: 2, 8: 1]) {
+                return ReactionOutcome(equation: "4 \(no2.formula) + \(o2.formula) + 2 \(w.formula) → 4 HNO₃", reactionType: "Ostwald Absorption (Redox)", conditions: "Aqueous", notes: "Nitrogen dioxide and oxygen are absorbed in water to produce nitric acid cleanly.", reactantCoefficients: [no2.id: 4, o2.id: 1, w.id: 2], products: [(s("HNO3"), 4)])
+            }
+            if let no = findC([7: 1, 8: 1]), let o2 = findC([8: 2]), let w = findC([1: 2, 8: 1]) {
+                return ReactionOutcome(equation: "4 \(no.formula) + 3 \(o2.formula) + 2 \(w.formula) → 4 HNO₃", reactionType: "Ostwald Oxidation & Absorption", conditions: "Aqueous", notes: "Nitric oxide is oxidized by oxygen in water to form nitric acid.", reactantCoefficients: [no.id: 4, o2.id: 3, w.id: 2], products: [(s("HNO3"), 4)])
+            }
+            if let so2 = findC([16: 1, 8: 2]), let kmno4 = findC([19: 1, 25: 1, 8: 4]), let w = findC([1: 2, 8: 1]) {
+                return ReactionOutcome(equation: "5 \(so2.formula) + 2 \(kmno4.formula) + 2 \(w.formula) → K₂SO₄ + 2 MnSO₄ + 2 H₂SO₄", reactionType: "Redox (Permanganate + SO₂)", conditions: "Aqueous", notes: "Sulfur dioxide decolorizes purple potassium permanganate solution.", reactantCoefficients: [so2.id: 5, kmno4.id: 2, w.id: 2], products: [(s("K2SO4"), 1), (s("MnSO4"), 2), (s("H2SO4"), 2)])
+            }
+            if let h2s = findC([1: 2, 16: 1]), let kmno4 = findC([19: 1, 25: 1, 8: 4]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "5 \(h2s.formula) + 2 \(kmno4.formula) + 3 \(h2so4.formula) → K₂SO₄ + 2 MnSO₄ + 5 S↓ + 8 H₂O", reactionType: "Redox (Permanganate + H₂S)", conditions: "Acidic Aqueous", notes: "Acidified permanganate oxidizes hydrogen sulfide to elemental sulfur.", reactantCoefficients: [h2s.id: 5, kmno4.id: 2, h2so4.id: 3], products: [(s("K2SO4"), 1), (s("MnSO4"), 2), (s("S"), 5), (s("H2O"), 8)])
+            }
+            if let ki = findC([19: 1, 53: 1]), let kmno4 = findC([19: 1, 25: 1, 8: 4]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "10 \(ki.formula) + 2 \(kmno4.formula) + 8 \(h2so4.formula) → 6 K₂SO₄ + 2 MnSO₄ + 5 I₂ + 8 H₂O", reactionType: "Redox Titration (Permanganate + Iodide)", conditions: "Acidic Aqueous", notes: "Acidified permanganate oxidizes iodide to iodine.", reactantCoefficients: [ki.id: 10, kmno4.id: 2, h2so4.id: 8], products: [(s("K2SO4"), 6), (s("MnSO4"), 2), (s("I2"), 5), (s("H2O"), 8)])
+            }
+            if let feso4 = findC([26: 1, 16: 1, 8: 4]), let kmno4 = findC([19: 1, 25: 1, 8: 4]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "10 \(feso4.formula) + 2 \(kmno4.formula) + 8 \(h2so4.formula) → K₂SO₄ + 2 MnSO₄ + 5 Fe₂(SO₄)₃ + 8 H₂O", reactionType: "Redox Titration (Permanganate + Iron(II))", conditions: "Acidic Aqueous", notes: "Classic permanganatometric titration of iron(II) sulfate to iron(III) sulfate.", reactantCoefficients: [feso4.id: 10, kmno4.id: 2, h2so4.id: 8], products: [(s("K2SO4"), 1), (s("MnSO4"), 2), (s("Fe2(SO4)3"), 5), (s("H2O"), 8)])
+            }
+            if let h2c2o4 = findC([1: 2, 6: 2, 8: 4]), let kmno4 = findC([19: 1, 25: 1, 8: 4]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "5 \(h2c2o4.formula) + 2 \(kmno4.formula) + 3 \(h2so4.formula) → K₂SO₄ + 2 MnSO₄ + 10 CO₂↑ + 8 H₂O", reactionType: "Redox Titration (Permanganate + Oxalic Acid)", conditions: "Acidic Aqueous, Warm (60 °C)", notes: "Autocatalytic redox titration of oxalic acid by permanganate.", reactantCoefficients: [h2c2o4.id: 5, kmno4.id: 2, h2so4.id: 3], products: [(s("K2SO4"), 1), (s("MnSO4"), 2), (s("CO2"), 10), (s("H2O"), 8)])
+            }
+            if let na2so3 = findC([11: 2, 16: 1, 8: 3]), let kmno4 = findC([19: 1, 25: 1, 8: 4]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "5 \(na2so3.formula) + 2 \(kmno4.formula) + 3 \(h2so4.formula) → 5 Na₂SO₄ + K₂SO₄ + 2 MnSO₄ + 3 H₂O", reactionType: "Redox (Permanganate + Sulfite)", conditions: "Acidic Aqueous", notes: "Acidified permanganate oxidizes sulfite ions to sulfate.", reactantCoefficients: [na2so3.id: 5, kmno4.id: 2, h2so4.id: 3], products: [(s("Na2SO4"), 5), (s("K2SO4"), 1), (s("MnSO4"), 2), (s("H2O"), 3)])
+            }
+            if let kio3 = findC([19: 1, 53: 1, 8: 3]), let ki = findC([19: 1, 53: 1]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "\(kio3.formula) + 5 \(ki.formula) + 3 \(h2so4.formula) → 3 K₂SO₄ + 3 I₂ + 3 H₂O", reactionType: "Comproportionation (Iodate + Iodide)", conditions: "Acidic Aqueous", notes: "Iodate and iodide comproportionate in acid to liberate iodine.", reactantCoefficients: [kio3.id: 1, ki.id: 5, h2so4.id: 3], products: [(s("K2SO4"), 3), (s("I2"), 3), (s("H2O"), 3)])
+            }
+            if let sio2 = findC([14: 1, 8: 2]), let c = findC([6: 1]), let cl2 = findC([17: 2]) {
+                return ReactionOutcome(equation: "\(sio2.formula) + 2 \(c.formula) + 2 \(cl2.formula) → SiCl₄ + 2 CO↑", reactionType: "Carbochlorination", conditions: "High Heat (~1000 °C)", notes: "Silica reacts with carbon and chlorine at high temperature to form silicon tetrachloride.", reactantCoefficients: [sio2.id: 1, c.id: 2, cl2.id: 2], products: [(s("SiCl4"), 1), (s("CO"), 2)])
+            }
+            if let tio2 = findC([22: 1, 8: 2]), let c = findC([6: 1]), let cl2 = findC([17: 2]) {
+                return ReactionOutcome(equation: "\(tio2.formula) + 2 \(c.formula) + 2 \(cl2.formula) → TiCl₄ + 2 CO↑", reactionType: "Kroll Process (Carbochlorination)", conditions: "~900 °C", notes: "Titanium dioxide is chlorinated with carbon and chlorine to titanium tetrachloride.", reactantCoefficients: [tio2.id: 1, c.id: 2, cl2.id: 2], products: [(s("TiCl4"), 1), (s("CO"), 2)])
+            }
+            if let so2 = findC([16: 1, 8: 2]), let i2 = findC([53: 2]), let w = findC([1: 2, 8: 1]) {
+                return ReactionOutcome(equation: "\(so2.formula) + \(i2.formula) + 2 \(w.formula) → H₂SO₄ + 2 HI", reactionType: "Bunsen Reaction (Redox)", conditions: "Aqueous", notes: "Sulfur dioxide reduces iodine in water to form sulfuric and hydroiodic acids.", reactantCoefficients: [so2.id: 1, i2.id: 1, w.id: 2], products: [(s("H2SO4"), 1), (s("HI"), 2)])
+            }
+            if let h2o2 = findC([1: 2, 8: 2]), let ki = findC([19: 1, 53: 1]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "\(h2o2.formula) + 2 \(ki.formula) + \(h2so4.formula) → K₂SO₄ + I₂ + 2 H₂O", reactionType: "Peroxide Oxidation (Redox)", conditions: "Acidic Aqueous", notes: "Acidified hydrogen peroxide oxidizes iodide to brown iodine.", reactantCoefficients: [h2o2.id: 1, ki.id: 2, h2so4.id: 1], products: [(s("K2SO4"), 1), (s("I2"), 1), (s("H2O"), 2)])
+            }
+            if let h2o2 = findC([1: 2, 8: 2]), let feso4 = findC([26: 1, 16: 1, 8: 4]), let h2so4 = findC([1: 2, 16: 1, 8: 4]) {
+                return ReactionOutcome(equation: "\(h2o2.formula) + 2 \(feso4.formula) + \(h2so4.formula) → Fe₂(SO₄)₃ + 2 H₂O", reactionType: "Fenton / Iron(II) Oxidation", conditions: "Acidic Aqueous", notes: "Hydrogen peroxide oxidizes iron(II) sulfate to iron(III) sulfate in acid.", reactantCoefficients: [h2o2.id: 1, feso4.id: 2, h2so4.id: 1], products: [(s("Fe2(SO4)3"), 1), (s("H2O"), 2)])
+            }
+            if let naclo = findC([11: 1, 17: 1, 8: 1]), let co2 = findC([6: 1, 8: 2]), let w = findC([1: 2, 8: 1]) {
+                return ReactionOutcome(equation: "\(naclo.formula) + \(co2.formula) + \(w.formula) → NaHCO₃ + HClO", reactionType: "Weak Acid Displacement", conditions: "Aqueous", notes: "Carbonic acid displaces hypochlorous acid from sodium hypochlorite, activating bleach.", reactantCoefficients: [naclo.id: 1, co2.id: 1, w.id: 1], products: [(s("NaHCO3"), 1), (s("HClO"), 1)])
+            }
+            if let caclo2 = findC([20: 1, 17: 2, 8: 2]), let co2 = findC([6: 1, 8: 2]), let w = findC([1: 2, 8: 1]) {
+                return ReactionOutcome(equation: "\(caclo2.formula) + \(co2.formula) + \(w.formula) → CaCO₃↓ + 2 HClO", reactionType: "Bleaching Powder Activation", conditions: "Moist Air / Aqueous", notes: "Atmospheric CO₂ reacts with bleaching powder to release hypochlorous acid.", reactantCoefficients: [caclo2.id: 1, co2.id: 1, w.id: 1], products: [(s("CaCO3"), 1), (s("HClO"), 2)])
             }
         }
 
