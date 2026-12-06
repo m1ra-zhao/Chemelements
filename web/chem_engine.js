@@ -285,23 +285,32 @@
             remOs.forEach((oIdx, idx) => bonds.push([orderedCats[idx % orderedCats.length], oIdx, 2]));
           }
           return { atoms, bonds };
-        } else if (pnictogens.has(anZ) || HALOGENS.has(anZ)) {
-          const bridges = (HALOGENS.has(anZ) && catIndices.length === 2 && anIndices.length >= 4)
-            ? 2
-            : Math.min(catIndices.length - 1, anIndices.length);
-          if (HALOGENS.has(anZ) && catIndices.length === 2 && anIndices.length >= 4) {
-            bonds.push([catIndices[0], anIndices[0], 1], [anIndices[0], catIndices[1], 1]);
-            bonds.push([catIndices[0], anIndices[1], 1], [anIndices[1], catIndices[1], 1]);
-          } else {
-            for (let i = 0; i < bridges; i++) {
-              bonds.push([catIndices[i], anIndices[i], 1], [anIndices[i], catIndices[i + 1], 1]);
-            }
-            if (bridges < catIndices.length - 1) {
-              for (let i = bridges + 1; i < catIndices.length; i++) bonds.push([catIndices[i - 1], catIndices[i], 1]);
-            }
+        } else if (pnictogens.has(anZ)) {
+          const bridges = Math.min(catIndices.length - 1, anIndices.length);
+          for (let i = 0; i < bridges; i++) {
+            bonds.push([catIndices[i], anIndices[i], 1], [anIndices[i], catIndices[i + 1], 1]);
+          }
+          if (bridges < catIndices.length - 1) {
+            for (let i = bridges + 1; i < catIndices.length; i++) bonds.push([catIndices[i], anIndices[0], 1]);
           }
           for (let i = bridges; i < anIndices.length; i++) {
             bonds.push([catIndices[i % catIndices.length], anIndices[i], 1]);
+          }
+          return { atoms, bonds };
+        } else if (HALOGENS.has(anZ)) {
+          if (catIndices.length === 2 && anIndices.length >= 4) {
+            bonds.push([catIndices[0], anIndices[0], 1], [anIndices[0], catIndices[1], 1]);
+            bonds.push([catIndices[0], anIndices[1], 1], [anIndices[1], catIndices[1], 1]);
+            for (let i = 2; i < anIndices.length; i++) {
+              bonds.push([catIndices[i % 2], anIndices[i], 1]);
+            }
+          } else {
+            for (let i = 0; i < catIndices.length - 1; i++) {
+              bonds.push([catIndices[i], catIndices[i + 1], 1]);
+            }
+            for (let i = 0; i < anIndices.length; i++) {
+              bonds.push([catIndices[i % catIndices.length], anIndices[i], 1]);
+            }
           }
           return { atoms, bonds };
         }
