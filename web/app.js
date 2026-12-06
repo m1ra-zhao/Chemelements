@@ -532,6 +532,78 @@
         ctx.fillText(el ? el.sym : "X", p.x, p.y);
       }
     });
+
+    // VSEPR 3D Overlay: lone-pair electron-domain lobes & bond-angle arc
+    if (mode === "vsepr" && isMainBuilder) {
+      const vsepr = Chem.analyzeVSEPR(mol.atoms, mol.bonds, mbSelectedIdx);
+      if (vsepr && pts[vsepr.centerIdx]) {
+        const cp = pts[vsepr.centerIdx];
+        const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+        const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+        vsepr.lonePairDirs.forEach(([dx, dy, dz]) => {
+          const x1 = dx * cosY - dz * sinY;
+          const z1 = dx * sinY + dz * cosY;
+          const y2 = dy * cosX - z1 * sinX;
+          const px = x1, py = -y2;
+          const len2D = Math.hypot(px, py) || 0.001;
+          const ang = Math.atan2(py, px);
+          const lobeDist = scale * 0.78;
+          const lx = cp.x + px * lobeDist;
+          const ly = cp.y + py * lobeDist;
+
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.rotate(ang);
+          const rx = Math.max(14, scale * 0.42 * Math.min(1, 0.4 + len2D * 0.6));
+          const ry = Math.max(11, scale * 0.25);
+          const lg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
+          lg.addColorStop(0, "rgba(139, 92, 246, 0.36)");
+          lg.addColorStop(1, "rgba(139, 92, 246, 0.08)");
+          ctx.fillStyle = lg;
+          ctx.strokeStyle = "rgba(124, 58, 237, 0.55)";
+          ctx.lineWidth = 1.3;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#7c3aed";
+          ctx.beginPath(); ctx.arc(rx * 0.18, -3.5, 2.5, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(rx * 0.18, 3.5, 2.5, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+
+        if (vsepr.neighborIndices.length >= 2 && vsepr.bondAngle !== "—") {
+          const n1 = pts[vsepr.neighborIndices[0]];
+          const n2 = pts[vsepr.neighborIndices[1]];
+          if (n1 && n2) {
+            const a1 = Math.atan2(n1.y - cp.y, n1.x - cp.x);
+            const a2 = Math.atan2(n2.y - cp.y, n2.x - cp.x);
+            let diff = a2 - a1;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            const arcR = Math.max(22, scale * 0.48);
+            ctx.save();
+            ctx.strokeStyle = "rgba(13, 158, 224, 0.78)";
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.arc(cp.x, cp.y, arcR, a1, a1 + diff, diff < 0);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            const midA = a1 + diff * 0.5;
+            const tx = cp.x + Math.cos(midA) * (arcR + 14);
+            const ty = cp.y + Math.sin(midA) * (arcR + 14);
+            ctx.fillStyle = "#0369a1";
+            ctx.font = "700 11px var(--font-sans)";
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(vsepr.bondAngle, tx, ty);
+            ctx.restore();
+          }
+        }
+      }
+    }
   }
 
   // Molecule Builder State
@@ -640,6 +712,22 @@
       ? `${mbMol.formula} • ${aCnt}A / ${bCnt}B${selText}`
       : "Empty Canvas";
     renderAtomEditBar();
+    const sdsEl = document.getElementById("mbSdsLink");
+    if (sdsEl) {
+      if (!sdsEl.dataset.home) sdsEl.dataset.home = sdsEl.href;
+      const baseHome = sdsEl.dataset.home;
+      const subMap = { "₀": "0", "₁": "1", "₂": "2", "₃": "3", "₄": "4", "₅": "5", "₆": "6", "₇": "7", "₈": "8", "₉": "9" };
+      const asciiFormula = (mbMol.formula || "").replace(/[₀-₉]/g, ch => subMap[ch] || ch);
+      const sdsQuery = (mbMol.name && !/^\d+ atoms$/i.test(mbMol.name) && mbMol.name !== "Empty Canvas") ? mbMol.name : asciiFormula;
+      if (sdsQuery && sdsQuery !== "Empty") {
+        const u = new URL(baseHome.replace("sdshome.html", "sds"));
+        u.searchParams.set("store", "Scientific");
+        u.searchParams.set("msdsKeyword", sdsQuery);
+        sdsEl.href = u.toString();
+      } else {
+        sdsEl.href = baseHome;
+      }
+    }
     const propsBar = document.getElementById("mbPropsBar");
     if (propsBar) {
       if (!aCnt) {
@@ -658,6 +746,20 @@
             <span class="mb-prop-chip">${info.polarity}</span>
             ${isoHtml}
           `;
+          const vsepr = Chem.analyzeVSEPR(mbMol.atoms, mbMol.bonds, mbSelectedIdx);
+          if (vsepr) {
+            const vBtn = document.createElement("button");
+            vBtn.type = "button";
+            vBtn.className = "mb-vsepr-btn";
+            vBtn.id = "mbVseprChip";
+            vBtn.title = `Electron geometry: ${vsepr.electronGeometry} • Lone pairs: ${vsepr.lonePairs}`;
+            vBtn.textContent = `VSEPR (${vsepr.centerSym}): ${vsepr.axe} · ${vsepr.molecularGeometry} (${vsepr.bondAngle})`;
+            vBtn.addEventListener("click", () => {
+              const nextMode = mbMode === "vsepr" ? "ball" : "vsepr";
+              document.querySelector(`#mbModeBar .nav-tab[data-mbmode="${nextMode}"]`)?.click();
+            });
+            propsBar.insertBefore(vBtn, propsBar.children[2] || null);
+          }
           propsBar.querySelectorAll("[data-isoq]").forEach(btn => {
             btn.addEventListener("click", () => {
               mbSearchEl.value = btn.dataset.isoq;

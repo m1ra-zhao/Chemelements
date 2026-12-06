@@ -3508,9 +3508,131 @@
       return peaks;
     }
 
+    // ---------- VSEPR Geometry & Lone-Pair Analyzer ----------
+    function valenceElectronsForZ(z) {
+      const el = byZ.get(z);
+      if (z === 1) return 1;
+      if (z === 2) return 2;
+      if (el && el.c) {
+        if (el.c === 1) return 1;
+        if (el.c === 2) return 2;
+        if (el.c >= 13 && el.c <= 18) return el.c - 10;
+      }
+      if ([5, 13, 31, 49, 81].includes(z)) return 3;
+      if ([6, 14, 32, 50, 82].includes(z)) return 4;
+      if ([7, 15, 33, 51, 83].includes(z)) return 5;
+      if ([8, 16, 34, 52, 84].includes(z)) return 6;
+      if ([9, 17, 35, 53, 85].includes(z)) return 7;
+      if ([10, 18, 36, 54, 86].includes(z)) return 8;
+      return null;
+    }
+
+    function analyzeVSEPR(atomsList, bondsList, focusIdx = null) {
+      if (!atomsList || !atomsList.length) return null;
+      const n = atomsList.length;
+      const zAt = i => Array.isArray(atomsList[i]) ? atomsList[i][0] : (atomsList[i].z ?? atomsList[i].atomicNumber);
+      const posAt = i => Array.isArray(atomsList[i]) ? [atomsList[i][1] || 0, atomsList[i][2] || 0, atomsList[i][3] || 0] : [0, 0, 0];
+      const adj = Array.from({ length: n }, () => []);
+      (bondsList || []).forEach(([u, v, o]) => {
+        if (u < n && v < n) { adj[u].push([v, o || 1]); adj[v].push([u, o || 1]); }
+      });
+
+      let cIdx = (focusIdx !== null && focusIdx >= 0 && focusIdx < n) ? focusIdx : -1;
+      if (cIdx < 0) {
+        let bestScore = -1;
+        for (let i = 0; i < n; i++) {
+          const zi = zAt(i);
+          if (zi === 1 && n > 1) continue;
+          const deg = adj[i].length;
+          const bo = adj[i].reduce((s, [, o]) => s + o, 0);
+          const score = deg * 10 + bo + (zi === 6 || zi === 7 || zi === 15 || zi === 16 ? 2 : 0);
+          if (score > bestScore) { bestScore = score; cIdx = i; }
+        }
+        if (cIdx < 0) cIdx = 0;
+      }
+
+      const cz = zAt(cIdx);
+      const cSym = byZ.get(cz)?.sym || "X";
+      const X = adj[cIdx].length;
+      const bondOrderSum = adj[cIdx].reduce((s, [, o]) => s + o, 0);
+      const ve = valenceElectronsForZ(cz);
+      let E = 0;
+      if (ve !== null && X > 0) {
+        E = Math.max(0, Math.floor((ve - bondOrderSum) / 2));
+      }
+      const SN = X + E;
+
+      const VSEPR_TABLE = {
+        "1,0": ["Linear", "Linear", "180°"],
+        "2,0": ["Linear", "Linear", "180°"],
+        "2,1": ["Trigonal Planar", "Bent", "~119°"],
+        "2,2": ["Tetrahedral", "Bent", "104.5°"],
+        "2,3": ["Trigonal Bipyramidal", "Linear", "180°"],
+        "3,0": ["Trigonal Planar", "Trigonal Planar", "120°"],
+        "3,1": ["Tetrahedral", "Trigonal Pyramidal", "107°"],
+        "3,2": ["Trigonal Bipyramidal", "T-Shaped", "<90°"],
+        "4,0": ["Tetrahedral", "Tetrahedral", "109.5°"],
+        "4,1": ["Trigonal Bipyramidal", "Seesaw", "90° / 120°"],
+        "4,2": ["Octahedral", "Square Planar", "90°"],
+        "5,0": ["Trigonal Bipyramidal", "Trigonal Bipyramidal", "90° / 120°"],
+        "5,1": ["Octahedral", "Square Pyramidal", "<90°"],
+        "6,0": ["Octahedral", "Octahedral", "90°"]
+      };
+      const entry = VSEPR_TABLE[`${X},${E}`];
+      const electronGeometry = entry ? entry[0] : (SN <= 2 ? "Linear" : SN === 3 ? "Trigonal Planar" : SN === 4 ? "Tetrahedral" : SN === 5 ? "Trigonal Bipyramidal" : "Octahedral");
+      const molecularGeometry = entry ? entry[1] : (X === 0 ? "Atom" : `${X}-Coordinate`);
+      const bondAngle = entry ? entry[2] : "—";
+      const axe = `AX${toSub(X)}${E > 0 ? `E${toSub(E)}` : ""}`;
+
+      const cp = posAt(cIdx);
+      const bondDirs = adj[cIdx].map(([nb]) => {
+        const np = posAt(nb);
+        const dx = np[0] - cp[0], dy = np[1] - cp[1], dz = np[2] - cp[2];
+        const l = Math.hypot(dx, dy, dz) || 1;
+        return [dx / l, dy / l, dz / l];
+      });
+      const lonePairDirs = [];
+      const golden = Math.PI * (3 - Math.sqrt(5));
+      for (let lp = 0; lp < E; lp++) {
+        const occ = [...bondDirs, ...lonePairDirs];
+        if (occ.length === 0) {
+          lonePairDirs.push([0, 1, 0]);
+        } else {
+          let best = [0, 1, 0], bestScore = -1e9;
+          for (let i = 0; i < 42; i++) {
+            const y = 1 - (i / 41) * 2;
+            const r = Math.sqrt(Math.max(0, 1 - y * y));
+            const th = golden * i;
+            const dx = Math.cos(th) * r, dy = y, dz = Math.sin(th) * r;
+            let minD2 = 1e9;
+            occ.forEach(([ox, oy, oz]) => {
+              const d2 = (dx - ox) ** 2 + (dy - oy) ** 2 + (dz - oz) ** 2;
+              if (d2 < minD2) minD2 = d2;
+            });
+            if (minD2 > bestScore) { bestScore = minD2; best = [dx, dy, dz]; }
+          }
+          lonePairDirs.push(best);
+        }
+      }
+
+      return {
+        centerIdx: cIdx,
+        centerSym: cSym,
+        bondingDomains: X,
+        lonePairs: E,
+        stericNumber: SN,
+        axe,
+        electronGeometry,
+        molecularGeometry,
+        bondAngle,
+        lonePairDirs,
+        neighborIndices: adj[cIdx].map(([nb]) => nb)
+      };
+    }
+
     return {
       resolve, suggestions, predictReaction, analyzePhenomenon, layout3D, buildFromAtoms, formatFormula, parseFormulaCounts,
-      analyzeMolecule, balanceEquation, matchIRPeaks,
+      analyzeMolecule, analyzeVSEPR, balanceEquation, matchIRPeaks,
       atomic: { getSubshells, getShells, getIsotopes, toSup }
     };
   }
