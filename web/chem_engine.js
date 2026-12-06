@@ -206,16 +206,71 @@
     const hasMetalCationForCarb = atoms.some(z => ALKALI_ALK_EARTH_SET.has(z) || [26, 29, 30, 47, 82].includes(z));
     const isMetalCarbonate = counts[6] >= 1 && counts[8] >= 3 * counts[6] && hasMetalCationForCarb && Object.keys(counts).every(k => [1, 6, 8].includes(Number(k)) || ALKALI_ALK_EARTH_SET.has(Number(k)) || [26, 29, 30, 47, 82].includes(Number(k)));
 
-    // 2d. Metal Cyanides (e.g., NaCN, KCN, Ca(CN)2)
-    if (counts[6] >= 1 && counts[7] === counts[6] && !counts[8] && !counts[1] && hasMetalCationForCarb && Object.keys(counts).every(k => Number(k) === 6 || Number(k) === 7 || ALKALI_ALK_EARTH_SET.has(Number(k)) || [26, 29, 30, 47, 82].includes(Number(k)))) {
-      const mIdxs = [], cIdxs = [], nIdxs = [];
-      atoms.forEach((z, i) => { if (z === 6) cIdxs.push(i); else if (z === 7) nIdxs.push(i); else mIdxs.push(i); });
-      const cBonds = [];
-      cIdxs.forEach((ci, idx) => {
-        cBonds.push([ci, nIdxs[idx], 3]);
-        cBonds.push([mIdxs[idx % mIdxs.length], ci, 1]);
-      });
-      return { atoms, bonds: cBonds };
+    // 2d. Metal Cyanides & Cyanates (e.g., NaCN, KCN, Ca(CN)2, NaOCN, KOCN, K4Fe(CN)6)
+    if (counts[6] >= 1 && counts[7] === counts[6] && (!counts[8] || counts[8] === counts[6]) && !counts[1] && hasMetalCationForCarb && Object.keys(counts).every(k => [6, 7, 8].includes(Number(k)) || ALKALI_ALK_EARTH_SET.has(Number(k)) || [26, 29, 30, 47, 82].includes(Number(k)))) {
+      const mIdxs = [], cIdxs = [], nIdxs = [], oIdxs = [];
+      atoms.forEach((z, i) => { if (z === 6) cIdxs.push(i); else if (z === 7) nIdxs.push(i); else if (z === 8) oIdxs.push(i); else mIdxs.push(i); });
+      const tmIdxs = mIdxs.filter(i => !ALKALI_ALK_EARTH_SET.has(atoms[i]));
+      const alkIdxs = mIdxs.filter(i => ALKALI_ALK_EARTH_SET.has(atoms[i]));
+      if (tmIdxs.length === 1 && cIdxs.length >= 4) {
+        const cBonds = [];
+        const fe = tmIdxs[0];
+        cIdxs.forEach((ci, idx) => {
+          cBonds.push([fe, ci, 1]);
+          cBonds.push([ci, nIdxs[idx], 3]);
+        });
+        alkIdxs.forEach((ai, idx) => {
+          cBonds.push([nIdxs[idx % nIdxs.length], ai, 1]);
+        });
+        return { atoms, bonds: cBonds };
+      }
+      if (mIdxs.length >= 1) {
+        const cBonds = [];
+        cIdxs.forEach((ci, idx) => {
+          cBonds.push([ci, nIdxs[idx], 3]);
+          if (oIdxs[idx] !== undefined) {
+            cBonds.push([ci, oIdxs[idx], 1]);
+            cBonds.push([mIdxs[idx % mIdxs.length], oIdxs[idx], 1]);
+          } else {
+            cBonds.push([mIdxs[idx % mIdxs.length], ci, 1]);
+          }
+        });
+        for (let m = cIdxs.length; m < mIdxs.length; m++) {
+          const target = oIdxs.length ? oIdxs[m % oIdxs.length] : cIdxs[m % cIdxs.length];
+          cBonds.push([mIdxs[m], target, 1]);
+        }
+        return { atoms, bonds: cBonds };
+      }
+    }
+
+    // 2e. Metal Oxalates (e.g., Na2C2O4, CaC2O4)
+    if (counts[6] === 2 && counts[8] === 4 && !counts[1] && !counts[7] && hasMetalCationForCarb && Object.keys(counts).every(k => [6, 8].includes(Number(k)) || ALKALI_ALK_EARTH_SET.has(Number(k)) || [26, 29, 30, 47, 82].includes(Number(k)))) {
+      const mIdxs = [], cIdxs = [], oIdxs = [];
+      atoms.forEach((z, i) => { if (z === 6) cIdxs.push(i); else if (z === 8) oIdxs.push(i); else mIdxs.push(i); });
+      const oxBonds = [
+        [cIdxs[0], cIdxs[1], 1],
+        [cIdxs[0], oIdxs[0], 2], [cIdxs[0], oIdxs[1], 1],
+        [cIdxs[1], oIdxs[2], 2], [cIdxs[1], oIdxs[3], 1]
+      ];
+      if (mIdxs.length === 1) {
+        oxBonds.push([mIdxs[0], oIdxs[1], 1], [mIdxs[0], oIdxs[3], 1]);
+      } else {
+        mIdxs.forEach((mi, idx) => oxBonds.push([mi, idx % 2 === 0 ? oIdxs[1] : oIdxs[3], 1]));
+      }
+      return { atoms, bonds: oxBonds };
+    }
+
+    // 2f. Nitroprusside / Mixed Cyano-Nitrosyl Complexes (e.g., Na2[Fe(CN)5NO])
+    if (counts[6] === 5 && counts[7] === 6 && counts[8] === 1 && !counts[1] && atoms.includes(26)) {
+      const fe = atoms.indexOf(26);
+      const cIdxs = [], nIdxs = [], alkIdxs = [];
+      const oIdx = atoms.indexOf(8);
+      atoms.forEach((z, i) => { if (z === 6) cIdxs.push(i); else if (z === 7) nIdxs.push(i); else if (ALKALI_ALK_EARTH_SET.has(z)) alkIdxs.push(i); });
+      const npBonds = [];
+      cIdxs.forEach((ci, idx) => { npBonds.push([fe, ci, 1], [ci, nIdxs[idx], 3]); });
+      npBonds.push([fe, nIdxs[5], 1], [nIdxs[5], oIdx, 2]);
+      alkIdxs.forEach((ai, idx) => npBonds.push([nIdxs[idx % 5], ai, 1]));
+      return { atoms, bonds: npBonds };
     }
 
     // 3. Organic molecules (1+ carbons, valence-aware: C=4, N=3, O=2, H/Hal=1)
@@ -228,9 +283,11 @@
       const term = [];
       const skeleton = [];
       const chalcogens = [];
+      const orgMetals = [];
       atoms.forEach((z, i) => {
         if (z === 1 || HALOGENS.has(z)) term.push(i);
         else if (z === 8 || z === 16 || z === 34 || z === 52) chalcogens.push(i);
+        else if (ALKALI_ALK_EARTH_SET.has(z)) orgMetals.push(i);
         else skeleton.push(i);
       });
       const heavy = [...skeleton, ...chalcogens];
@@ -260,7 +317,7 @@
         }
       });
       // First promote unsaturated bonds (C=O, C=N/C#N, C=C/C#C) BEFORE attaching terminal H/halogens
-      let curRem = heavy.reduce((s, h) => s + Math.max(0, cap(h) - used[h]), 0);
+      let curRem = heavy.reduce((s, h) => s + Math.max(0, cap(h) - used[h]), 0) - orgMetals.length;
       let safety = 0;
       while (curRem - term.length >= 2 && safety < 40) {
         safety++;
@@ -283,6 +340,15 @@
         used[u]++; used[v]++;
         curRem -= 2;
       }
+      // Attach alkali/alkaline-earth metals to O/S (alkoxides/carboxylates) or C (organolithiums)
+      orgMetals.forEach(m => {
+        const host = chalcogens.find(ch => used[ch] < cap(ch))
+          ?? heavy.find(h => used[h] < cap(h) && atoms[h] === 6)
+          ?? chalcogens[0]
+          ?? heavy[0];
+        bonds.push([host, m, 1]);
+        used[host]++;
+      });
       // Then attach monovalent terminal atoms (H, F, Cl, Br, I) strictly respecting remaining valence
       term.forEach(t => {
         const host = heavy.find(h => used[h] < cap(h) && atoms[h] === 6)
