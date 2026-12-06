@@ -39,15 +39,49 @@
   };
 
   // ---------- 1. Navigation ----------
+  const mainNav = document.getElementById("mainNav");
+  const mainNavSlider = document.getElementById("mainNavSlider");
+  function moveMainNavSlider(targetBtn, animate = true) {
+    if (!mainNav || !mainNavSlider || !targetBtn) return;
+    const x = targetBtn.offsetLeft || 0;
+    const w = targetBtn.offsetWidth || 0;
+    if (!w) return;
+    mainNav.classList.add("has-slider");
+    if (!animate) {
+      mainNavSlider.style.transition = "none";
+      mainNavSlider.style.width = `${w}px`;
+      mainNavSlider.style.transform = `translateX(${x}px)`;
+      mainNavSlider.offsetWidth;
+      mainNavSlider.style.transition = "";
+    } else {
+      mainNavSlider.style.width = `${w}px`;
+      mainNavSlider.style.transform = `translateX(${x}px)`;
+    }
+  }
   document.querySelectorAll("#mainNav .nav-tab").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("#mainNav .nav-tab").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
+      moveMainNavSlider(btn, true);
       const sec = btn.dataset.section;
       document.querySelectorAll(".section-view").forEach(s => s.classList.remove("active"));
       document.getElementById("sec-" + sec).classList.add("active");
     });
   });
+  const initActiveNav = document.querySelector("#mainNav .nav-tab.active");
+  if (initActiveNav) {
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => moveMainNavSlider(initActiveNav, false));
+    } else {
+      moveMainNavSlider(initActiveNav, false);
+    }
+  }
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("resize", () => {
+      const act = document.querySelector("#mainNav .nav-tab.active");
+      if (act) moveMainNavSlider(act, false);
+    });
+  }
 
   // ---------- 2. Data Tables ----------
   const TABLE_META = {
