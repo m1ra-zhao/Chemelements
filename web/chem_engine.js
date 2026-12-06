@@ -41,9 +41,31 @@
     return [1, en, sym];
   }
 
+  const ALKALI_ALK_EARTH_SET = new Set([3, 4, 11, 12, 19, 20, 37, 38, 55, 56, 87, 88]);
+
   function formatFormula(counts, byZ) {
     const keys = Object.keys(counts).map(Number).filter(z => counts[z] > 0);
     if (!keys.length) return "Empty";
+    // Recognize common inorganic patterns: M(NH2)v, M(OH)v, MBH4/MAlH4
+    if (keys.length === 3 && counts[1] > 0) {
+      const mZ = keys.find(z => ALKALI_ALK_EARTH_SET.has(z));
+      if (mZ) {
+        const mSym = byZ.get(mZ)?.sym || "M";
+        const mCnt = counts[mZ];
+        if (counts[7] > 0 && counts[1] === 2 * counts[7]) {
+          const n = counts[7];
+          return (mCnt > 1 ? mSym + toSub(mCnt) : mSym) + (n > 1 ? `(NH₂)${toSub(n)}` : "NH₂");
+        }
+        if (counts[8] > 0 && counts[1] === counts[8]) {
+          const n = counts[8];
+          return (mCnt > 1 ? mSym + toSub(mCnt) : mSym) + (n > 1 ? `(OH)${toSub(n)}` : "OH");
+        }
+        if ((counts[5] === 1 || counts[13] === 1) && counts[1] === 4 && mCnt === 1) {
+          const cSym = counts[5] === 1 ? "B" : "Al";
+          return `${mSym}${cSym}H₄`;
+        }
+      }
+    }
     let ordered;
     if (counts[6] > 0) {
       ordered = [6];
@@ -180,10 +202,26 @@
       return { atoms: sAtoms, bonds: sBonds };
     }
 
+    // 2c. Inorganic Metal Carbonates / Bicarbonates (route to Branch 4 oxosalts, NOT organic!)
+    const hasMetalCationForCarb = atoms.some(z => ALKALI_ALK_EARTH_SET.has(z) || [26, 29, 30, 47, 82].includes(z));
+    const isMetalCarbonate = counts[6] >= 1 && counts[8] >= 3 * counts[6] && hasMetalCationForCarb && Object.keys(counts).every(k => [1, 6, 8].includes(Number(k)) || ALKALI_ALK_EARTH_SET.has(Number(k)) || [26, 29, 30, 47, 82].includes(Number(k)));
+
+    // 2d. Metal Cyanides (e.g., NaCN, KCN, Ca(CN)2)
+    if (counts[6] >= 1 && counts[7] === counts[6] && !counts[8] && !counts[1] && hasMetalCationForCarb && Object.keys(counts).every(k => Number(k) === 6 || Number(k) === 7 || ALKALI_ALK_EARTH_SET.has(Number(k)) || [26, 29, 30, 47, 82].includes(Number(k)))) {
+      const mIdxs = [], cIdxs = [], nIdxs = [];
+      atoms.forEach((z, i) => { if (z === 6) cIdxs.push(i); else if (z === 7) nIdxs.push(i); else mIdxs.push(i); });
+      const cBonds = [];
+      cIdxs.forEach((ci, idx) => {
+        cBonds.push([ci, nIdxs[idx], 3]);
+        cBonds.push([mIdxs[idx % mIdxs.length], ci, 1]);
+      });
+      return { atoms, bonds: cBonds };
+    }
+
     // 3. Organic molecules (1+ carbons, valence-aware: C=4, N=3, O=2, H/Hal=1)
     const cIdx = [];
     atoms.forEach((z, i) => { if (z === 6) cIdx.push(i); });
-    if (cIdx.length >= 1) {
+    if (cIdx.length >= 1 && !isMetalCarbonate) {
       const bonds = [];
       const used = new Array(atoms.length).fill(0);
       const cap = i => typicalValence(atoms[i]);
@@ -441,13 +479,28 @@
       }
     }
 
+    const nonMetalHosts = heavy.filter(a => !HALOGENS.has(a.z) && !ALKALI_ALK_EARTH.has(a.z));
+    const metalHeavy = heavy.filter(a => ALKALI_ALK_EARTH.has(a.z));
+    if (metalHeavy.length >= 1 && nonMetalHosts.length >= 1 && term.length >= 1) {
+      // e.g., LiNH2, NaNH2, Ca(NH2)2, LiBH4, NaBH4, LiAlH4, NaHS
+      nonMetalHosts.forEach((nh, idx) => {
+        bonds.push([metalHeavy[idx % metalHeavy.length].i, nh.i, 1]);
+      });
+      for (let m = 1; m < metalHeavy.length; m++) {
+        bonds.push([metalHeavy[m].i, nonMetalHosts[0].i, 1]);
+      }
+      term.forEach((t, idx) => {
+        bonds.push([nonMetalHosts[idx % nonMetalHosts.length].i, t.i, 1]);
+      });
+      return { atoms, bonds };
+    }
     const center = heavy[0].i;
     for (let k = 1; k < heavy.length; k++) {
       let ord = 1;
       if (atoms[center] === 6 && atoms[heavy[k].i] === 8 && heavy.length <= 3) ord = 2;
       bonds.push([center, heavy[k].i, ord]);
     }
-    const hHosts = heavy.filter(a => !HALOGENS.has(a.z));
+    const hHosts = nonMetalHosts.length ? nonMetalHosts : heavy.filter(a => !HALOGENS.has(a.z));
     term.forEach((t, idx) => {
       const host = hHosts.length ? hHosts[idx % hHosts.length].i : center;
       bonds.push([host, t.i, 1]);
@@ -572,11 +625,32 @@
     const bySym = new Map(elements.map(e => [e.sym, e]));
     const byID = new Map(speciesList.map(s => [s.id, s]));
 
-    // Ensure every species has numeric counts
+    // Ensure every species has numeric counts and sanitize any legacy invalid inorganic bonds
+    const SAN_NM = new Set([5, 6, 7, 8, 14, 15, 16, 33, 34, 52]);
+    const SAN_OXO = new Set([6, 7, 14, 15, 16, 17, 24, 25, 35, 53]);
     speciesList.forEach(s => {
       const c = {};
       Object.entries(s.counts || {}).forEach(([k, v]) => { c[Number(k)] = v; });
       s.elementCounts = c;
+      if (s.atoms && s.atoms.length && s.bonds) {
+        const zAt = i => s.atoms[i][0];
+        const hasNM = s.atoms.some(a => SAN_NM.has(a[0]));
+        const hasO = s.atoms.some(a => a[0] === 8);
+        const hasAlk = s.atoms.some(a => ALKALI_ALK_EARTH_SET.has(a[0]));
+        const bad = s.bonds.some(([u, v]) =>
+          (hasNM && ((zAt(u) === 1 && ALKALI_ALK_EARTH_SET.has(zAt(v))) || (zAt(v) === 1 && ALKALI_ALK_EARTH_SET.has(zAt(u))))) ||
+          (ALKALI_ALK_EARTH_SET.has(zAt(u)) && ALKALI_ALK_EARTH_SET.has(zAt(v))) ||
+          (hasO && hasAlk && ((ALKALI_ALK_EARTH_SET.has(zAt(u)) && SAN_OXO.has(zAt(v))) || (ALKALI_ALK_EARTH_SET.has(zAt(v)) && SAN_OXO.has(zAt(u)))))
+        );
+        if (bad) {
+          if (s.id === "C6H5ONa") {
+            s._graph = { atoms: [6,6,6,6,6,6,8,11,1,1,1,1,1], bonds: [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[6,7,1],[1,8,1],[2,9,1],[3,10,1],[4,11,1],[5,12,1]] };
+          }
+          delete s.atoms;
+          delete s.bonds;
+          materializeSpecies(s);
+        }
+      }
     });
 
     function materializeSpecies(sp) {
