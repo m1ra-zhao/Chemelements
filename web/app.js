@@ -66,6 +66,9 @@
       const sec = btn.dataset.section;
       document.querySelectorAll(".section-view").forEach(s => s.classList.remove("active"));
       document.getElementById("sec-" + sec).classList.add("active");
+      if (sec === "spectrum" && typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(() => drawSimulatedIR(spLastIrPeaks));
+      }
     });
   });
   const initActiveNav = document.querySelector("#mainNav .nav-tab.active");
@@ -80,6 +83,9 @@
     window.addEventListener("resize", () => {
       const act = document.querySelector("#mainNav .nav-tab.active");
       if (act) moveMainNavSlider(act, false);
+      if (document.getElementById("sec-spectrum")?.classList.contains("active")) {
+        drawSimulatedIR(spLastIrPeaks);
+      }
     });
   }
 
@@ -2275,19 +2281,22 @@
   }
 
   // ---------- 10. IR Functional Group Matcher + Simulated IR Spectrum & Mass Spec ----------
+  let spLastIrPeaks = [];
   function drawSimulatedIR(peaks) {
+    spLastIrPeaks = peaks || [];
     const canvas = document.getElementById("spIrCanvas");
     if (!canvas) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
     const ctx = canvas.getContext("2d");
     const dpr = (typeof window !== "undefined" && window.devicePixelRatio) ? window.devicePixelRatio : 1;
-    const w = canvas.clientWidth || 440, h = canvas.clientHeight || 118;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    const padL = 26, padR = 12, padT = 12, padB = 20;
+    const padL = 28, padR = 12, padT = 12, padB = 20;
     const pw = w - padL - padR, ph = h - padT - padB;
     const toX = wn => padL + ((4000 - wn) / 3500) * pw;
 
@@ -2295,18 +2304,18 @@
     [4000, 3000, 2000, 1500, 1000, 500].forEach(wn => {
       const x = Math.round(toX(wn)) + 0.5;
       ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, h - padB); ctx.stroke();
-      ctx.fillStyle = "rgba(0,0,0,0.48)"; ctx.font = "500 9px var(--font-sans)"; ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(0,0,0,0.48)"; ctx.font = "500 9.5px var(--font-sans)"; ctx.textAlign = "center";
       ctx.fillText(String(wn), x, h - 6);
     });
-    ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.font = "600 8.5px var(--font-sans)"; ctx.textAlign = "right";
-    ctx.fillText("%T", padL - 4, padT + 6);
+    ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.font = "600 9px var(--font-sans)"; ctx.textAlign = "right";
+    ctx.fillText("%T", padL - 5, padT + 6);
 
-    ctx.strokeStyle = "#097bb0"; ctx.lineWidth = 1.7; ctx.lineJoin = "round";
+    ctx.strokeStyle = "#097bb0"; ctx.lineWidth = 1.8; ctx.lineJoin = "round"; ctx.lineCap = "round";
     ctx.beginPath();
-    for (let i = 0; i <= 260; i++) {
-      const wn = 4000 - (i / 260) * 3500;
+    for (let i = 0; i <= 500; i++) {
+      const wn = 4000 - (i / 500) * 3500;
       let trans = 0.94;
-      (peaks || []).forEach(p => {
+      (spLastIrPeaks || []).forEach(p => {
         if (!p.center || !p.width) return;
         const d = (wn - p.center) / p.width;
         trans -= p.depth * Math.exp(-d * d);
