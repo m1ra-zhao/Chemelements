@@ -77,6 +77,9 @@
             <div class="fc-calc-card">
               <strong>Gibbs Free Energy (ΔG = ΔH − TΔS)</strong>
               <div class="fc-calc-row">
+                <span>Solve:</span>
+                <select id="calcGibbsSolve" style="width:52px;"><option value="G">ΔG</option><option value="H">ΔH</option><option value="S">ΔS</option><option value="T">T</option></select>
+                <span>ΔG(kJ)</span><input id="calcGibbsG" type="number" value="-32.96" step="any" />
                 <span>ΔH(kJ)</span><input id="calcGibbsH" type="number" value="-92.2" step="any" />
                 <span>ΔS(J/K)</span><input id="calcGibbsS" type="number" value="-198.7" step="any" />
                 <span>T(K)</span><input id="calcGibbsT" type="number" value="298.15" step="any" />
@@ -86,18 +89,23 @@
             <div class="fc-calc-card">
               <strong>Dilution (c₁V₁ = c₂V₂)</strong>
               <div class="fc-calc-row">
+                <span>Solve:</span>
+                <select id="calcDilSolve" style="width:50px;"><option value="c2">c₂</option><option value="V2">V₂</option><option value="c1">c₁</option><option value="V1">V₁</option></select>
                 <span>c₁(M)</span><input id="calcDilC1" type="number" value="2.0" step="any" />
                 <span>V₁(mL)</span><input id="calcDilV1" type="number" value="25" step="any" />
+                <span>c₂(M)</span><input id="calcDilC2" type="number" value="0.5" step="any" />
                 <span>V₂(mL)</span><input id="calcDilV2" type="number" value="100" step="any" />
               </div>
               <div id="calcDilOut" style="color:#097bb0;font-weight:700;">c₂ = 0.500 M</div>
             </div>
             <div class="fc-calc-card">
-              <strong>pH / [H⁺] / pOH (25 °C)</strong>
+              <strong>pH / [H⁺] / pOH / [OH⁻] (25 °C)</strong>
               <div class="fc-calc-row">
-                <span>pH</span><input id="calcPhVal" type="number" value="7.0" step="0.1" min="0" max="14" />
+                <span>Input:</span>
+                <select id="calcPhMode" style="width:66px;"><option value="pH">pH</option><option value="H">[H⁺] M</option><option value="pOH">pOH</option><option value="OH">[OH⁻] M</option></select>
+                <input id="calcPhVal" type="number" value="7.0" step="any" style="width:76px;" />
               </div>
-              <div id="calcPhOut" style="color:#097bb0;font-weight:700;">[H⁺] = 1.00×10⁻⁷ M • pOH = 7.00</div>
+              <div id="calcPhOut" style="color:#097bb0;font-weight:700;">pH = 7.00 • [H⁺] = 1.00e-7 M • pOH = 7.00 • [OH⁻] = 1.00e-7 M</div>
             </div>
           </div>
         </div>

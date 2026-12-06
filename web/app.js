@@ -1788,32 +1788,67 @@
     });
 
     const updateGibbs = () => {
+      const mode = document.getElementById("calcGibbsSolve")?.value || "G";
+      const G = parseFloat(document.getElementById("calcGibbsG")?.value) || 0;
       const H = parseFloat(document.getElementById("calcGibbsH")?.value) || 0;
       const S = parseFloat(document.getElementById("calcGibbsS")?.value) || 0;
       const T = parseFloat(document.getElementById("calcGibbsT")?.value) || 0;
-      const G = H - T * (S / 1000);
       const out = document.getElementById("calcGibbsOut");
-      if (out) out.textContent = `ΔG = ${G.toFixed(2)} kJ/mol (${G < 0 ? "Spontaneous" : G > 0 ? "Non-spontaneous" : "Equilibrium"})`;
+      if (!out) return;
+      if (mode === "G") {
+        const res = H - T * (S / 1000);
+        out.textContent = `ΔG = ${res.toFixed(2)} kJ/mol (${res < 0 ? "Spontaneous" : res > 0 ? "Non-spontaneous" : "Equilibrium"})`;
+      } else if (mode === "H") {
+        const res = G + T * (S / 1000);
+        out.textContent = `ΔH = ${res.toFixed(2)} kJ/mol`;
+      } else if (mode === "S") {
+        out.textContent = T !== 0 ? `ΔS = ${(((H - G) / T) * 1000).toFixed(2)} J/(mol·K)` : "T must be non-zero";
+      } else if (mode === "T") {
+        out.textContent = S !== 0 ? `T = ${((H - G) / (S / 1000)).toFixed(2)} K` : "ΔS must be non-zero";
+      }
     };
-    ["calcGibbsH", "calcGibbsS", "calcGibbsT"].forEach(id => document.getElementById(id)?.addEventListener("input", updateGibbs));
+    ["calcGibbsSolve", "calcGibbsG", "calcGibbsH", "calcGibbsS", "calcGibbsT"].forEach(id => {
+      document.getElementById(id)?.addEventListener("input", updateGibbs);
+      document.getElementById(id)?.addEventListener("change", updateGibbs);
+    });
 
     const updateDil = () => {
+      const mode = document.getElementById("calcDilSolve")?.value || "c2";
       const c1 = parseFloat(document.getElementById("calcDilC1")?.value) || 0;
       const v1 = parseFloat(document.getElementById("calcDilV1")?.value) || 0;
+      const c2 = parseFloat(document.getElementById("calcDilC2")?.value) || 0;
       const v2 = parseFloat(document.getElementById("calcDilV2")?.value) || 0;
       const out = document.getElementById("calcDilOut");
-      if (out) out.textContent = v2 > 0 ? `c₂ = ${((c1 * v1) / v2).toFixed(3)} M` : "V₂ must be > 0";
+      if (!out) return;
+      if (mode === "c2") out.textContent = v2 > 0 ? `c₂ = ${((c1 * v1) / v2).toFixed(3)} M` : "V₂ must be > 0";
+      else if (mode === "V2") out.textContent = c2 > 0 ? `V₂ = ${((c1 * v1) / c2).toFixed(2)} mL` : "c₂ must be > 0";
+      else if (mode === "c1") out.textContent = v1 > 0 ? `c₁ = ${((c2 * v2) / v1).toFixed(3)} M` : "V₁ must be > 0";
+      else if (mode === "V1") out.textContent = c1 > 0 ? `V₁ = ${((c2 * v2) / c1).toFixed(2)} mL` : "c₁ must be > 0";
     };
-    ["calcDilC1", "calcDilV1", "calcDilV2"].forEach(id => document.getElementById(id)?.addEventListener("input", updateDil));
+    ["calcDilSolve", "calcDilC1", "calcDilV1", "calcDilC2", "calcDilV2"].forEach(id => {
+      document.getElementById(id)?.addEventListener("input", updateDil);
+      document.getElementById(id)?.addEventListener("change", updateDil);
+    });
 
     const updatePh = () => {
-      const ph = parseFloat(document.getElementById("calcPhVal")?.value);
+      const mode = document.getElementById("calcPhMode")?.value || "pH";
+      const val = parseFloat(document.getElementById("calcPhVal")?.value);
       const out = document.getElementById("calcPhOut");
-      if (!out || Number.isNaN(ph)) return;
+      if (!out || Number.isNaN(val)) return;
+      let ph = 7;
+      if (mode === "pH") ph = val;
+      else if (mode === "H") { if (val <= 0) { out.textContent = "[H⁺] must be > 0"; return; } ph = -Math.log10(val); }
+      else if (mode === "pOH") ph = 14 - val;
+      else if (mode === "OH") { if (val <= 0) { out.textContent = "[OH⁻] must be > 0"; return; } ph = 14 + Math.log10(val); }
+      const poh = 14 - ph;
       const hConc = Math.pow(10, -ph).toExponential(2);
-      out.textContent = `[H⁺] = ${hConc} M • pOH = ${(14 - ph).toFixed(2)}`;
+      const ohConc = Math.pow(10, -poh).toExponential(2);
+      out.textContent = `pH = ${ph.toFixed(2)} • [H⁺] = ${hConc} M • pOH = ${poh.toFixed(2)} • [OH⁻] = ${ohConc} M`;
     };
-    document.getElementById("calcPhVal")?.addEventListener("input", updatePh);
+    ["calcPhMode", "calcPhVal"].forEach(id => {
+      document.getElementById(id)?.addEventListener("input", updatePh);
+      document.getElementById(id)?.addEventListener("change", updatePh);
+    });
   }
 
   // ---------- 9. Equation Balancer & Limiting Reagent ----------
