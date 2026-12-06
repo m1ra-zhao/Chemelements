@@ -258,13 +258,6 @@
     ["Faraday constant", "F", "9.65 × 10⁴ C mol⁻¹"]
   ];
 
-  const SI_MULT = [
-    ["peta", "P", "10¹⁵"], ["tera", "T", "10¹²"], ["giga", "G", "10⁹"], ["mega", "M", "10⁶"],
-    ["kilo", "k", "10³"], ["hecto", "h", "10²"], ["deca", "da", "10¹"], ["deci", "d", "10⁻¹"],
-    ["centi", "c", "10⁻²"], ["milli", "m", "10⁻³"], ["micro", "μ", "10⁻⁶"], ["nano", "n", "10⁻⁹"],
-    ["pico", "p", "10⁻¹²"], ["femto", "f", "10⁻¹⁵"]
-  ];
-
   let fcActiveTab = "formulasConstants";
   function renderFCTabs() {
     const bar = document.getElementById("fcTabBar");
@@ -402,10 +395,6 @@
         <div class="si-cell"><span>Temperature</span><strong>Temperature (K) = temperature (°C) + 273.15</strong></div>
         <div class="si-cell"><span>Volume</span><strong>1 dm³ = 1 litre = 1 × 10⁻³ m³ = 1 × 10³ cm³</strong></div>
         <div class="si-cell"><span>STP / SATP</span><strong>273.15 K / 298.15 K at 100 kPa</strong></div>
-      </div>
-      <div style="font:600 12.5px var(--font-sans);margin-top:6px;">Metric (SI) Multipliers</div>
-      <div class="si-grid">
-        ${SI_MULT.map(([p, a, v]) => `<div class="si-cell"><span>${p} <strong style="color:var(--accent)">(${a})</strong></span><strong>${v}</strong></div>`).join("")}
       </div>
     `;
   }
