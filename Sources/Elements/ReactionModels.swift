@@ -2327,7 +2327,8 @@ enum ReactionEngine {
                 return ReactionOutcome(equation: "2 \(no2.formula) + 2 \(naoh.formula) → NaNO₃ + NaNO₂ + H₂O", reactionType: "Disproportionation (Redox)", conditions: "Aqueous", notes: "Nitrogen dioxide disproportionates in sodium hydroxide solution to form sodium nitrate and sodium nitrite.", reactantCoefficients: [no2.id: 2, naoh.id: 2], products: [(s("NaNO3"), 1), (s("NaNO2"), 1), (s("H2O"), 1)])
             }
             if let si = findC([14: 1]), let naoh = hasNaOH {
-                return ReactionOutcome(equation: "\(si.formula) + 2 \(naoh.formula) + H₂O → Na₂SiO₃ + 2 H₂↑", reactionType: "Metalloid + Strong Base (Redox)", conditions: "Warm Aqueous NaOH", notes: "Silicon dissolves in aqueous sodium hydroxide to form sodium silicate and hydrogen gas.", reactantCoefficients: [si.id: 1, naoh.id: 2], products: [(s("Na2SiO3"), 1), (s("H2"), 2)])
+                let na4sio4 = ChemicalSpeciesCatalog.resolve("Na4SiO4") ?? ChemicalSpecies(id: "Na4SiO4", formula: "Na₄SiO₄", name: "Sodium Orthosilicate", chineseName: "Sodium Orthosilicate", aliases: [], elementCounts: [11: 4, 14: 1, 8: 4])
+                return ReactionOutcome(equation: "\(si.formula) + 4 \(naoh.formula) → Na₄SiO₄ + 2 H₂↑", reactionType: "Metalloid + Molten Base (Redox)", conditions: "Molten NaOH, Heat (Δ)", notes: "Silicon reacts with molten sodium hydroxide to form sodium orthosilicate and hydrogen gas.", reactantCoefficients: [si.id: 1, naoh.id: 4], products: [(na4sio4, 1), (s("H2"), 2)])
             }
             if let sio2 = findC([14: 1, 8: 2]), let hf = findC([1: 1, 9: 1]) {
                 return ReactionOutcome(equation: "\(sio2.formula) + 4 \(hf.formula) → SiF₄↑ + 2 H₂O", reactionType: "Glass Etching (Oxide + HF)", conditions: "Room Temperature", notes: "Hydrofluoric acid attacks silicon dioxide to form volatile silicon tetrafluoride gas and water.", reactantCoefficients: [sio2.id: 1, hf.id: 4], products: [(s("SiF4"), 1), (s("H2O"), 2)])
@@ -2484,7 +2485,8 @@ enum ReactionEngine {
                 return ReactionOutcome(equation: "\(h2s.formula) + \(i2.formula) → 2 HI + S↓", reactionType: "Redox (Iodine Oxidation)", conditions: "Aqueous", notes: "Iodine oxidizes hydrogen sulfide to elemental sulfur and hydroiodic acid.", reactantCoefficients: [h2s.id: 1, i2.id: 1], products: [(s("HI"), 2), (s("S"), 1)])
             }
             if let al = findC([13: 1]), let naoh = hasNaOH {
-                return ReactionOutcome(equation: "2 \(al.formula) + 2 \(naoh.formula) + 2 H₂O → 2 NaAlO₂ + 3 H₂↑", reactionType: "Amphoteric Metal + Strong Base", conditions: "Aqueous NaOH", notes: "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.", reactantCoefficients: [al.id: 2, naoh.id: 2], products: [(s("NaAlO2"), 2), (s("H2"), 3)])
+                let na3alo3 = ChemicalSpeciesCatalog.resolve("Na3AlO3") ?? ChemicalSpecies(id: "Na3AlO3", formula: "Na₃AlO₃", name: "Sodium Aluminate", chineseName: "Sodium Aluminate", aliases: [], elementCounts: [11: 3, 13: 1, 8: 3])
+                return ReactionOutcome(equation: "2 \(al.formula) + 6 \(naoh.formula) → 2 Na₃AlO₃ + 3 H₂↑", reactionType: "Amphoteric Metal + Molten Base", conditions: "Molten NaOH, Heat (Δ)", notes: "Aluminium reacts with molten sodium hydroxide to produce sodium aluminate and hydrogen gas.", reactantCoefficients: [al.id: 2, naoh.id: 6], products: [(na3alo3, 2), (s("H2"), 3)])
             }
             if let benzAcid = findC([6: 7, 1: 6, 8: 2]), let meoh = findC([6: 1, 1: 4, 8: 1]) {
                 let meBenz = ChemicalSpecies(id: "C8H8O2", formula: "C₆H₅COOCH₃", name: "Methyl Benzoate", chineseName: "苯甲酸甲酯", aliases: [], elementCounts: [6: 8, 1: 8, 8: 2])

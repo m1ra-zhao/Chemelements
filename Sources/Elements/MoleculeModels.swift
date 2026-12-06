@@ -882,8 +882,13 @@ final class MoleculeBuilderStore: ObservableObject {
                 var forces: [Int: SIMD3<Double>] = [:]
                 for (u, v, targetLen) in edges {
                     guard let pu = coords[u], let pv = coords[v] else { continue }
-                    let diff = pv - pu
-                    let dist = max(simd_length(diff), 0.001)
+                    var diff = pv - pu
+                    var dist = simd_length(diff)
+                    if dist < 1e-4 {
+                        let angle = Double((u * 7 + v * 13) % 360) * .pi / 180.0
+                        diff = SIMD3<Double>(cos(angle), sin(angle), 0.35)
+                        dist = simd_length(diff)
+                    }
                     let f = (diff / dist) * ((dist - targetLen) * 0.25)
                     forces[u, default: .zero] += f
                     forces[v, default: .zero] -= f
@@ -894,8 +899,13 @@ final class MoleculeBuilderStore: ObservableObject {
                         let v = max(indices[i], indices[j])
                         if !isCyclic && bondedPairs.contains(u * nCount + v) { continue }
                         guard let pu = coords[u], let pv = coords[v] else { continue }
-                        let diff = pv - pu
-                        let dist = max(simd_length(diff), 0.001)
+                        var diff = pv - pu
+                        var dist = simd_length(diff)
+                        if dist < 1e-4 {
+                            let angle = Double((u * 17 + v * 31) % 360) * .pi / 180.0
+                            diff = SIMD3<Double>(cos(angle), sin(angle), 0.45)
+                            dist = simd_length(diff)
+                        }
                         if dist < minNonBonded {
                             let push = (diff / dist) * ((minNonBonded - dist) * 0.14)
                             forces[u, default: .zero] -= push

@@ -672,12 +672,64 @@
         }
       }
     }
+    // 3D Dipole Moment Vector & Partial Charges (δ+ → δ−)
+    if (isMainBuilder && mbShowDipole) {
+      const dInfo = Chem.analyzeMolecule(mol.atoms, mol.bonds);
+      if (dInfo) {
+        const charges = dInfo.partialCharges || [];
+        pts.forEach(p => {
+          const q = charges[p.idx] || 0;
+          if (Math.abs(q) >= 0.25) {
+            const r = p.z === 1 ? rBase * 0.68 : rBase;
+            ctx.save();
+            ctx.font = "700 9.5px var(--font-sans)";
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillStyle = q > 0 ? "#0284c7" : "#dc2626";
+            ctx.fillText(q > 0 ? "δ+" : "δ−", p.x, p.y - r - 8);
+            ctx.restore();
+          }
+        });
+        const [dx, dy, dz] = dInfo.dipoleVector || [0, 0, 0];
+        const mag = dInfo.dipoleMag || 0;
+        if (mag >= 0.12) {
+          const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+          const x1 = dx * cosY - dz * sinY, z1 = dx * sinY + dz * cosY;
+          const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+          const y2 = dy * cosX - z1 * sinX;
+          const ux = x1 / mag, uy = -y2 / mag;
+          const halfLen = Math.min(82, Math.max(36, scale * 1.15));
+          const sx = cx - ux * halfLen, sy = cy - uy * halfLen;
+          const ex = cx + ux * halfLen, ey = cy + uy * halfLen;
+          const ang = Math.atan2(ey - sy, ex - sx);
+          ctx.save();
+          ctx.strokeStyle = "#0284c7"; ctx.fillStyle = "#0284c7"; ctx.lineWidth = 2.8; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+          const tx = sx + Math.cos(ang) * 9, ty = sy + Math.sin(ang) * 9;
+          const px = -Math.sin(ang) * 6, py = Math.cos(ang) * 6;
+          ctx.beginPath(); ctx.moveTo(tx - px, ty - py); ctx.lineTo(tx + px, ty + py); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(ex, ey);
+          ctx.lineTo(ex - 11 * Math.cos(ang - 0.42), ey - 11 * Math.sin(ang - 0.42));
+          ctx.lineTo(ex - 11 * Math.cos(ang + 0.42), ey - 11 * Math.sin(ang + 0.42));
+          ctx.closePath(); ctx.fill();
+          ctx.font = "700 11px var(--font-sans)"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+          ctx.fillText(`μ = ${mag.toFixed(2)} (${dInfo.polarity})`, ex, ey - 8);
+          ctx.restore();
+        } else {
+          ctx.save();
+          ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+          ctx.font = "700 11px var(--font-sans)"; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+          ctx.fillText("Net Dipole μ ≈ 0 (Nonpolar)", w - 14, h - 14);
+          ctx.restore();
+        }
+      }
+    }
   }
 
   // Molecule Builder State
   let mbMol = JSON.parse(JSON.stringify(BY_ID.get("CH4") || Chem.resolve("CH4")));
   let mbRotX = 0.25, mbRotY = 0.4, mbMode = "ball", mbAuto = true, mbDrag = false, mbLast = [0, 0], mbDownPos = [0, 0], mbZoom = 1;
-  let mbSelectedIdx = null, mbDropTargetIdx = null, mbLastPts = [], mbLastBonds = [], mbMeasureMode = false, mbMeasureIndices = [];
+  let mbSelectedIdx = null, mbDropTargetIdx = null, mbLastPts = [], mbLastBonds = [], mbMeasureMode = false, mbMeasureIndices = [], mbShowDipole = false;
 
   function mbMaxRealValence(z) {
     switch (z) {
@@ -811,7 +863,7 @@
             <span class="mb-prop-chip">M = ${info.molarMass.toFixed(2)} g/mol</span>
             <span>${compStr}</span>
             <span class="mb-prop-chip">Hybrid: ${info.hybridization}</span>
-            <span class="mb-prop-chip">${info.polarity}</span>
+            <span class="mb-prop-chip">${info.polarity}${info.dipoleMag > 0 ? ` (μ≈${info.dipoleMag})` : ""}</span>
             ${isoHtml}
           `;
           const vsepr = Chem.analyzeVSEPR(mbMol.atoms, mbMol.bonds, mbSelectedIdx);
@@ -929,6 +981,10 @@
     mbMeasureMode = !mbMeasureMode;
     mbMeasureIndices = [];
     e.currentTarget.classList.toggle("cyan", mbMeasureMode);
+  });
+  document.getElementById("mbDipoleBtn")?.addEventListener("click", e => {
+    mbShowDipole = !mbShowDipole;
+    e.currentTarget.classList.toggle("cyan", mbShowDipole);
   });
   document.getElementById("mbPngBtn")?.addEventListener("click", () => {
     if (!mbCanvas) return;
@@ -2112,6 +2168,27 @@
       document.getElementById(id)?.addEventListener("input", updatePh);
       document.getElementById(id)?.addEventListener("change", updatePh);
     });
+
+    const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+    const updateCell = () => {
+      const aRaw = (document.getElementById("calcCellAnode")?.value || "-0.76|2").split("|");
+      const cRaw = (document.getElementById("calcCellCathode")?.value || "0.34|2").split("|");
+      const eAn = parseFloat(aRaw[0]) || 0, nAn = parseInt(aRaw[1], 10) || 1;
+      const eCat = parseFloat(cRaw[0]) || 0, nCat = parseInt(cRaw[1], 10) || 1;
+      const eCell = eCat - eAn;
+      const n = (nAn * nCat) / gcd(nAn, nCat);
+      const dG = -(n * 96.485 * eCell);
+      const out = document.getElementById("calcCellOut");
+      if (out) {
+        const sign = eCell >= 0 ? "+" : "";
+        const status = eCell > 0 ? "Spontaneous (Galvanic)" : (eCell < 0 ? "Non-spontaneous (Electrolytic)" : "Equilibrium");
+        out.textContent = `E°cell = ${sign}${eCell.toFixed(2)} V • n = ${n} e⁻ • ΔG° = ${dG.toFixed(1)} kJ/mol (${status})`;
+      }
+    };
+    ["calcCellAnode", "calcCellCathode"].forEach(id => {
+      document.getElementById(id)?.addEventListener("change", updateCell);
+    });
+    updateCell();
   }
 
   // ---------- 9. Equation Balancer & Limiting Reagent ----------
@@ -2225,6 +2302,22 @@
       const toX = v => padL + (v / maxV) * pw;
       const toY = ph => padT + (1 - Math.min(14, Math.max(0, ph)) / 14) * phH;
 
+      const INDICATORS = {
+        phenolphthalein: { name: "Phenolphthalein", min: 8.2, max: 10.0, fill: "rgba(236, 72, 153, 0.14)", text: "#be185d" },
+        bromothymol: { name: "Bromothymol Blue", min: 6.0, max: 7.6, fill: "rgba(34, 197, 94, 0.14)", text: "#15803d" },
+        methyl_red: { name: "Methyl Red", min: 4.4, max: 6.2, fill: "rgba(249, 115, 22, 0.14)", text: "#c2410c" },
+        methyl_orange: { name: "Methyl Orange", min: 3.1, max: 4.4, fill: "rgba(245, 158, 11, 0.16)", text: "#b45309" }
+      };
+      const indKey = document.getElementById("titIndicator")?.value || "none";
+      const ind = INDICATORS[indKey];
+      if (ind) {
+        const yTop = toY(ind.max), yBot = toY(ind.min);
+        ctx.fillStyle = ind.fill;
+        ctx.fillRect(padL, yTop, pw, yBot - yTop);
+        ctx.fillStyle = ind.text; ctx.font = "600 9px var(--font-sans)"; ctx.textAlign = "right";
+        ctx.fillText(`${ind.name} (${ind.min}–${ind.max})`, w - padR - 4, yTop + 10);
+      }
+
       // Grid
       ctx.strokeStyle = "rgba(0,0,0,0.08)"; ctx.lineWidth = 1;
       [0, 7, 14].forEach(p => {
@@ -2266,15 +2359,19 @@
 
       const infoEl = document.getElementById("titInfo");
       if (infoEl) {
+        const indSuit = ind
+          ? `<div><strong>Indicator:</strong> ${ind.name} (${eqPH >= ind.min - 0.8 && eqPH <= ind.max + 0.8 ? "<span style='color:#15803d'>Suitable</span>" : "<span style='color:#dc2626'>Poor match</span>"})</div>`
+          : "";
         infoEl.innerHTML = `
           <div><strong>Equivalence Vol:</strong> ${Veq.toFixed(2)} mL</div>
           <div><strong>Equivalence pH:</strong> ${eqPH.toFixed(2)}</div>
           <div><strong>Initial pH:</strong> ${calcPH(0).toFixed(2)}</div>
           ${type === "weak" ? `<div><strong>Half-Eq (pH = pKa):</strong> ${(Veq / 2).toFixed(2)} mL (pH ${pka.toFixed(2)})</div>` : ""}
+          ${indSuit}
         `;
       }
     };
-    ["titType", "titPka", "titCa", "titVa", "titCb"].forEach(id => {
+    ["titType", "titPka", "titCa", "titVa", "titCb", "titIndicator"].forEach(id => {
       document.getElementById(id)?.addEventListener("input", drawTitrationCurve);
       document.getElementById(id)?.addEventListener("change", drawTitrationCurve);
     });

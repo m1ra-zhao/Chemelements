@@ -3461,8 +3461,26 @@
       }
 
       const formula = formatFormula(counts, byZ);
-      const symmetricNonpolar = new Set(["CH₄", "CCl₄", "CF₄", "CO₂", "CS₂", "BF₃", "SF₆", "PF₅", "C₆H₆", "C₂H₂", "C₂H₄", "C₂H₆"]);
-      const polarity = (n <= 2 && Object.keys(counts).length === 1) || symmetricNonpolar.has(formula) || !hasPolarBond
+      const symmetricNonpolar = new Set(["CH₄", "CCl₄", "CF₄", "CO₂", "CS₂", "BF₃", "SF₆", "PF₅", "C₆H₆", "C₂H₂", "C₂H₄", "C₂H₆", "XeF₄"]);
+      let mx = 0, my = 0, mz = 0;
+      const partialCharges = new Array(n).fill(0);
+      const posAt = i => Array.isArray(atomsList[i]) ? [atomsList[i][1] || 0, atomsList[i][2] || 0, atomsList[i][3] || 0] : [atomsList[i].x || 0, atomsList[i].y || 0, atomsList[i].z || 0];
+      (bondsList || []).forEach(([u, v]) => {
+        if (u >= n || v >= n) return;
+        const enU = byZ.get(zAt(u))?.en ?? 2.2;
+        const enV = byZ.get(zAt(v))?.en ?? 2.2;
+        const dEN = enV - enU;
+        partialCharges[u] += dEN * 0.35;
+        partialCharges[v] -= dEN * 0.35;
+        const pu = posAt(u), pv = posAt(v);
+        const dx = pv[0] - pu[0], dy = pv[1] - pu[1], dz = pv[2] - pu[2];
+        const len = Math.hypot(dx, dy, dz) || 1;
+        mx += (dx / len) * dEN;
+        my += (dy / len) * dEN;
+        mz += (dz / len) * dEN;
+      });
+      const dipoleMag = symmetricNonpolar.has(formula) ? 0 : Math.hypot(mx, my, mz);
+      const polarity = (n <= 2 && Object.keys(counts).length === 1) || symmetricNonpolar.has(formula) || !hasPolarBond || dipoleMag < 0.12
         ? "Nonpolar"
         : "Polar";
 
@@ -3500,6 +3518,9 @@
         composition,
         hybridization: [...hybs].join(" / ") || "—",
         polarity,
+        dipoleVector: symmetricNonpolar.has(formula) ? [0, 0, 0] : [+mx.toFixed(3), +my.toFixed(3), +mz.toFixed(3)],
+        dipoleMag: +dipoleMag.toFixed(2),
+        partialCharges: partialCharges.map(q => +q.toFixed(2)),
         isomers: ISOMERS[formula] || []
       };
     }

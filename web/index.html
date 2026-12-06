@@ -108,6 +108,47 @@
               </div>
               <div id="calcPhOut" style="color:#097bb0;font-weight:700;">pH = 7.00 • [H⁺] = 1.00e-7 M • pOH = 7.00 • [OH⁻] = 1.00e-7 M</div>
             </div>
+            <div class="fc-calc-card" style="grid-column:1 / -1;">
+              <strong>Galvanic Cell (E°<sub>cell</sub> = E°<sub>cathode</sub> − E°<sub>anode</sub> &amp; ΔG° = −nFE°<sub>cell</sub>)</strong>
+              <div class="fc-calc-row" style="gap:8px;flex-wrap:wrap;">
+                <span>Anode (Ox):</span>
+                <select id="calcCellAnode" style="width:170px;">
+                  <option value="-3.04|1">Li⁺ / Li (−3.04 V)</option>
+                  <option value="-2.93|1">K⁺ / K (−2.93 V)</option>
+                  <option value="-2.37|2">Mg²⁺ / Mg (−2.37 V)</option>
+                  <option value="-1.66|3">Al³⁺ / Al (−1.66 V)</option>
+                  <option value="-0.76|2" selected>Zn²⁺ / Zn (−0.76 V)</option>
+                  <option value="-0.44|2">Fe²⁺ / Fe (−0.44 V)</option>
+                  <option value="-0.26|2">Ni²⁺ / Ni (−0.26 V)</option>
+                  <option value="-0.14|2">Sn²⁺ / Sn (−0.14 V)</option>
+                  <option value="-0.13|2">Pb²⁺ / Pb (−0.13 V)</option>
+                  <option value="0.00|2">2H⁺ / H₂ (0.00 V)</option>
+                  <option value="0.34|2">Cu²⁺ / Cu (+0.34 V)</option>
+                  <option value="0.54|2">I₂ / I⁻ (+0.54 V)</option>
+                  <option value="0.77|1">Fe³⁺ / Fe²⁺ (+0.77 V)</option>
+                  <option value="0.80|1">Ag⁺ / Ag (+0.80 V)</option>
+                  <option value="1.07|2">Br₂ / Br⁻ (+1.07 V)</option>
+                  <option value="1.36|2">Cl₂ / Cl⁻ (+1.36 V)</option>
+                  <option value="1.51|5">MnO₄⁻ / Mn²⁺ (+1.51 V)</option>
+                </select>
+                <span>Cathode (Red):</span>
+                <select id="calcCellCathode" style="width:170px;">
+                  <option value="-2.37|2">Mg²⁺ / Mg (−2.37 V)</option>
+                  <option value="-0.76|2">Zn²⁺ / Zn (−0.76 V)</option>
+                  <option value="-0.44|2">Fe²⁺ / Fe (−0.44 V)</option>
+                  <option value="0.00|2">2H⁺ / H₂ (0.00 V)</option>
+                  <option value="0.34|2" selected>Cu²⁺ / Cu (+0.34 V)</option>
+                  <option value="0.54|2">I₂ / I⁻ (+0.54 V)</option>
+                  <option value="0.77|1">Fe³⁺ / Fe²⁺ (+0.77 V)</option>
+                  <option value="0.80|1">Ag⁺ / Ag (+0.80 V)</option>
+                  <option value="1.07|2">Br₂ / Br⁻ (+1.07 V)</option>
+                  <option value="1.36|2">Cl₂ / Cl⁻ (+1.36 V)</option>
+                  <option value="1.51|5">MnO₄⁻ / Mn²⁺ (+1.51 V)</option>
+                  <option value="2.87|2">F₂ / F⁻ (+2.87 V)</option>
+                </select>
+              </div>
+              <div id="calcCellOut" style="color:#097bb0;font-weight:700;">E°cell = +1.10 V • n = 2 e⁻ • ΔG° = −212.3 kJ/mol (Spontaneous)</div>
+            </div>
           </div>
         </div>
         <div class="split-2" id="fcMainSplit">
@@ -228,6 +269,7 @@
             <span class="badge-cyan" id="mbFormulaPill" style="font-size:12.5px;padding:6px 12px;">CH₄ • 5A / 4B</span>
             <div style="display:flex;align-items:center;gap:6px;">
               <button class="glass-btn" id="mbMeasureBtn" title="Click 2 atoms for bond length (Å) or 3 atoms for bond angle (°)">📐 Measure</button>
+              <button class="glass-btn" id="mbDipoleBtn" title="Show 3D net dipole moment vector (δ+ → δ−) &amp; partial charges">🧲 Dipole</button>
               <button class="glass-btn cyan" id="mbRotateBtn">↻ Auto-Rotate</button>
               <button class="glass-btn" id="mbPngBtn" title="Save 3D Molecule PNG">📷 PNG</button>
               <button class="glass-btn" id="mbXyzBtn" title="Export 3D XYZ Coordinates">⬇ XYZ</button>
@@ -342,6 +384,15 @@
                 <label style="font:600 11px var(--font-sans);">[Acid] M: <input id="titCa" type="number" value="0.10" step="0.01" style="width:54px;" /></label>
                 <label style="font:600 11px var(--font-sans);">V(Acid) mL: <input id="titVa" type="number" value="25" step="1" style="width:50px;" /></label>
                 <label style="font:600 11px var(--font-sans);">[Base] M: <input id="titCb" type="number" value="0.10" step="0.01" style="width:54px;" /></label>
+                <label style="font:600 11px var(--font-sans);">Indicator:
+                  <select id="titIndicator" style="width:145px;">
+                    <option value="none">None</option>
+                    <option value="phenolphthalein" selected>Phenolphthalein (8.2–10.0)</option>
+                    <option value="bromothymol">Bromothymol Blue (6.0–7.6)</option>
+                    <option value="methyl_red">Methyl Red (4.4–6.2)</option>
+                    <option value="methyl_orange">Methyl Orange (3.1–4.4)</option>
+                  </select>
+                </label>
               </div>
               <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
                 <canvas id="titrationCanvas" style="flex:1;min-width:260px;height:190px;background:rgba(255,255,255,0.75);border-radius:10px;display:block;"></canvas>

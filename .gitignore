@@ -6,3 +6,7 @@ Elements-macOS.zip
 Elements.dmg
 *.xcodeproj
 *.xcworkspace
+mp_inorganic.csv
+mp_inorganic.json
+cod_formulas.csv
+download_mp.py
