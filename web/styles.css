@@ -238,7 +238,7 @@ html, body {
 .pt-header { text-align: center; padding: 8px 16px 6px; flex-shrink: 0; }
 .pt-title { font: 800 26px var(--font-sans); letter-spacing: -0.025em; margin: 0 0 3px; color: var(--text-primary); }
 .pt-subtitle { font: 500 12.5px var(--font-sans); margin: 0 0 10px; color: var(--text-secondary); }
-.pt-scroll { flex: 1; overflow: auto; padding: 6px 16px 22px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.pt-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 6px 12px 22px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .legend-bar { display: flex; flex-wrap: wrap; overflow-x: visible; justify-content: center; gap: 7px; min-height: 30px; align-items: center; max-width: 100%; }
 .legend-pill {
   position: relative;
@@ -257,14 +257,14 @@ html, body {
 .pt-grid-wrap { position: relative; display: inline-block; }
 .pt-grid {
   display: grid;
-  grid-template-columns: repeat(18, 58px);
-  grid-template-rows: repeat(7, 58px) 10px repeat(2, 58px);
-  gap: 5px;
+  grid-template-columns: repeat(18, 50px);
+  grid-template-rows: repeat(7, 50px) 8px repeat(2, 50px);
+  gap: 4px;
 }
 /* Content-layer tiles: crisp translucent cards without glass-on-glass clutter */
 .pt-tile {
   position: relative;
-  width: 58px; height: 58px; border-radius: 12px; padding: 4px 3px;
+  width: 50px; height: 50px; border-radius: 10px; padding: 3px 2px;
   display: flex; flex-direction: column; justify-content: space-between; align-items: center;
   cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.68); text-align: center;
   box-shadow:
@@ -285,11 +285,11 @@ html, body {
 }
 .pt-tile:active { transform: scale(0.96); }
 .pt-tile-top { width: 100%; display: flex; justify-content: space-between; font: 700 8.5px var(--font-sans); color: rgba(15, 23, 42, 0.58); }
-.pt-tile-sym { font: 800 16.5px var(--font-sans); color: var(--text-primary); line-height: 1.05; }
-.pt-tile-name { font: 600 7.5px var(--font-sans); color: rgba(15, 23, 42, 0.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52px; }
+.pt-tile-sym { font: 800 14.5px var(--font-sans); color: var(--text-primary); line-height: 1.05; }
+.pt-tile-name { font: 600 7px var(--font-sans); color: rgba(15, 23, 42, 0.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 44px; }
 .pt-tile-bot { font: 600 8px var(--font-sans); color: rgba(15, 23, 42, 0.58); line-height: 1.1; }
 .pt-key-box {
-  position: absolute; top: 4px; left: 388px; width: 176px; height: 110px;
+  position: absolute; top: 4px; left: 332px; width: 154px; height: 96px;
   border-radius: 16px; padding: 10px 11px;
   background: rgba(255, 255, 255, 0.66);
   backdrop-filter: blur(24px) saturate(190%);
@@ -375,7 +375,7 @@ html, body {
 .mb-wrap, .rx-wrap { display: flex; gap: 14px; padding: 6px 18px 18px; flex: 1; min-height: 0; }
 .mb-left { width: 492px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .mb-mini-pt {
-  flex: 1; min-height: 0; overflow: auto;
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
   padding: 12px;
   display: grid;
   grid-template-columns: repeat(18, 24px);
@@ -498,11 +498,11 @@ html, body {
 .as-left { width: 316px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px; min-height: 0; }
 .as-right { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
 .as-grid {
-  flex: 1; min-height: 0; overflow-y: auto;
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 4px; align-content: start;
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; padding: 4px; align-content: start;
 }
 .as-el-tile {
-  position: relative; width: 100%; aspect-ratio: 1 / 1; height: auto; border-radius: 12px; padding: 6px;
+  position: relative; width: 100%; min-width: 0; aspect-ratio: 1 / 1; height: auto; border-radius: 10px; padding: 4px;
   border: 1px solid rgba(255, 255, 255, 0.72); cursor: pointer; text-align: center;
   display: flex; flex-direction: column; justify-content: space-between; align-items: center;
   box-shadow: 0 2px 6px -2px rgba(15, 35, 65, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.85);

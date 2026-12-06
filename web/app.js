@@ -1807,7 +1807,7 @@
       const col = CAT_COLORS[e.cat] || "#888";
       const bg = hexToRgba(col, isSel ? 0.34 : 0.11);
       const shadow = isSel ? `box-shadow:0 4px 14px ${hexToRgba(col, 0.30)}, inset 0 1px 0 rgba(255,255,255,1);` : "";
-      return `<button class="as-el-tile${isSel ? " selected" : ""}" data-asz="${e.z}" style="background:${bg};${shadow}"><span style="font:600 8.5px var(--font-sans);color:rgba(0,0,0,0.55);align-self:flex-start;">${e.z}</span><span style="font:700 14.5px var(--font-sans);color:rgba(0,0,0,0.90);line-height:1;">${e.sym}</span><span style="font:500 8px var(--font-sans);color:rgba(0,0,0,0.65);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58px;">${e.name}</span></button>`;
+      return `<button class="as-el-tile${isSel ? " selected" : ""}" data-asz="${e.z}" style="background:${bg};${shadow}"><span style="font:600 8.5px var(--font-sans);color:rgba(0,0,0,0.55);align-self:flex-start;">${e.z}</span><span style="font:700 13px var(--font-sans);color:rgba(0,0,0,0.90);line-height:1;">${e.sym}</span><span style="font:500 7px var(--font-sans);color:rgba(0,0,0,0.65);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;max-width:100%;">${e.name}</span></button>`;
     }).join("");
     grid.querySelectorAll("[data-asz]").forEach(b => b.addEventListener("click", () => {
       asZ = Number(b.dataset.asz); asNeutronOff = 0; asChargeOff = 0; asHighlightSub = null; asZoom = 1.0; renderAtomicUI();
