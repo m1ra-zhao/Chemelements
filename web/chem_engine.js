@@ -202,9 +202,9 @@
       return { atoms: sAtoms, bonds: sBonds };
     }
 
-    // 2c. Inorganic Metal Carbonates / Bicarbonates (route to Branch 4 oxosalts, NOT organic!)
+    // 2c. Inorganic Metal Carbonates / Bicarbonates / Carbon Oxoanion Salts (route to Branch 4 oxosalts, NOT organic!)
     const hasMetalCationForCarb = atoms.some(z => ALKALI_ALK_EARTH_SET.has(z) || [26, 29, 30, 47, 82].includes(z));
-    const isMetalCarbonate = counts[6] >= 1 && counts[8] >= 3 * counts[6] && hasMetalCationForCarb && Object.keys(counts).every(k => [1, 6, 8].includes(Number(k)) || ALKALI_ALK_EARTH_SET.has(Number(k)) || [26, 29, 30, 47, 82].includes(Number(k)));
+    const isMetalCarbonate = counts[6] >= 1 && ((counts[8] >= 3 * counts[6]) || (!counts[1] && counts[8] >= counts[6])) && hasMetalCationForCarb && Object.keys(counts).every(k => [1, 6, 8].includes(Number(k)) || ALKALI_ALK_EARTH_SET.has(Number(k)) || [26, 29, 30, 47, 82].includes(Number(k)));
 
     // 2d. Metal Cyanides & Cyanates (e.g., NaCN, KCN, Ca(CN)2, NaOCN, KOCN, K4Fe(CN)6)
     if (counts[6] >= 1 && counts[7] === counts[6] && (!counts[8] || counts[8] === counts[6]) && !counts[1] && hasMetalCationForCarb && Object.keys(counts).every(k => [6, 7, 8].includes(Number(k)) || ALKALI_ALK_EARTH_SET.has(Number(k)) || [26, 29, 30, 47, 82].includes(Number(k)))) {
@@ -341,10 +341,10 @@
         curRem -= 2;
       }
       // Attach alkali/alkaline-earth metals to O/S (alkoxides/carboxylates) or C (organolithiums)
-      orgMetals.forEach(m => {
+      orgMetals.forEach((m, idx) => {
         const host = chalcogens.find(ch => used[ch] < cap(ch))
+          ?? (chalcogens.length ? chalcogens[idx % chalcogens.length] : undefined)
           ?? heavy.find(h => used[h] < cap(h) && atoms[h] === 6)
-          ?? chalcogens[0]
           ?? heavy[0];
         bonds.push([host, m, 1]);
         used[host]++;
@@ -431,32 +431,75 @@
               bonds.push([catIndices[i % 2], anIndices[i], 1]);
             }
           } else {
-            for (let i = 0; i < catIndices.length - 1; i++) {
-              bonds.push([catIndices[i], catIndices[i + 1], 1]);
-            }
-            for (let i = 0; i < anIndices.length; i++) {
-              bonds.push([catIndices[i % catIndices.length], anIndices[i], 1]);
+            if (ALKALI_ALK_EARTH_SET.has(catZ)) {
+              for (let i = 0; i < catIndices.length; i++) {
+                bonds.push([catIndices[i], anIndices[i % anIndices.length], 1]);
+              }
+              for (let i = catIndices.length; i < anIndices.length; i++) {
+                bonds.push([catIndices[i % catIndices.length], anIndices[i], 1]);
+              }
+            } else {
+              for (let i = 0; i < catIndices.length - 1; i++) {
+                bonds.push([catIndices[i], catIndices[i + 1], 1]);
+              }
+              for (let i = 0; i < anIndices.length; i++) {
+                bonds.push([catIndices[i % catIndices.length], anIndices[i], 1]);
+              }
             }
           }
           return { atoms, bonds };
         }
       }
     }
-    // Ternary / Polyatomic Inorganic Oxosalts & Metal Hydroxides (e.g. K2Cr2O7, K2Cr2O6, KMnO4, Na2SO4, Cu(NO3)2, Ca(OH)2)
+    // Ternary / Polyatomic Inorganic Oxosalts, Oxyhalides & Metal Hydroxides
     const ALKALI_ALK_EARTH = new Set([3, 4, 11, 12, 19, 20, 37, 38, 55, 56, 87, 88]);
     const OXO_CENTER_Z = new Set([5, 6, 7, 14, 15, 16, 17, 23, 24, 25, 33, 34, 35, 42, 51, 52, 53, 74]);
     const oIndicesAll = [];
-    atoms.forEach((z, i) => { if (z === 8) oIndicesAll.push(i); });
+    const halIndicesAll = [];
+    const halOxoCand = [];
+    atoms.forEach((z, i) => {
+      if (z === 8) oIndicesAll.push(i);
+      else if (HALOGENS.has(z)) {
+        if (OXO_CENTER_Z.has(z)) halOxoCand.push(i);
+        else halIndicesAll.push(i);
+      }
+    });
     const xCenters = [];
     const mCations = [];
     atoms.forEach((z, i) => {
-      if (z === 1 || z === 8) return;
+      if (z === 1 || z === 8 || HALOGENS.has(z)) return;
       if (OXO_CENTER_Z.has(z) && !ALKALI_ALK_EARTH.has(z)) xCenters.push(i);
-      else if (!HALOGENS.has(z)) mCations.push(i);
+      else mCations.push(i);
     });
-    // Also handle ammonium salts like NH4NO3, (NH4)2SO4, NH4Cl where N is in both NH4+ and NO3- or alone
+    if (halOxoCand.length > 0) {
+      const treatHalAsOxo = (oIndicesAll.length >= 3 * (xCenters.length + halOxoCand.length))
+        || (xCenters.length === 0 && oIndicesAll.length >= halOxoCand.length && !atoms.some(z => z >= 89));
+      if (treatHalAsOxo) xCenters.push(...halOxoCand);
+      else halIndicesAll.push(...halOxoCand);
+    }
+    const ensureConnectedVia = (anchors, targets) => {
+      const parent = Array.from({ length: atoms.length }, (_, i) => i);
+      const find = x => parent[x] === x ? x : (parent[x] = find(parent[x]));
+      const unite = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[rb] = ra; };
+      bonds.forEach(([u, v]) => unite(u, v));
+      const root0 = find(anchors[0] ?? 0);
+      for (const t of targets) {
+        if (find(t) !== root0) {
+          const a = anchors.find(x => find(x) === root0) ?? anchors[0];
+          if (a !== undefined && a !== t) { bonds.push([a, t, 1]); unite(a, t); }
+        }
+      }
+      for (let i = 0; i < atoms.length; i++) {
+        if (find(i) !== root0) {
+          const a = anchors.find(x => find(x) === root0) ?? anchors[0];
+          if (a !== undefined && a !== i && !(ALKALI_ALK_EARTH.has(atoms[a]) && ALKALI_ALK_EARTH.has(atoms[i]))) {
+            bonds.push([a, i, 1]); unite(a, i);
+          }
+        }
+      }
+    };
     if (mCations.length >= 1 && oIndicesAll.length >= 1) {
-      if (xCenters.length === 0 && term.length >= oIndicesAll.length) {
+      if (xCenters.length === 0 && halIndicesAll.length === 0 && term.length >= oIndicesAll.length) {
         // Metal Hydroxide: NaOH, KOH, Ca(OH)2, Cu(OH)2, Al(OH)3, Fe(OH)3
         oIndicesAll.forEach((oIdx, idx) => {
           bonds.push([mCations[idx % mCations.length], oIdx, 1]);
@@ -467,8 +510,8 @@
         }
         return { atoms, bonds };
       }
-      if (xCenters.length >= 1) {
-        // Oxosalt: e.g. K2Cr2O7, K2Cr2O6, KMnO4, Na2SO4, CaCO3, Cu(NO3)2, Al(NO3)3, Al2(SO4)3, NaHCO3
+      if (xCenters.length >= 1 && oIndicesAll.length >= xCenters.length) {
+        // Oxosalt / Oxyhalide: e.g. K2Cr2O7, KMnO4, Na2SO4, Ca5B3O9F, Ba3In2P4O16
         let oCursor = 0;
         const attachedToM = new Set();
         const isDichromate = (xCenters.length % 2 === 0) && oIndicesAll.length >= xCenters.length * 2.5 && xCenters.some(i => atoms[i] === 24 || atoms[i] === 16 || atoms[i] === 15);
@@ -486,7 +529,6 @@
           const ci = (oCursor - startCursor) % xCenters.length;
           perCenterOs[ci].push(oIndicesAll[oCursor++]);
         }
-        // Attach H (e.g. NaHCO3, KHSO4) to separate oxygens
         const allFlatOs = perCenterOs.flat();
         let hIdx = 0;
         while (hIdx < term.length && hIdx < allFlatOs.length) {
@@ -494,7 +536,6 @@
           bonds.push([oIdx, term[hIdx - 1].i, 1]);
           attachedToM.add(oIdx);
         }
-        // Ensure EVERY oxoanion center connects to a metal cation AND EVERY metal cation connects to an oxygen
         const mConnected = new Set();
         xCenters.forEach((_, ci) => {
           const os = perCenterOs[ci];
@@ -504,8 +545,7 @@
           bonds.push([mCations[mIdx], oTarget, 1]);
           attachedToM.add(oTarget);
           mConnected.add(mIdx);
-          // Bridge multi-cation/multi-anion salts (e.g. Al2(SO4)3, Li2N2O2) into a single connected graph
-          if (mCations.length >= 2 && !isDichromate && ci + 1 < xCenters.length) {
+          if (mCations.length >= 2 && ci + 1 < xCenters.length) {
             const mNext = (ci + 1) % mCations.length;
             const oTarget2 = os.find(o => !attachedToM.has(o)) ?? os[0];
             bonds.push([mCations[mNext], oTarget2, 1]);
@@ -527,7 +567,9 @@
           attachedToM.add(oIdx);
           flatPos++;
         }
-        // Connect each oxo-center X to its oxygens (single if attached to M/H, double if terminal =O and within valence)
+        halIndicesAll.forEach((hI, idx) => {
+          bonds.push([mCations[idx % mCations.length], hI, 1]);
+        });
         xCenters.forEach((xIdx, ci) => {
           const xZ = atoms[xIdx];
           const maxV = (xZ === 24 || xZ === 16 || xZ === 34 || xZ === 42 || xZ === 74) ? 6 : (xZ === 25 || xZ === 17 || xZ === 35 || xZ === 53 ? 7 : (xZ === 15 || xZ === 7 || xZ === 23 || xZ === 33 ? 5 : 4));
@@ -541,6 +583,7 @@
             usedV += ord;
           });
         });
+        ensureConnectedVia(allFlatOs.length ? allFlatOs : oIndicesAll, [...mCations, ...xCenters, ...halIndicesAll]);
         return { atoms, bonds };
       }
     }
@@ -558,6 +601,39 @@
       term.forEach((t, idx) => {
         bonds.push([nonMetalHosts[idx % nonMetalHosts.length].i, t.i, 1]);
       });
+      return { atoms, bonds };
+    }
+    // General anion-bridged inorganic solids (mixed-metal oxides, chalcogenides, halides, pnictides)
+    const ANION_Z = new Set([8, 16, 34, 52, 9, 17, 35, 53, 7, 15, 33]);
+    const anionIdx = [], catIdx = [];
+    atoms.forEach((z, i) => {
+      if (z === 1) return;
+      if (ANION_Z.has(z)) anionIdx.push(i);
+      else catIdx.push(i);
+    });
+    if (anionIdx.length >= 1 && catIdx.length >= 1) {
+      catIdx.sort((a, b) => (ALKALI_ALK_EARTH.has(atoms[a]) ? 1 : 0) - (ALKALI_ALK_EARTH.has(atoms[b]) ? 1 : 0));
+      const anRank = z => ([8, 16, 34, 52].includes(z) ? 0 : (HALOGENS.has(z) ? 1 : 2));
+      anionIdx.sort((a, b) => anRank(atoms[a]) - anRank(atoms[b]));
+      if (catIdx.length === 1) {
+        anionIdx.forEach(ai => bonds.push([catIdx[0], ai, 1]));
+      } else if (anionIdx.length === 1) {
+        catIdx.forEach(ci => bonds.push([ci, anionIdx[0], 1]));
+      } else {
+        for (let i = 0; i < catIdx.length; i++) {
+          const a1 = anionIdx[i % anionIdx.length];
+          bonds.push([catIdx[i], a1, 1]);
+          if (i > 0) {
+            const aPrev = anionIdx[(i - 1) % anionIdx.length];
+            if (aPrev !== a1) bonds.push([catIdx[i], aPrev, 1]);
+          }
+        }
+        for (let j = catIdx.length; j < anionIdx.length; j++) {
+          bonds.push([catIdx[j % catIdx.length], anionIdx[j], 1]);
+        }
+      }
+      term.forEach((t, idx) => bonds.push([anionIdx[idx % anionIdx.length], t.i, 1]));
+      ensureConnectedVia(anionIdx, catIdx);
       return { atoms, bonds };
     }
     const center = heavy[0].i;
@@ -806,7 +882,29 @@
           return counts;
         }
         const res = parseGroup(null);
-        if (!res || idx !== part.length || Object.keys(res).length === 0) return null;
+        if (!res || idx !== part.length || Object.keys(res).length === 0) {
+          const decRe = /([A-Z][a-z]?)(\d*\.\d+|\d+)/g;
+          let dm, decOk = true, lastIdx = 0;
+          const decPairs = [];
+          while ((dm = decRe.exec(raw)) !== null) {
+            if (dm.index !== lastIdx) { decOk = false; break; }
+            lastIdx = decRe.lastIndex;
+            const el = bySym.get(dm[1]);
+            if (!el) { decOk = false; break; }
+            decPairs.push([el.z, parseFloat(dm[2])]);
+          }
+          if (decOk && lastIdx === raw.length && decPairs.length > 0 && raw.includes(".")) {
+            let scale = 10;
+            if (decPairs.some(([, v]) => Math.abs(v * 10 - Math.round(v * 10)) > 1e-4)) scale = 100;
+            const ints = decPairs.map(([z, v]) => [z, Math.max(1, Math.round(v * scale))]);
+            let g = ints[0][1];
+            ints.forEach(([, c]) => { g = gcd(g, c); });
+            const out = {};
+            ints.forEach(([z, c]) => { out[z] = (out[z] || 0) + c / g; });
+            return out;
+          }
+          return null;
+        }
         for (const [z, cnt] of Object.entries(res)) total[z] = (total[z] || 0) + cnt * partMult;
       }
       return Object.keys(total).length ? total : null;
