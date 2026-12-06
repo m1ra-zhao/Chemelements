@@ -269,7 +269,7 @@
       const npBonds = [];
       cIdxs.forEach((ci, idx) => { npBonds.push([fe, ci, 1], [ci, nIdxs[idx], 3]); });
       npBonds.push([fe, nIdxs[5], 1], [nIdxs[5], oIdx, 2]);
-      alkIdxs.forEach((ai, idx) => npBonds.push([nIdxs[idx % 5], ai, 1]));
+      alkIdxs.forEach(ai => npBonds.push([oIdx, ai, 1]));
       return { atoms, bonds: npBonds };
     }
 
@@ -498,6 +498,23 @@
         }
       }
     };
+    if (mCations.length === 0 && xCenters.length >= 2 && oIndicesAll.length >= 3) {
+      const distinctXZ = new Set(xCenters.map(i => atoms[i]));
+      if (distinctXZ.size >= 2) {
+        const hasPS = distinctXZ.has(15) || distinctXZ.has(16);
+        const hasCrMn = distinctXZ.has(24) || distinctXZ.has(25);
+        const catZSet = (hasPS && hasCrMn) ? new Set([15, 16].filter(z => distinctXZ.has(z))) : null;
+        const minEn = Math.min(...[...distinctXZ].map(z => byZ.get(z)?.en ?? 2.0));
+        const newX = [];
+        for (const i of xCenters) {
+          const isCat = catZSet ? catZSet.has(atoms[i]) : ((byZ.get(atoms[i])?.en ?? 2.0) <= minEn + 0.05);
+          if (isCat) mCations.push(i);
+          else newX.push(i);
+        }
+        xCenters.length = 0;
+        xCenters.push(...newX);
+      }
+    }
     if (mCations.length >= 1 && oIndicesAll.length >= 1) {
       if (xCenters.length === 0 && halIndicesAll.length === 0 && term.length >= oIndicesAll.length) {
         // Metal Hydroxide: NaOH, KOH, Ca(OH)2, Cu(OH)2, Al(OH)3, Fe(OH)3
@@ -735,13 +752,19 @@
         // Heavy neighbors first so backbone extends cleanly along X-zigzag
         nbrs.sort((a, b) => (atomsZ[a] === 1 ? 1 : 0) - (atomsZ[b] === 1 ? 1 : 0));
         let hSlot = 0, heavySlot = 0;
-        nbrs.forEach(v => {
+        const useFib = nbrs.length > 4;
+        nbrs.forEach((v, k) => {
           visited[v] = 1;
           parent[v] = u;
           depth[v] = depth[u] + 1;
           q.push(v);
           const len = atomsZ[v] === 1 ? 1.12 : 1.48;
-          if (atomsZ[v] !== 1 && heavySlot === 0) {
+          if (useFib) {
+            const y = 1 - (2 * (k + 0.5)) / nbrs.length;
+            const r = Math.sqrt(Math.max(0, 1 - y * y));
+            const theta = k * 2.399963229728653;
+            pos[v] = [pos[u][0] + Math.cos(theta) * r * len, pos[u][1] + y * len, pos[u][2] + Math.sin(theta) * r * len];
+          } else if (atomsZ[v] !== 1 && heavySlot === 0) {
             heavySlot++;
             const sign = (depth[v] % 2 === 0) ? 1 : -1;
             const zSign = (depth[v] % 3 === 0) ? 0.25 : -0.18;
@@ -769,13 +792,21 @@
       for (let i = 0; i < n; i++) {
         for (let j = i + 1; j < n; j++) {
           if (bondedSet.has(i * n + j)) continue;
-          const dx = pos[i][0] - pos[j][0];
-          const dy = pos[i][1] - pos[j][1];
-          const dz = pos[i][2] - pos[j][2];
-          const d2 = dx * dx + dy * dy + dz * dz + 0.04;
+          let dx = pos[i][0] - pos[j][0];
+          let dy = pos[i][1] - pos[j][1];
+          let dz = pos[i][2] - pos[j][2];
+          let rawD2 = dx * dx + dy * dy + dz * dz;
+          if (rawD2 < 0.05) {
+            const ang = i * 2.399963 + j * 1.618033;
+            dx = Math.cos(ang) * 0.35;
+            dy = Math.sin(ang) * 0.35;
+            dz = (((i + j) % 2 === 0) ? 1 : -1) * 0.25;
+            rawD2 = dx * dx + dy * dy + dz * dz;
+          }
+          const d2 = rawD2 + 0.04;
           if (d2 > 9.0) continue;
           const d = Math.sqrt(d2);
-          const f = 0.62 / d2;
+          const f = 0.72 / d2;
           const fx = (dx / d) * f, fy = (dy / d) * f, fz = (dz / d) * f;
           forces[i][0] += fx; forces[i][1] += fy; forces[i][2] += fz;
           forces[j][0] -= fx; forces[j][1] -= fy; forces[j][2] -= fz;
@@ -842,6 +873,15 @@
           delete s.bonds;
           materializeSpecies(s);
         }
+      }
+      if (s.id === "C7H8" && s.atoms && s.atoms.length === 15) {
+        const hex = Array.from({ length: 6 }, (_, k) => [6, +(1.40 * Math.cos(k * Math.PI / 3)).toFixed(3), +(1.40 * Math.sin(k * Math.PI / 3)).toFixed(3), 0]);
+        const hs = Array.from({ length: 5 }, (_, k) => [1, +(2.49 * Math.cos((k + 1) * Math.PI / 3)).toFixed(3), +(2.49 * Math.sin((k + 1) * Math.PI / 3)).toFixed(3), 0]);
+        s.atoms = [...hex, [6, 2.91, 0, 0], ...hs, [1, 3.27, 1.03, 0], [1, 3.27, -0.515, 0.892], [1, 3.27, -0.515, -0.892]];
+      } else if (s.id === "C6H5OH" && s.atoms && s.atoms.length === 13) {
+        const hex = Array.from({ length: 6 }, (_, k) => [6, +(1.40 * Math.cos(k * Math.PI / 3)).toFixed(3), +(1.40 * Math.sin(k * Math.PI / 3)).toFixed(3), 0]);
+        const hs = Array.from({ length: 5 }, (_, k) => [1, +(2.49 * Math.cos((k + 1) * Math.PI / 3)).toFixed(3), +(2.49 * Math.sin((k + 1) * Math.PI / 3)).toFixed(3), 0]);
+        s.atoms = [...hex, [8, 2.76, 0, 0], [1, 3.08, 0.915, 0], ...hs];
       }
     });
 
@@ -2426,8 +2466,8 @@
         }
         const siElem = findByCounts({ 14: 1 });
         if (siElem && hasNaOH) {
-          const na2sio3Prod = resolve("Na2SiO3");
-          return mkOut(`${siElem.formula} + 2 ${hasNaOH.formula} + H₂O → Na₂SiO₃ + 2 H₂↑`, "Metalloid + Strong Base (Redox)", "Warm Aqueous NaOH", "Silicon dissolves in aqueous sodium hydroxide to form sodium silicate and hydrogen gas.", { [siElem.id]: 1, [hasNaOH.id]: 2 }, [[na2sio3Prod, 1], ["H2", 2]]);
+          const na4sio4Prod = resolve("Na4SiO4");
+          return mkOut(`${siElem.formula} + 4 ${hasNaOH.formula} → Na₄SiO₄ + 2 H₂↑`, "Metalloid + Strong Base (Redox)", "Molten / Concentrated NaOH", "Silicon reacts with sodium hydroxide to form sodium orthosilicate and hydrogen gas.", { [siElem.id]: 1, [hasNaOH.id]: 4 }, [[na4sio4Prod, 1], ["H2", 2]]);
         }
         const hf = findByCounts({ 1: 1, 9: 1 });
         if (sio2 && hf) {
@@ -2596,8 +2636,8 @@
         if (phoh && br2) return mkOut(`${phoh.formula} + 3 ${br2.formula} → C₆H₂Br₃OH↓ + 3 HBr`, "Electrophilic Aromatic Bromination", "Aqueous Bromine Water", "Phenol rapidly reacts with bromine water to form a white precipitate of 2,4,6-tribromophenol.", { [phoh.id]: 1, [br2.id]: 3 }, [[resolve("C6H3Br3O"), 1], ["HBr", 3]]);
         if (h2s && i2) return mkOut(`${h2s.formula} + ${i2.formula} → 2 HI + S↓`, "Redox (Iodine Oxidation)", "Aqueous", "Iodine oxidizes hydrogen sulfide to elemental sulfur and hydroiodic acid.", { [h2s.id]: 1, [i2.id]: 1 }, [["HI", 2], ["S", 1]]);
         if (alElem && hasNaOH) {
-          const naalo2 = resolve("NaAlO2");
-          return mkOut(`2 ${alElem.formula} + 2 ${hasNaOH.formula} + 2 H₂O → 2 NaAlO₂ + 3 H₂↑`, "Amphoteric Metal + Strong Base", "Aqueous NaOH", "Aluminium dissolves in aqueous sodium hydroxide, producing sodium aluminate and hydrogen gas.", { [alElem.id]: 2, [hasNaOH.id]: 2 }, [[naalo2, 2], ["H2", 3]]);
+          const na3alo3 = resolve("Na3AlO3");
+          return mkOut(`2 ${alElem.formula} + 6 ${hasNaOH.formula} → 2 Na₃AlO₃ + 3 H₂↑`, "Amphoteric Metal + Strong Base", "Concentrated / Molten NaOH", "Aluminium reacts with sodium hydroxide, producing sodium aluminate and hydrogen gas.", { [alElem.id]: 2, [hasNaOH.id]: 6 }, [[na3alo3, 2], ["H2", 3]]);
         }
         const benzAcid = findByCounts({ 6: 7, 1: 6, 8: 2 });
         if (benzAcid && meoh) {
