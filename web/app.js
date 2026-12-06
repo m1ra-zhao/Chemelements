@@ -226,7 +226,31 @@
       document.querySelectorAll("#ptModeBar .nav-tab").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       currentTableMode = btn.dataset.mode;
-      renderPeriodicTable();
+      document.querySelectorAll("#mbAtomicModeBar .nav-tab").forEach(b => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#mbAtomicModeBar .nav-tab").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      mbAtomicMode = b.dataset.mbamode;
+    });
+  });
+  document.getElementById("mbAtomicFullBtn")?.addEventListener("click", () => {
+    asZ = getBuilderAtomicZ(); asNeutronOff = 0; asChargeOff = 0; asHighlightSub = null;
+    renderAtomicUI();
+    document.querySelector("#mainNav .nav-tab[data-section=\"atomicStructure\"]")?.click();
+  });
+  const mbACanvas = document.getElementById("mbAtomicCanvas");
+  if (mbACanvas) {
+    mbACanvas.addEventListener("mousedown", e => { mbAtomicDrag = true; mbAtomicLast = [e.clientX, e.clientY]; mbACanvas.style.cursor = "grabbing"; });
+    window.addEventListener("mouseup", () => { if (mbAtomicDrag) { mbAtomicDrag = false; mbACanvas.style.cursor = "grab"; } });
+    window.addEventListener("mousemove", e => {
+      if (!mbAtomicDrag) return;
+      mbAtomicRotY += (e.clientX - mbAtomicLast[0]) * 0.012;
+      mbAtomicRotX += (e.clientY - mbAtomicLast[1]) * 0.012;
+      mbAtomicLast = [e.clientX, e.clientY];
+    });
+  }
+  updateMbAtomicPanel();
+  renderPeriodicTable();
     });
   });
 
@@ -730,6 +754,38 @@
   let mbMol = JSON.parse(JSON.stringify(BY_ID.get("CH4") || Chem.resolve("CH4")));
   let mbRotX = 0.25, mbRotY = 0.4, mbMode = "ball", mbAuto = true, mbDrag = false, mbLast = [0, 0], mbDownPos = [0, 0], mbZoom = 1;
   let mbSelectedIdx = null, mbDropTargetIdx = null, mbLastPts = [], mbLastBonds = [], mbMeasureMode = false, mbMeasureIndices = [], mbShowDipole = false;
+  let mbAtomicMode = "bohr", mbAtomicRotX = 0.28, mbAtomicRotY = 0.42, mbAtomicPhase = 0, mbAtomicLastFrame = performance.now(), mbAtomicDrag = false, mbAtomicLast = [0, 0], mbAtomicOverrideZ = null;
+  function getBuilderAtomicZ() {
+    if (mbSelectedIdx !== null && mbMol.atoms && mbMol.atoms[mbSelectedIdx]) return mbMol.atoms[mbSelectedIdx][0];
+    if (mbAtomicOverrideZ) return mbAtomicOverrideZ;
+    if (mbMol.atoms && mbMol.atoms.length) {
+      let bestZ = mbMol.atoms[0][0];
+      mbMol.atoms.forEach(a => { if (a[0] > bestZ) bestZ = a[0]; });
+      return bestZ;
+    }
+    return 6;
+  }
+  function buildAtomicStateForZ(z) {
+    const el = BY_Z.get(z) || BY_Z.get(6);
+    const protons = el.z;
+    const neutrons = Math.max(0, Math.round(el.mass) - protons);
+    const electrons = protons;
+    const massNumber = protons + neutrons;
+    const subshells = Chem.atomic.getSubshells(protons, electrons);
+    const shells = Chem.atomic.getShells(subshells);
+    return { el, protons, neutrons, electrons, massNumber, subshells, shells };
+  }
+  function updateMbAtomicPanel() {
+    const pill = document.getElementById("mbAtomicPill");
+    const cfg = document.getElementById("mbAtomicConfig");
+    if (!pill || !cfg) return;
+    const st = buildAtomicStateForZ(getBuilderAtomicZ());
+    pill.textContent = `${Chem.atomic.toSup(st.massNumber)}${st.el.sym} • ${st.el.name}`;
+    const valence = st.shells.length ? st.shells[st.shells.length - 1].count : 0;
+    const cfgStr = st.subshells.slice(-4).map(s => s.formatted).join(" ");
+    const shellStr = st.shells.map(sh => `${sh.letter}:${sh.count}`).join(" · ");
+    cfg.innerHTML = `<span style="color:var(--text-primary);">${cfgStr}</span><span>${shellStr} • Val e⁻: <strong style="color:var(--accent);">${valence}</strong></span>`;
+  }
   const mbUndoStack = [], mbRedoStack = [];
   function syncUndoRedoButtons() {
     const uBtn = document.getElementById("mbUndoBtn");
@@ -861,6 +917,7 @@
       : "Empty Canvas";
     syncUndoRedoButtons();
     renderAtomEditBar();
+    updateMbAtomicPanel();
     const sdsEl = document.getElementById("mbSdsLink");
     if (sdsEl) {
       if (!sdsEl.dataset.home) sdsEl.dataset.home = sdsEl.href;
@@ -944,6 +1001,7 @@
         });
         b.addEventListener("dragend", () => { mbDraggingZ = null; });
         b.addEventListener("click", () => {
+          mbAtomicOverrideZ = el.z;
           addBuilderAtom(el.z);
         });
         miniPT.appendChild(b);
@@ -968,6 +1026,7 @@
       mbMol = JSON.parse(JSON.stringify(sp));
       mbSelectedIdx = null;
       mbDropTargetIdx = null;
+      mbAtomicOverrideZ = null;
       mbZoom = 1;
       updateBuilderPill();
       document.getElementById("mbSuggestions").style.display = "none";
@@ -1298,6 +1357,7 @@
           mbMeasureIndices = [];
         }
       } else if (hit !== null) {
+        mbAtomicOverrideZ = null;
         mbSelectedIdx = (hit === mbSelectedIdx) ? null : hit;
         updateBuilderPill();
       } else {
@@ -1878,16 +1938,17 @@
     }));
   }
 
-  function project3D(x, y, z, cx, cy, scale) {
-    const cosY = Math.cos(asRotY), sinY = Math.sin(asRotY);
+  function project3D(x, y, z, cx, cy, scale, rX = asRotX, rY = asRotY) {
+    const cosY = Math.cos(rY), sinY = Math.sin(rY);
     const x1 = x * cosY - z * sinY, z1 = x * sinY + z * cosY;
-    const cosX = Math.cos(asRotX), sinX = Math.sin(asRotX);
+    const cosX = Math.cos(rX), sinX = Math.sin(rX);
     const y2 = y * cosX - z1 * sinX, z2 = y * sinX + z1 * cosX;
     return { x: cx + x1 * scale, y: cy - y2 * scale, depth: z2 };
   }
 
-  function drawAtomicFrame(now) {
-    const canvas = document.getElementById("asCanvas");
+  function drawAtomicFrame(now, opts = null) {
+    const canvas = opts ? opts.canvas : document.getElementById("asCanvas");
+    if (!canvas) return;
     const ctx = canvas.getContext("2d");
     const dpr = window.devicePixelRatio || 1;
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -1898,14 +1959,25 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    const dt = Math.min(0.05, (now - asLastFrame) / 1000);
-    asLastFrame = now;
-    if (asAnim) asAnimPhase += dt * asSpeed;
-
-    const st = asState();
+    let st, mode, rotX, rotY, zoom, phase, highlightSub;
+    if (opts) {
+      const dt = Math.min(0.05, (now - mbAtomicLastFrame) / 1000);
+      mbAtomicLastFrame = now;
+      mbAtomicPhase += dt;
+      st = opts.st; mode = opts.mode; rotX = opts.rotX; rotY = opts.rotY;
+      zoom = opts.zoom || 1; phase = mbAtomicPhase; highlightSub = null;
+    } else {
+      const dt = Math.min(0.05, (now - asLastFrame) / 1000);
+      asLastFrame = now;
+      if (asAnim) asAnimPhase += dt * asSpeed;
+      st = asState(); mode = asMode; rotX = asRotX; rotY = asRotY;
+      zoom = asZoom; phase = asAnimPhase; highlightSub = asHighlightSub;
+    }
+    const asModeCur = mode, asZoomCurCur = zoom, asAnimPhaseCurCur = phase, asHighlightSubCurCur = highlightSub;
+    const p3d = (x, y, z, cx, cy, sc) => project3D(x, y, z, cx, cy, sc, rotX, rotY);
     const maxN = Math.max(1, st.shells.length ? st.shells[st.shells.length - 1].shell : 1);
-    const outerR = asMode === "subshells" ? (1.4 + maxN * 0.45) : (1.35 + (maxN - 1) * 0.85);
-    const scale = Math.min(w, h) * 0.36 / Math.max(2.2, outerR) * asZoom;
+    const outerR = asModeCur === "subshells" ? (1.4 + maxN * 0.45) : (1.35 + (maxN - 1) * 0.85);
+    const scale = Math.min(w, h) * 0.36 / Math.max(2.2, outerR) * asZoomCur;
     const cx = w / 2, cy = h / 2;
     const drawList = []; // { depth, draw() }
 
@@ -1922,10 +1994,10 @@
         const t = (i + 0.5) / renderNuc;
         const sr = Math.cbrt(t) * nucR * Math.cbrt(renderNuc) * 1.15;
         const yy = 1 - 2 * t, ry = Math.sqrt(Math.max(0, 1 - yy * yy));
-        const th = golden * i + asAnimPhase * 0.25;
+        const th = golden * i + asAnimPhaseCur * 0.25;
         nx = Math.cos(th) * ry * sr; ny = yy * sr; nz = Math.sin(th) * ry * sr;
       }
-      const p = project3D(nx, ny, nz, cx, cy, scale);
+      const p = p3d(nx, ny, nz, cx, cy, scale);
       const rPx = Math.max(3, nucR * scale);
       drawList.push({
         depth: p.depth,
@@ -1941,8 +2013,8 @@
     }
 
     // 2. Orbitals & Electrons
-    if (asMode === "bohr") {
-      const hlN = asHighlightSub ? parseInt(asHighlightSub[0], 10) : null;
+    if (asModeCur === "bohr") {
+      const hlN = asHighlightSubCur ? parseInt(asHighlightSubCur[0], 10) : null;
       const tilts = [[0.22, 0.08], [-0.36, 0.30], [0.50, -0.34], [-0.54, -0.26], [0.30, 0.54], [-0.24, -0.50], [0.62, 0.16]];
       st.shells.forEach((sh, idx) => {
         const rad = 1.35 + (sh.shell - 1) * 0.85;
@@ -1962,7 +2034,7 @@
         for (let k = 0; k <= 64; k++) {
           const a = (k / 64) * Math.PI * 2;
           const [rx, ry, rz] = rotPt(Math.cos(a) * rad, Math.sin(a) * rad);
-          const pt = project3D(rx, ry, rz, cx, cy, scale);
+          const pt = p3d(rx, ry, rz, cx, cy, scale);
           if (k === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
         }
         ctx.stroke();
@@ -1970,9 +2042,9 @@
         const dir = idx % 2 === 0 ? 1 : -1;
         const omega = dir * (1.8 / (1 + sh.shell * 0.45));
         for (let eIdx = 0; eIdx < sh.count; eIdx++) {
-          const a = (eIdx / Math.max(1, sh.count)) * Math.PI * 2 + asAnimPhase * omega;
+          const a = (eIdx / Math.max(1, sh.count)) * Math.PI * 2 + asAnimPhaseCur * omega;
           const [rx, ry, rz] = rotPt(Math.cos(a) * rad, Math.sin(a) * rad);
-          const pt = project3D(rx, ry, rz, cx, cy, scale);
+          const pt = p3d(rx, ry, rz, cx, cy, scale);
           const eR = Math.max(3.2, (dim ? 0.08 : (isVal ? 0.12 : 0.10)) * scale);
           drawList.push({
             depth: pt.depth,
@@ -1990,15 +2062,15 @@
           });
         }
       });
-    } else if (asMode === "subshells") {
-      const isSingleHL = Boolean(asHighlightSub);
-      const vis = asHighlightSub ? st.subshells.filter(s => s.label === asHighlightSub) : st.subshells;
+    } else if (asModeCur === "subshells") {
+      const isSingleHL = Boolean(asHighlightSubCur);
+      const vis = asHighlightSubCur ? st.subshells.filter(s => s.label === asHighlightSubCur) : st.subshells;
       vis.forEach(sub => {
         const baseR = 0.90 + (sub.n - 1) * 0.45;
         const sR = sub.l === 0 ? baseR : baseR * 1.08;
         const tips = [];
         if (sub.l === 0) {
-          const p = project3D(0, 0, 0, cx, cy, scale);
+          const p = p3d(0, 0, 0, cx, cy, scale);
           const rPx = sR * 0.92 * scale;
           drawList.push({ depth: p.depth - 0.5, draw: () => {
             const g = ctx.createRadialGradient(p.x - rPx * 0.2, p.y - rPx * 0.2, 2, p.x, p.y, rPx);
@@ -2016,9 +2088,9 @@
           dirs.forEach(d => {
             const len = Math.hypot(d[0], d[1], d[2]) || 1;
             const ux = d[0]/len, uy = d[1]/len, uz = d[2]/len;
-            const th = asAnimPhase * 0.4;
+            const th = asAnimPhaseCur * 0.4;
             const rx = ux * Math.cos(th) - uz * Math.sin(th), rz = ux * Math.sin(th) + uz * Math.cos(th);
-            const lp = project3D(rx * sR * 0.72, uy * sR * 0.72, rz * sR * 0.72, cx, cy, scale);
+            const lp = p3d(rx * sR * 0.72, uy * sR * 0.72, rz * sR * 0.72, cx, cy, scale);
             const lR = Math.max(9, sR * 0.36 * scale);
             drawList.push({ depth: lp.depth, draw: () => {
               const g = ctx.createRadialGradient(lp.x - lR * 0.2, lp.y - lR * 0.2, 1, lp.x, lp.y, lR);
@@ -2032,7 +2104,7 @@
         for (let i = 0; i < (sub.count || 0) && tips.length; i++) {
           const t = tips[i % tips.length];
           const j = i >= tips.length ? 0.14 : 0;
-          const ep = project3D(t[0] + j, t[1] - j, t[2] + j, cx, cy, scale);
+          const ep = p3d(t[0] + j, t[1] - j, t[2] + j, cx, cy, scale);
           const eR = Math.max(3.5, 0.11 * scale);
           drawList.push({ depth: ep.depth + 0.05, draw: () => {
             ctx.fillStyle = sub.color; ctx.beginPath(); ctx.arc(ep.x, ep.y, eR, 0, Math.PI * 2); ctx.fill();
@@ -2043,7 +2115,7 @@
       // Electron Cloud
       st.shells.forEach((sh, idx) => {
         const r = 1.25 + (sh.shell - 1) * 0.82;
-        const cp = project3D(0, 0, 0, cx, cy, scale);
+        const cp = p3d(0, 0, 0, cx, cy, scale);
         const rPx = r * scale;
         const g = ctx.createRadialGradient(cp.x, cp.y, rPx * 0.15, cp.x, cp.y, rPx);
         g.addColorStop(0, "rgba(36, 158, 245, 0.02)");
@@ -2052,9 +2124,9 @@
         const dots = sh.count * 4;
         for (let i = 0; i < dots; i++) {
           const y = 1 - 2 * (i + 0.5) / dots, ry = Math.sqrt(Math.max(0, 1 - y * y));
-          const th = golden * i + sh.shell + asAnimPhase * 0.35;
+          const th = golden * i + sh.shell + asAnimPhaseCur * 0.35;
           const jr = r * (0.88 + 0.22 * Math.sin(i * 7));
-          const dp = project3D(Math.cos(th) * ry * jr, y * jr, Math.sin(th) * ry * jr, cx, cy, scale);
+          const dp = p3d(Math.cos(th) * ry * jr, y * jr, Math.sin(th) * ry * jr, cx, cy, scale);
           drawList.push({ depth: dp.depth, draw: () => {
             ctx.fillStyle = "rgba(0, 184, 245, 0.72)"; ctx.beginPath(); ctx.arc(dp.x, dp.y, 2.2, 0, Math.PI * 2); ctx.fill();
           }});
@@ -2101,6 +2173,10 @@
     }
     if (document.getElementById("sec-moleculeBuilder").classList.contains("active")) {
       draw3DMolecule(mbCanvas, mbMol, mbRotX, mbRotY, mbMode, mbZoom);
+      const mbAC = document.getElementById("mbAtomicCanvas");
+      if (mbAC) {
+        drawAtomicFrame(now, { canvas: mbAC, st: buildAtomicStateForZ(getBuilderAtomicZ()), mode: mbAtomicMode, rotX: mbAtomicRotX, rotY: mbAtomicRotY, zoom: 1.0 });
+      }
     }
     if (document.getElementById("sec-reactions").classList.contains("active")) {
       document.querySelectorAll(".rx-mini-canvas").forEach(c => {

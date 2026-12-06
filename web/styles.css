@@ -374,8 +374,12 @@ html, body {
 /* Molecule Builder & Reactions */
 .mb-wrap, .rx-wrap { display: flex; gap: 14px; padding: 6px 18px 18px; flex: 1; min-height: 0; }
 .mb-left { width: 492px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.mb-atomic-card {
+  flex: 1; min-height: 220px; padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 8px;
+}
 .mb-mini-pt {
-  flex: 1; min-height: 0; overflow: auto;
+  flex: 0 0 auto; overflow: visible;
   padding: 12px;
   display: grid;
   grid-template-columns: repeat(18, 23.5px);

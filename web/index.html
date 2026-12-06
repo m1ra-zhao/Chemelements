@@ -265,6 +265,26 @@
             <div style="font:400 11px var(--font-sans);color:rgba(0,0,0,0.55);">Drag any element into the 3D Molecule Window, or click to add</div>
           </div>
           <div class="glass-panel mb-mini-pt" id="mbMiniPT"></div>
+          <div class="glass-panel mb-atomic-card" id="mbAtomicPanel">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <strong style="font:700 13px var(--font-sans);">Atomic Structure</strong>
+                <span class="badge-cyan" id="mbAtomicPill" style="padding:3px 9px;font-size:11px;">¹²C • Carbon</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:4px;">
+                <div class="pill-bar" id="mbAtomicModeBar" style="padding:2px;">
+                  <button type="button" class="nav-tab active" data-mbamode="bohr" style="padding:3px 8px;font-size:10.5px;">Bohr</button>
+                  <button type="button" class="nav-tab" data-mbamode="subshells" style="padding:3px 8px;font-size:10.5px;">s/p/d/f</button>
+                  <button type="button" class="nav-tab" data-mbamode="cloud" style="padding:3px 8px;font-size:10.5px;">Cloud</button>
+                </div>
+                <button type="button" class="glass-btn" id="mbAtomicFullBtn" style="padding:3px 8px;font-size:10.5px;" title="Open in Full Atomic Structure View">⤢</button>
+              </div>
+            </div>
+            <div style="flex:1;min-height:0;position:relative;border-radius:14px;background:radial-gradient(circle at 50% 45%, rgba(255,255,255,0.92), rgba(242,247,253,0.85));border:1px solid rgba(15,23,42,0.05);overflow:hidden;">
+              <canvas id="mbAtomicCanvas" style="width:100%;height:100%;display:block;cursor:grab;"></canvas>
+            </div>
+            <div id="mbAtomicConfig" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font:600 10.5px var(--font-sans);color:var(--text-secondary);"></div>
+          </div>
         </div>
         <div class="mb-right">
           <div style="display:flex;align-items:center;gap:8px;position:relative;">
