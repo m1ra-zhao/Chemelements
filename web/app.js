@@ -238,9 +238,16 @@
     if (document.getElementById("asElementGrid")) renderAtomicUI();
     document.querySelector("#mainNav .nav-tab[data-section=\"atomicStructure\"]")?.click();
   });
+  document.getElementById("mbAtomicAnimBtn")?.addEventListener("click", e => {
+    mbAtomicAnim = !mbAtomicAnim;
+    e.currentTarget.classList.toggle("cyan", mbAtomicAnim);
+    e.currentTarget.textContent = mbAtomicAnim ? "⏸" : "▶";
+  });
   const mbACanvas = document.getElementById("mbAtomicCanvas");
   if (mbACanvas) {
     mbACanvas.addEventListener("mousedown", e => { mbAtomicDrag = true; mbAtomicLast = [e.clientX, e.clientY]; mbACanvas.style.cursor = "grabbing"; });
+    mbACanvas.addEventListener("wheel", e => { e.preventDefault(); mbAtomicZoom = Math.min(2.4, Math.max(0.55, mbAtomicZoom - e.deltaY * 0.0012)); }, { passive: false });
+    mbACanvas.addEventListener("dblclick", () => { mbAtomicRotX = 0.28; mbAtomicRotY = 0.42; mbAtomicZoom = 1.0; });
     window.addEventListener("mouseup", () => { if (mbAtomicDrag) { mbAtomicDrag = false; mbACanvas.style.cursor = "grab"; } });
     window.addEventListener("mousemove", e => {
       if (!mbAtomicDrag) return;
@@ -754,7 +761,8 @@
   let mbMol = JSON.parse(JSON.stringify(BY_ID.get("CH4") || Chem.resolve("CH4")));
   let mbRotX = 0.25, mbRotY = 0.4, mbMode = "ball", mbAuto = true, mbDrag = false, mbLast = [0, 0], mbDownPos = [0, 0], mbZoom = 1;
   let mbSelectedIdx = null, mbDropTargetIdx = null, mbLastPts = [], mbLastBonds = [], mbMeasureMode = false, mbMeasureIndices = [], mbShowDipole = false;
-  let mbAtomicMode = "bohr", mbAtomicRotX = 0.28, mbAtomicRotY = 0.42, mbAtomicPhase = 0, mbAtomicLastFrame = performance.now(), mbAtomicDrag = false, mbAtomicLast = [0, 0], mbAtomicOverrideZ = null;
+  let mbAtomicMode = "bohr", mbAtomicAnim = true, mbAtomicZoom = 1.0, mbAtomicRotX = 0.28, mbAtomicRotY = 0.42, mbAtomicPhase = 0, mbAtomicLastFrame = performance.now(), mbAtomicDrag = false, mbAtomicLast = [0, 0], mbAtomicOverrideZ = null;
+  let mbAtomicLastZ = 6, mbAtomicNeutronOff = 0, mbAtomicChargeOff = 0, mbAtomicHighlightSub = null;
   function getBuilderAtomicZ() {
     if (mbSelectedIdx !== null && mbMol.atoms && mbMol.atoms[mbSelectedIdx]) return mbMol.atoms[mbSelectedIdx][0];
     if (mbAtomicOverrideZ) return mbAtomicOverrideZ;
@@ -768,23 +776,53 @@
   function buildAtomicStateForZ(z) {
     const el = BY_Z.get(z) || BY_Z.get(6);
     const protons = el.z;
-    const neutrons = Math.max(0, Math.round(el.mass) - protons);
-    const electrons = protons;
+    const defN = Math.max(0, Math.round(el.mass) - protons);
+    const neutrons = Math.max(0, defN + mbAtomicNeutronOff);
+    const electrons = Math.max(0, Math.min(118, protons - mbAtomicChargeOff));
     const massNumber = protons + neutrons;
     const subshells = Chem.atomic.getSubshells(protons, electrons);
     const shells = Chem.atomic.getShells(subshells);
-    return { el, protons, neutrons, electrons, massNumber, subshells, shells };
+    const chargeLabel = mbAtomicChargeOff === 0 ? "Neutral" : (Math.abs(mbAtomicChargeOff) === 1 ? (mbAtomicChargeOff > 0 ? "+" : "−") : `${Math.abs(mbAtomicChargeOff)}${mbAtomicChargeOff > 0 ? "+" : "−"}`);
+    return { el, protons, defN, neutrons, electrons, massNumber, subshells, shells, chargeLabel };
   }
   function updateMbAtomicPanel() {
+    const z = getBuilderAtomicZ();
+    if (z !== mbAtomicLastZ) {
+      mbAtomicLastZ = z;
+      mbAtomicNeutronOff = 0;
+      mbAtomicChargeOff = 0;
+      mbAtomicHighlightSub = null;
+    }
     const pill = document.getElementById("mbAtomicPill");
+    const ctrl = document.getElementById("mbAtomicControls");
     const cfg = document.getElementById("mbAtomicConfig");
     if (!pill || !cfg) return;
-    const st = buildAtomicStateForZ(getBuilderAtomicZ());
-    pill.textContent = `${Chem.atomic.toSup(st.massNumber)}${st.el.sym} • ${st.el.name}`;
+    const st = buildAtomicStateForZ(z);
+    pill.innerHTML = `${Chem.atomic.toSup(st.massNumber)}${st.el.sym}${mbAtomicChargeOff !== 0 ? `<sup>${st.chargeLabel}</sup>` : ""} • ${st.el.name}`;
+    if (ctrl) {
+      ctrl.innerHTML = `
+        <span>p⁺ <strong>${st.protons}</strong></span>
+        <span style="display:inline-flex;align-items:center;gap:3px;">n⁰ <button type="button" class="as-mini-btn" id="mbANMinus">⊖</button><strong>${st.neutrons}</strong><button type="button" class="as-mini-btn" id="mbANPlus">⊕</button></span>
+        <span style="display:inline-flex;align-items:center;gap:3px;">e⁻ <button type="button" class="as-mini-btn" id="mbAEMinus">⊖</button><strong>${st.electrons}</strong><button type="button" class="as-mini-btn" id="mbAEPlus">⊕</button></span>
+        ${(mbAtomicNeutronOff !== 0 || mbAtomicChargeOff !== 0 || mbAtomicHighlightSub) ? `<button type="button" class="as-mini-btn" id="mbAResetBtn" style="color:var(--accent);font-size:10.5px;">Reset</button>` : `<span>${st.chargeLabel}</span>`}
+      `;
+      document.getElementById("mbANMinus")?.addEventListener("click", () => { mbAtomicNeutronOff = Math.max(-st.defN, mbAtomicNeutronOff - 1); updateMbAtomicPanel(); });
+      document.getElementById("mbANPlus")?.addEventListener("click", () => { mbAtomicNeutronOff = Math.min(20, mbAtomicNeutronOff + 1); updateMbAtomicPanel(); });
+      document.getElementById("mbAEMinus")?.addEventListener("click", () => { mbAtomicChargeOff = Math.min(st.protons, mbAtomicChargeOff + 1); updateMbAtomicPanel(); });
+      document.getElementById("mbAEPlus")?.addEventListener("click", () => { mbAtomicChargeOff = Math.max(st.protons - 118, mbAtomicChargeOff - 1); updateMbAtomicPanel(); });
+      document.getElementById("mbAResetBtn")?.addEventListener("click", () => { mbAtomicNeutronOff = 0; mbAtomicChargeOff = 0; mbAtomicHighlightSub = null; updateMbAtomicPanel(); });
+    }
     const valence = st.shells.length ? st.shells[st.shells.length - 1].count : 0;
-    const cfgStr = st.subshells.slice(-4).map(s => s.formatted).join(" ");
+    const pills = st.subshells.slice(-5).map(s => {
+      const hl = mbAtomicHighlightSub === s.label;
+      return `<button type="button" class="as-sub-pill" data-mbsub="${s.label}" style="padding:2px 6px;font-size:10px;background:${hl ? s.color : hexToRgba(s.color, 0.16)};color:${hl ? "#fff" : "rgba(15,23,42,0.86)"};">${s.formatted}</button>`;
+    }).join("");
     const shellStr = st.shells.map(sh => `${sh.letter}:${sh.count}`).join(" · ");
-    cfg.innerHTML = `<span style="color:var(--text-primary);">${cfgStr}</span><span>${shellStr} • Val e⁻: <strong style="color:var(--accent);">${valence}</strong></span>`;
+    cfg.innerHTML = `<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">${pills}</div><span>${shellStr} • Val e⁻: <strong style="color:var(--accent);">${valence}</strong></span>`;
+    cfg.querySelectorAll("[data-mbsub]").forEach(b => b.addEventListener("click", () => {
+      mbAtomicHighlightSub = (mbAtomicHighlightSub === b.dataset.mbsub) ? null : b.dataset.mbsub;
+      updateMbAtomicPanel();
+    }));
   }
   const mbUndoStack = [], mbRedoStack = [];
   function syncUndoRedoButtons() {
@@ -1963,9 +2001,9 @@
     if (opts) {
       const dt = Math.min(0.05, (now - mbAtomicLastFrame) / 1000);
       mbAtomicLastFrame = now;
-      mbAtomicPhase += dt;
+      if (mbAtomicAnim) mbAtomicPhase += dt;
       st = opts.st; mode = opts.mode; rotX = opts.rotX; rotY = opts.rotY;
-      zoom = opts.zoom || 1; phase = mbAtomicPhase; highlightSub = null;
+      zoom = opts.zoom || 1; phase = mbAtomicPhase; highlightSub = opts.highlightSub || null;
     } else {
       const dt = Math.min(0.05, (now - asLastFrame) / 1000);
       asLastFrame = now;
@@ -2175,7 +2213,7 @@
       draw3DMolecule(mbCanvas, mbMol, mbRotX, mbRotY, mbMode, mbZoom);
       const mbAC = document.getElementById("mbAtomicCanvas");
       if (mbAC) {
-        drawAtomicFrame(now, { canvas: mbAC, st: buildAtomicStateForZ(getBuilderAtomicZ()), mode: mbAtomicMode, rotX: mbAtomicRotX, rotY: mbAtomicRotY, zoom: 1.0 });
+        drawAtomicFrame(now, { canvas: mbAC, st: buildAtomicStateForZ(getBuilderAtomicZ()), mode: mbAtomicMode, rotX: mbAtomicRotX, rotY: mbAtomicRotY, zoom: mbAtomicZoom, highlightSub: mbAtomicHighlightSub });
       }
     }
     if (document.getElementById("sec-reactions").classList.contains("active")) {
