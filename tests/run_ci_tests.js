@@ -24,7 +24,7 @@ ctx.window = ctx;
 ctx.globalThis = ctx;
 vm.createContext(ctx);
 
-for (const file of ["web/data.js", "web/ib_tables.js", "web/chem_engine.js"]) {
+for (const file of ["web/data.js", "web/ib_tables.js", "web/chem_3d.js", "web/chem_engine.js"]) {
   const code = fs.readFileSync(path.join(root, file), "utf8");
   vm.runInContext(code, ctx, { filename: file });
 }
@@ -53,7 +53,9 @@ const molChecks = [
   ["Ba2B2AsH3F18", null, 26],
   ["SF4", "Polar", 5],
   ["XeF4", "Nonpolar", 5],
-  ["1,2-difluoroethane", null, 8]
+  ["1,2-difluoroethane", null, 8],
+  ["Cs2ZnFe(CN)6", null, 16],
+  ["Sr25Cl52", null, 77]
 ];
 
 for (const [q, expectedPol, expectedAtoms] of molChecks) {
@@ -84,6 +86,8 @@ for (const [q, expectedPol, expectedAtoms] of molChecks) {
   assert(info && info.molarMass > 0, `${q}: analyzeMolecule failed`);
   if (expectedPol && info) {
     assert(info.polarity === expectedPol, `${q}: expected polarity ${expectedPol}, got ${info.polarity}`);
+    if (expectedPol === "Polar") assert(info.dipoleMag > 0.15 && Array.isArray(info.dipoleVector), `${q}: expected positive dipoleMag`);
+    if (expectedPol === "Nonpolar") assert(info.dipoleMag < 0.12, `${q}: expected near-zero dipoleMag, got ${info.dipoleMag}`);
   }
 }
 

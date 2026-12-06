@@ -1,0 +1,9 @@
+{
+  "name": "Elements — Chemistry Reference & 3D Lab",
+  "short_name": "Elements",
+  "description": "Interactive periodic table, 3D molecule builder, reaction simulator, and spectroscopy lab.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#eef4fa",
+  "theme_color": "#0088cc"
+}

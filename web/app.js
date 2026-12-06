@@ -730,6 +730,33 @@
   let mbMol = JSON.parse(JSON.stringify(BY_ID.get("CH4") || Chem.resolve("CH4")));
   let mbRotX = 0.25, mbRotY = 0.4, mbMode = "ball", mbAuto = true, mbDrag = false, mbLast = [0, 0], mbDownPos = [0, 0], mbZoom = 1;
   let mbSelectedIdx = null, mbDropTargetIdx = null, mbLastPts = [], mbLastBonds = [], mbMeasureMode = false, mbMeasureIndices = [], mbShowDipole = false;
+  const mbUndoStack = [], mbRedoStack = [];
+  function syncUndoRedoButtons() {
+    const uBtn = document.getElementById("mbUndoBtn");
+    const rBtn = document.getElementById("mbRedoBtn");
+    if (uBtn) uBtn.disabled = mbUndoStack.length === 0;
+    if (rBtn) rBtn.disabled = mbRedoStack.length === 0;
+  }
+  function pushBuilderSnapshot() {
+    mbUndoStack.push(JSON.stringify(mbMol));
+    if (mbUndoStack.length > 40) mbUndoStack.shift();
+    mbRedoStack.length = 0;
+    syncUndoRedoButtons();
+  }
+  function undoBuilder() {
+    if (!mbUndoStack.length) return;
+    mbRedoStack.push(JSON.stringify(mbMol));
+    mbMol = JSON.parse(mbUndoStack.pop());
+    mbSelectedIdx = null; mbDropTargetIdx = null; mbMeasureIndices = [];
+    updateBuilderPill();
+  }
+  function redoBuilder() {
+    if (!mbRedoStack.length) return;
+    mbUndoStack.push(JSON.stringify(mbMol));
+    mbMol = JSON.parse(mbRedoStack.pop());
+    mbSelectedIdx = null; mbDropTargetIdx = null; mbMeasureIndices = [];
+    updateBuilderPill();
+  }
 
   function mbMaxRealValence(z) {
     switch (z) {
@@ -766,6 +793,7 @@
 
   function removeBuilderAtom(idx) {
     if (idx === null || !mbMol.atoms || idx < 0 || idx >= mbMol.atoms.length) return;
+    pushBuilderSnapshot();
     const atomsZ = mbMol.atoms.map(a => a[0]).filter((_, i) => i !== idx);
     if (!atomsZ.length) {
       mbMol = { formula: "Empty", name: "Empty Canvas", atoms: [], bonds: [] };
@@ -831,6 +859,7 @@
     document.getElementById("mbFormulaPill").textContent = aCnt
       ? `${mbMol.formula} • ${aCnt}A / ${bCnt}B${selText}`
       : "Empty Canvas";
+    syncUndoRedoButtons();
     renderAtomEditBar();
     const sdsEl = document.getElementById("mbSdsLink");
     if (sdsEl) {
@@ -935,6 +964,7 @@
       ? queryOrSpecies
       : Chem.resolve(queryOrSpecies);
     if (sp) {
+      pushBuilderSnapshot();
       mbMol = JSON.parse(JSON.stringify(sp));
       mbSelectedIdx = null;
       mbDropTargetIdx = null;
@@ -972,7 +1002,18 @@
   document.getElementById("mbLoadBtn").addEventListener("click", () => loadBuilderMolecule(mbSearchEl.value));
   mbSearchEl.addEventListener("keydown", e => { if (e.key === "Enter") loadBuilderMolecule(e.target.value); });
   document.getElementById("mbPresetSelect").addEventListener("change", e => { if (e.target.value) loadBuilderMolecule(e.target.value); });
+  document.getElementById("mbUndoBtn")?.addEventListener("click", undoBuilder);
+  document.getElementById("mbRedoBtn")?.addEventListener("click", redoBuilder);
+  window.addEventListener("keydown", e => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+    if (tag === "input" || tag === "textarea" || tag === "select") return;
+    if (!document.getElementById("sec-moleculeBuilder")?.classList.contains("active")) return;
+    if (e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); undoBuilder(); }
+    else if ((e.key.toLowerCase() === "z" && e.shiftKey) || e.key.toLowerCase() === "y") { e.preventDefault(); redoBuilder(); }
+  });
   document.getElementById("mbClearBtn").addEventListener("click", () => {
+    pushBuilderSnapshot();
     mbMol = { formula: "Empty", name: "Empty Canvas", atoms: [], bonds: [] };
     mbSelectedIdx = null; mbDropTargetIdx = null; mbMeasureIndices = [];
     updateBuilderPill();
@@ -1044,6 +1085,7 @@
   }
   function cycleBuilderBond(bondIdx) {
     if (bondIdx === null || !mbMol.bonds || !mbMol.bonds[bondIdx]) return;
+    pushBuilderSnapshot();
     const [u, v, ord] = mbMol.bonds[bondIdx];
     const nextOrd = (ord || 1) >= 3 ? 1 : (ord || 1) + 1;
     mbMol.bonds[bondIdx][2] = nextOrd;
@@ -1141,6 +1183,7 @@
   function addBuilderAtom(z, targetIdx = mbSelectedIdx) {
     const numZ = Number(z);
     if (!numZ || Number.isNaN(numZ)) return;
+    pushBuilderSnapshot();
     if (targetIdx !== null && mbMol.atoms && targetIdx >= 0 && targetIdx < mbMol.atoms.length) {
       let atoms = mbMol.atoms.map(a => a.slice());
       let bonds = (mbMol.bonds || []).map(b => b.slice());
@@ -2379,7 +2422,8 @@
 
   // ---------- 10. IR Functional Group Matcher + Simulated IR Spectrum & Mass Spec ----------
   let spLastIrPeaks = [];
-  function drawSimulatedIR(peaks) {
+  let spIrHoverWn = null;
+  function drawSimulatedIR(peaks, hoverWn = spIrHoverWn) {
     spLastIrPeaks = peaks || [];
     const canvas = document.getElementById("spIrCanvas");
     if (!canvas) return;
@@ -2393,9 +2437,18 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    const padL = 28, padR = 12, padT = 12, padB = 20;
+    const padL = 28, padR = 12, padT = 14, padB = 20;
     const pw = w - padL - padR, ph = h - padT - padB;
     const toX = wn => padL + ((4000 - wn) / 3500) * pw;
+    const evalTrans = wn => {
+      let trans = 0.94;
+      (spLastIrPeaks || []).forEach(p => {
+        if (!p.center || !p.width) return;
+        const d = (wn - p.center) / p.width;
+        trans -= p.depth * Math.exp(-d * d);
+      });
+      return Math.max(0.06, Math.min(0.96, trans));
+    };
 
     ctx.strokeStyle = "rgba(0,0,0,0.06)"; ctx.lineWidth = 1;
     [4000, 3000, 2000, 1500, 1000, 500].forEach(wn => {
@@ -2411,21 +2464,61 @@
     ctx.beginPath();
     for (let i = 0; i <= 500; i++) {
       const wn = 4000 - (i / 500) * 3500;
-      let trans = 0.94;
-      (spLastIrPeaks || []).forEach(p => {
-        if (!p.center || !p.width) return;
-        const d = (wn - p.center) / p.width;
-        trans -= p.depth * Math.exp(-d * d);
-      });
-      trans = Math.max(0.06, Math.min(0.96, trans));
       const x = toX(wn);
-      const y = padT + (1 - trans) * ph;
+      const y = padT + (1 - evalTrans(wn)) * ph;
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.stroke();
+
+    if (hoverWn !== null && hoverWn >= 500 && hoverWn <= 4000) {
+      const hx = toX(hoverWn);
+      const trans = evalTrans(hoverWn);
+      const hy = padT + (1 - trans) * ph;
+      let nearest = null, bestD = 150;
+      (spLastIrPeaks || []).forEach(p => {
+        if (!p.center) return;
+        const d = Math.abs(p.center - hoverWn);
+        if (d < bestD) { bestD = d; nearest = p; }
+      });
+      ctx.save();
+      ctx.strokeStyle = "rgba(9, 123, 176, 0.35)"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, h - padB); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = nearest ? (nearest.color || "#097bb0") : "#097bb0";
+      ctx.beginPath(); ctx.arc(hx, hy, 4, 0, Math.PI * 2); ctx.fill();
+      const label = nearest
+        ? `${Math.round(hoverWn)} cm⁻¹ · ${(trans * 100).toFixed(0)}%T · ${nearest.bond} (${nearest.intensity})`
+        : `${Math.round(hoverWn)} cm⁻¹ · ${(trans * 100).toFixed(0)}%T`;
+      ctx.font = "600 10px var(--font-sans)";
+      const tw = ctx.measureText(label).width + 12;
+      const bx = Math.min(w - padR - tw, Math.max(padL, hx - tw / 2));
+      ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+      ctx.strokeStyle = "rgba(9, 123, 176, 0.25)";
+      ctx.beginPath(); ctx.roundRect(bx, 3, tw, 18, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#0f172a"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText(label, bx + 6, 12);
+      ctx.restore();
+    }
   }
 
   function initIRMatcher() {
+    const irCanvas = document.getElementById("spIrCanvas");
+    if (irCanvas) {
+      irCanvas.style.cursor = "crosshair";
+      irCanvas.addEventListener("mousemove", e => {
+        const rect = irCanvas.getBoundingClientRect();
+        const padL = 28, padR = 12;
+        const pw = rect.width - padL - padR;
+        if (pw <= 0) return;
+        const frac = Math.min(1, Math.max(0, (e.clientX - rect.left - padL) / pw));
+        spIrHoverWn = 4000 - frac * 3500;
+        drawSimulatedIR(spLastIrPeaks, spIrHoverWn);
+      });
+      irCanvas.addEventListener("mouseleave", () => {
+        spIrHoverWn = null;
+        drawSimulatedIR(spLastIrPeaks, null);
+      });
+    }
     const runIR = () => {
       const q = document.getElementById("spIrInput")?.value.trim() || "";
       const out = document.getElementById("spIrResults");

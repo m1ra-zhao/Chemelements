@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Elements — Chemistry Reference & 3D Lab</title>
+  <meta name="theme-color" content="#0088cc" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -268,6 +270,8 @@
           <div class="toolbar-row" style="justify-content:space-between;">
             <span class="badge-cyan" id="mbFormulaPill" style="font-size:12.5px;padding:6px 12px;">CH₄ • 5A / 4B</span>
             <div style="display:flex;align-items:center;gap:6px;">
+              <button class="glass-btn" id="mbUndoBtn" title="Undo (Cmd/Ctrl+Z)" disabled>↶</button>
+              <button class="glass-btn" id="mbRedoBtn" title="Redo (Cmd/Ctrl+Shift+Z)" disabled>↷</button>
               <button class="glass-btn" id="mbMeasureBtn" title="Click 2 atoms for bond length (Å) or 3 atoms for bond angle (°)">📐 Measure</button>
               <button class="glass-btn" id="mbDipoleBtn" title="Show 3D net dipole moment vector (δ+ → δ−) &amp; partial charges">🧲 Dipole</button>
               <button class="glass-btn cyan" id="mbRotateBtn">↻ Auto-Rotate</button>
@@ -522,7 +526,13 @@
 
   <script src="data.js"></script>
   <script src="ib_tables.js"></script>
+  <script src="chem_3d.js"></script>
   <script src="chem_engine.js"></script>
   <script src="app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
 </body>
 </html>

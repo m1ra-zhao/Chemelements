@@ -7,7 +7,7 @@ on:
     branches: [ main ]
 
 jobs:
-  test:
+  web-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,5 +15,18 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Syntax Check Web Scripts
+        run: |
+          node --check web/chem_3d.js
+          node --check web/chem_engine.js
+          node --check web/app.js
+          node --check web/sw.js
       - name: Run Chemistry Engine Regression Tests
         run: node tests/run_ci_tests.js
+
+  swift-build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build macOS Swift Target
+        run: swift build
