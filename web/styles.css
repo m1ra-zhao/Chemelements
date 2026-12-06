@@ -13,6 +13,7 @@ html, body {
   color: rgba(0, 0, 0, 0.88);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
 .app-shell {
@@ -195,7 +196,7 @@ html, body {
 .pt-title { font: 800 25px var(--font-sans); letter-spacing: -0.02em; margin: 0 0 4px; color: rgba(0,0,0,0.90); }
 .pt-subtitle { font: 500 12.5px var(--font-sans); margin: 0 0 10px; color: rgba(0,0,0,0.55); }
 .pt-scroll { flex: 1; overflow: auto; padding: 8px 16px 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.legend-bar { display: flex; flex-wrap: nowrap; overflow-x: auto; justify-content: center; gap: 7px; min-height: 30px; align-items: center; max-width: 100%; }
+.legend-bar { display: flex; flex-wrap: wrap; overflow-x: visible; justify-content: center; gap: 7px; min-height: 30px; align-items: center; max-width: 100%; }
 .legend-pill {
   position: relative;
   display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px;
@@ -374,10 +375,8 @@ html, body {
 .mb-right { flex: 1; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
 .toolbar-row {
   display: flex; align-items: center; gap: 6px;
-  flex-wrap: nowrap; overflow-x: auto; padding: 2px 1px;
-  scrollbar-width: none;
+  flex-wrap: wrap; overflow-x: visible; padding: 2px 1px;
 }
-.toolbar-row::-webkit-scrollbar { display: none; }
 .rx-center > .toolbar-row { flex-wrap: wrap; overflow-x: visible; }
 .viewport-3d {
   flex: 1; min-height: 0; position: relative; border-radius: 18px;
@@ -484,7 +483,7 @@ html, body {
   font: 700 13px var(--font-sans); color: rgba(0,0,0,0.68); line-height: 1;
 }
 .as-mini-btn:hover { color: var(--accent); }
-.as-iso-row { display: flex; gap: 5px; overflow-x: auto; padding: 2px 1px; scrollbar-width: none; }
+.as-iso-row { display: flex; flex-wrap: wrap; gap: 5px; overflow-x: visible; padding: 2px 1px; }
 .as-iso-row::-webkit-scrollbar { display: none; }
 .as-sub-pill {
   border: none; border-radius: 999px; padding: 3px 8px; cursor: pointer;
@@ -533,8 +532,8 @@ html, body {
 
 /* IB Data Booklet Tabs & Tables inside Formulas & Constants */
 .fc-tab-bar {
-  display: flex; align-items: center; gap: 6px; overflow-x: auto;
-  padding: 2px 2px 4px; flex-shrink: 0; scrollbar-width: none;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px; overflow-x: visible;
+  padding: 2px 2px 4px; flex-shrink: 0;
 }
 .fc-tab-bar::-webkit-scrollbar { display: none; }
 .fc-tab-pill {
@@ -627,27 +626,34 @@ html, body {
   text-decoration: none; white-space: nowrap;
 }
 .mb-sds-link:hover { background: rgba(245, 158, 11, 0.22); }
-.fc-calc-bar {
-  padding: 10px 14px;
+.calc-wrap {
+  padding: 10px 20px 18px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  flex-shrink: 0;
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
-.fc-calc-grid {
+.calc-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 14px;
+  align-content: start;
 }
 .fc-calc-card {
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.65);
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  padding: 14px 16px;
+  border-radius: 16px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  font: 500 11.5px var(--font-sans);
+  gap: 8px;
+  font: 500 12px var(--font-sans);
+}
+.calc-out {
+  color: #097bb0;
+  font-weight: 700;
+  font-size: 12.5px;
+  padding-top: 2px;
 }
 .fc-calc-row {
   display: flex;
@@ -726,7 +732,8 @@ html, body {
   .split-2 { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
-  .top-nav-wrap { padding: 8px 8px 4px; overflow-x: auto; justify-content: flex-start; }
+  .top-nav-wrap { padding: 8px 8px 4px; overflow-x: visible; justify-content: center; }
+  #mainNav { flex-wrap: wrap; justify-content: center; border-radius: 20px; }
   .fc-header { flex-direction: column; align-items: stretch; gap: 10px; }
   .fc-header .search-box { width: 100% !important; }
   .sp-top { flex-direction: column; align-items: stretch; }
