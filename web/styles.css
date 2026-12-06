@@ -424,7 +424,10 @@ html, body {
 .eq-banner { padding: 12px; display: flex; flex-direction: column; gap: 6px; background: rgba(0, 188, 224, 0.08); border-radius: 14px; border: 1px solid rgba(0, 188, 224, 0.16); }
 
 /* Spectrum */
-.sp-wrap { padding: 10px 20px 18px; display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; }
+.sp-wrap { padding: 10px 20px 18px; display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; overflow-y: auto; }
+.sp-wrap .panel-col:first-child { overflow-y: auto; }
+.sp-wrap .panel-col:first-child > * { flex-shrink: 0; }
+.rx-beaker > .glass-panel { overflow-y: auto; }
 .sp-top { display: flex; align-items: center; gap: 16px; padding: 14px; }
 .sp-elem-box {
   width: 98px; height: 94px; border-radius: 12px; padding: 8px 10px; flex-shrink: 0;
