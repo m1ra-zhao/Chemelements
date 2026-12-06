@@ -1792,8 +1792,7 @@
     qBar.innerHTML = AS_QUICK_Z.map(z => {
       const e = BY_Z.get(z); if (!e) return "";
       const isSel = z === asZ;
-      const col = CAT_COLORS[e.cat] || "#888";
-      return `<button class="glass-btn${isSel ? " cyan" : ""}" data-asz="${z}" style="padding:4px 9px;font-size:11px;${isSel ? "" : `background:${hexToRgba(col, 0.11)};`}">${e.sym}</button>`;
+      return `<button class="glass-btn${isSel ? " cyan" : ""}" data-asz="${z}" style="padding:4px 9px;font-size:11px;">${e.sym}</button>`;
     }).join("");
     qBar.querySelectorAll("[data-asz]").forEach(b => b.addEventListener("click", () => {
       asZ = Number(b.dataset.asz); asNeutronOff = 0; asChargeOff = 0; asHighlightSub = null; asZoom = 1.0; renderAtomicUI();
@@ -1805,9 +1804,11 @@
     grid.innerHTML = list.map(e => {
       const isSel = e.z === asZ;
       const col = CAT_COLORS[e.cat] || "#888";
-      const bg = hexToRgba(col, isSel ? 0.34 : 0.11);
-      const shadow = isSel ? `box-shadow:0 4px 14px ${hexToRgba(col, 0.30)}, inset 0 1px 0 rgba(255,255,255,1);` : "";
-      return `<button class="as-el-tile${isSel ? " selected" : ""}" data-asz="${e.z}" style="background:${bg};${shadow}"><span style="font:600 8.5px var(--font-sans);color:rgba(0,0,0,0.55);align-self:flex-start;">${e.z}</span><span style="font:700 13px var(--font-sans);color:rgba(0,0,0,0.90);line-height:1;">${e.sym}</span><span style="font:500 7px var(--font-sans);color:rgba(0,0,0,0.65);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;max-width:100%;">${e.name}</span></button>`;
+      const bg = isSel ? "rgba(0, 148, 224, 0.16)" : "rgba(255, 255, 255, 0.78)";
+      const extra = isSel
+        ? "border-color:rgba(0,119,194,0.55);box-shadow:0 4px 14px rgba(0,119,194,0.20),inset 0 1px 0 rgba(255,255,255,0.95);"
+        : "";
+      return `<button class="as-el-tile${isSel ? " selected" : ""}" data-asz="${e.z}" style="background:${bg};${extra}"><div style="width:100%;display:flex;justify-content:space-between;align-items:center;"><span style="font:600 8px var(--font-sans);color:rgba(15,23,42,0.52);">${e.z}</span><span style="width:5px;height:5px;border-radius:50%;background:${col};opacity:0.8;"></span></div><span style="font:700 13px var(--font-sans);color:${isSel ? "var(--accent)" : "rgba(15,23,42,0.88)"};line-height:1;">${e.sym}</span><span style="font:500 7px var(--font-sans);color:rgba(15,23,42,0.58);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;max-width:100%;">${e.name}</span></button>`;
     }).join("");
     grid.querySelectorAll("[data-asz]").forEach(b => b.addEventListener("click", () => {
       asZ = Number(b.dataset.asz); asNeutronOff = 0; asChargeOff = 0; asHighlightSub = null; asZoom = 1.0; renderAtomicUI();
