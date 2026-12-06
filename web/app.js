@@ -226,38 +226,7 @@
       document.querySelectorAll("#ptModeBar .nav-tab").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       currentTableMode = btn.dataset.mode;
-      document.querySelectorAll("#mbAtomicModeBar .nav-tab").forEach(b => {
-    b.addEventListener("click", () => {
-      document.querySelectorAll("#mbAtomicModeBar .nav-tab").forEach(x => x.classList.remove("active"));
-      b.classList.add("active");
-      mbAtomicMode = b.dataset.mbamode;
-    });
-  });
-  document.getElementById("mbAtomicFullBtn")?.addEventListener("click", () => {
-    asZ = getBuilderAtomicZ(); asNeutronOff = 0; asChargeOff = 0; asHighlightSub = null;
-    if (document.getElementById("asElementGrid")) renderAtomicUI();
-    document.querySelector("#mainNav .nav-tab[data-section=\"atomicStructure\"]")?.click();
-  });
-  document.getElementById("mbAtomicAnimBtn")?.addEventListener("click", e => {
-    mbAtomicAnim = !mbAtomicAnim;
-    e.currentTarget.classList.toggle("cyan", mbAtomicAnim);
-    e.currentTarget.textContent = mbAtomicAnim ? "⏸" : "▶";
-  });
-  const mbACanvas = document.getElementById("mbAtomicCanvas");
-  if (mbACanvas) {
-    mbACanvas.addEventListener("mousedown", e => { mbAtomicDrag = true; mbAtomicLast = [e.clientX, e.clientY]; mbACanvas.style.cursor = "grabbing"; });
-    mbACanvas.addEventListener("wheel", e => { e.preventDefault(); mbAtomicZoom = Math.min(2.4, Math.max(0.55, mbAtomicZoom - e.deltaY * 0.0012)); }, { passive: false });
-    mbACanvas.addEventListener("dblclick", () => { mbAtomicRotX = 0.28; mbAtomicRotY = 0.42; mbAtomicZoom = 1.0; });
-    window.addEventListener("mouseup", () => { if (mbAtomicDrag) { mbAtomicDrag = false; mbACanvas.style.cursor = "grab"; } });
-    window.addEventListener("mousemove", e => {
-      if (!mbAtomicDrag) return;
-      mbAtomicRotY += (e.clientX - mbAtomicLast[0]) * 0.012;
-      mbAtomicRotX += (e.clientY - mbAtomicLast[1]) * 0.012;
-      mbAtomicLast = [e.clientX, e.clientY];
-    });
-  }
-  updateMbAtomicPanel();
-  renderPeriodicTable();
+      renderPeriodicTable();
     });
   });
 
@@ -2229,6 +2198,38 @@
     if (document.getElementById("sec-spectrum").classList.contains("active")) {
       drawSpectrumFrame(now);
     }
+        document.querySelectorAll("#mbAtomicModeBar .nav-tab").forEach(b => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#mbAtomicModeBar .nav-tab").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      mbAtomicMode = b.dataset.mbamode;
+    });
+  });
+  document.getElementById("mbAtomicFullBtn")?.addEventListener("click", () => {
+    asZ = getBuilderAtomicZ(); asNeutronOff = 0; asChargeOff = 0; asHighlightSub = null;
+    if (document.getElementById("asElementGrid")) renderAtomicUI();
+    document.querySelector("#mainNav .nav-tab[data-section=\"atomicStructure\"]")?.click();
+  });
+  document.getElementById("mbAtomicAnimBtn")?.addEventListener("click", e => {
+    mbAtomicAnim = !mbAtomicAnim;
+    e.currentTarget.classList.toggle("cyan", mbAtomicAnim);
+    e.currentTarget.textContent = mbAtomicAnim ? "⏸" : "▶";
+  });
+  const mbACanvas = document.getElementById("mbAtomicCanvas");
+  if (mbACanvas) {
+    mbACanvas.addEventListener("mousedown", e => { mbAtomicDrag = true; mbAtomicLast = [e.clientX, e.clientY]; mbACanvas.style.cursor = "grabbing"; });
+    mbACanvas.addEventListener("wheel", e => { e.preventDefault(); mbAtomicZoom = Math.min(2.4, Math.max(0.55, mbAtomicZoom - e.deltaY * 0.0012)); }, { passive: false });
+    mbACanvas.addEventListener("dblclick", () => { mbAtomicRotX = 0.28; mbAtomicRotY = 0.42; mbAtomicZoom = 1.0; });
+    window.addEventListener("mouseup", () => { if (mbAtomicDrag) { mbAtomicDrag = false; mbACanvas.style.cursor = "grab"; } });
+    window.addEventListener("mousemove", e => {
+      if (!mbAtomicDrag) return;
+      mbAtomicRotY += (e.clientX - mbAtomicLast[0]) * 0.012;
+      mbAtomicRotX += (e.clientY - mbAtomicLast[1]) * 0.012;
+      mbAtomicLast = [e.clientX, e.clientY];
+    });
+  }
+  updateMbAtomicPanel();
+
     requestAnimationFrame(loop);
   }
 
