@@ -351,6 +351,7 @@ html, body {
   scrollbar-width: none;
 }
 .toolbar-row::-webkit-scrollbar { display: none; }
+.rx-center > .toolbar-row { flex-wrap: wrap; overflow-x: visible; }
 .viewport-3d {
   flex: 1; min-height: 0; position: relative; border-radius: 18px;
   background: radial-gradient(circle at 50% 45%, #ffffff 0%, #f7f9fc 100%);
