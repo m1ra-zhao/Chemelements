@@ -1,4 +1,4 @@
-const CACHE_NAME = "elements-lab-v2";
+const CACHE_NAME = "elements-lab-v3";
 const ASSETS = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const ASSETS = [
   "./ib_tables.js",
   "./chem_3d.js",
   "./chem_engine.js",
+  "./liquid-glass.js",
   "./app.js",
   "./manifest.json"
 ];
