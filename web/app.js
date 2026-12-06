@@ -470,15 +470,89 @@
     // Match native macOS SceneKit proportion: atom radius scales with zoom/molecule size (~0.24-0.32x bond length)
     const rBase = Math.max(4.8, Math.min(isMini ? 14 : 21, scale * 0.32));
 
-    if (mode === "cloud" || mode === "orbital") {
-      pts.forEach(p => {
-        const rad = (p.z === 1 ? rBase * 1.45 : rBase * 2.1);
-        const grad = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, rad);
-        const col = mode === "cloud" ? "rgba(45, 165, 240, 0.28)" : "rgba(140, 90, 230, 0.26)";
-        grad.addColorStop(0, col);
-        grad.addColorStop(1, "rgba(255,255,255,0)");
+    if (mode === "cloud") {
+      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+      const golden = Math.PI * (3 - Math.sqrt(5));
+      pts.forEach((p, idx) => {
+        const el = BY_Z.get(p.z);
+        const en = (el && el.en) ? el.en : 2.2;
+        const enFactor = Math.min(1.35, Math.max(0.85, en / 2.5));
+        const rad = (p.z === 1 ? rBase * 2.15 : rBase * 3.15) * enFactor;
+        const grad = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, rad);
+        grad.addColorStop(0, "rgba(14, 165, 233, 0.44)");
+        grad.addColorStop(0.55, "rgba(56, 189, 248, 0.24)");
+        grad.addColorStop(1, "rgba(56, 189, 248, 0)");
         ctx.fillStyle = grad;
         ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fill();
+
+        const rawAtom = mol.atoms[idx];
+        if (rawAtom) {
+          const [, ax, ay, az] = rawAtom;
+          const dotCount = p.z === 1 ? 14 : 26;
+          const shellR = p.z === 1 ? 0.62 : 0.92;
+          ctx.fillStyle = "rgba(2, 132, 199, 0.55)";
+          for (let k = 0; k < dotCount; k++) {
+            const t = (k + 0.5) / dotCount;
+            const y0 = 1 - 2 * t;
+            const rr = Math.sqrt(Math.max(0, 1 - y0 * y0));
+            const th = golden * k + idx * 1.7;
+            const radial = shellR * (0.45 + 0.55 * ((k * 0.37) % 1));
+            const dx = ax + Math.cos(th) * rr * radial;
+            const dy = ay + y0 * radial;
+            const dz = az + Math.sin(th) * rr * radial;
+            const x1 = dx * cosY - dz * sinY, z1 = dx * sinY + dz * cosY;
+            const y2 = dy * cosX - z1 * sinX;
+            ctx.beginPath();
+            ctx.arc(cx + x1 * scale, cy - y2 * scale, isMini ? 1.1 : 1.55, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      });
+    } else if (mode === "orbital") {
+      pts.forEach(p => {
+        const rad = p.z === 1 ? rBase * 1.55 : rBase * 2.35;
+        const grad = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, rad);
+        grad.addColorStop(0, "rgba(124, 58, 237, 0.34)");
+        grad.addColorStop(0.65, "rgba(139, 92, 246, 0.16)");
+        grad.addColorStop(1, "rgba(139, 92, 246, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fill();
+        if (p.z !== 1) {
+          ctx.strokeStyle = "rgba(124, 58, 237, 0.24)";
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(p.x, p.y, rad * 0.72, 0, Math.PI * 2); ctx.stroke();
+        }
+      });
+      (mol.bonds || []).forEach(([i, j, order]) => {
+        const a = pts[i], b = pts[j];
+        if (!a || !b) return;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 4) return;
+        const ang = Math.atan2(dy, dx);
+        const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
+        const rx = Math.max(12, len * 0.44);
+        const ry = Math.max(7, rBase * (order >= 2 ? 0.92 : 0.72));
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(ang);
+        const sg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
+        sg.addColorStop(0, "rgba(14, 165, 233, 0.34)");
+        sg.addColorStop(1, "rgba(14, 165, 233, 0.08)");
+        ctx.fillStyle = sg;
+        ctx.strokeStyle = "rgba(2, 132, 199, 0.42)";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        if ((order || 1) >= 2) {
+          const piOff = ry * 1.15;
+          [[-piOff, "rgba(124, 58, 237, 0.30)", "rgba(124, 58, 237, 0.45)"], [piOff, "rgba(236, 72, 153, 0.26)", "rgba(219, 39, 119, 0.42)"]].forEach(([oy, fillC, strC]) => {
+            ctx.fillStyle = fillC;
+            ctx.strokeStyle = strC;
+            ctx.beginPath(); ctx.ellipse(0, oy, rx * 0.85, ry * 0.52, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          });
+        }
+        ctx.restore();
       });
     }
 
@@ -2198,38 +2272,6 @@
     if (document.getElementById("sec-spectrum").classList.contains("active")) {
       drawSpectrumFrame(now);
     }
-        document.querySelectorAll("#mbAtomicModeBar .nav-tab").forEach(b => {
-    b.addEventListener("click", () => {
-      document.querySelectorAll("#mbAtomicModeBar .nav-tab").forEach(x => x.classList.remove("active"));
-      b.classList.add("active");
-      mbAtomicMode = b.dataset.mbamode;
-    });
-  });
-  document.getElementById("mbAtomicFullBtn")?.addEventListener("click", () => {
-    asZ = getBuilderAtomicZ(); asNeutronOff = 0; asChargeOff = 0; asHighlightSub = null;
-    if (document.getElementById("asElementGrid")) renderAtomicUI();
-    document.querySelector("#mainNav .nav-tab[data-section=\"atomicStructure\"]")?.click();
-  });
-  document.getElementById("mbAtomicAnimBtn")?.addEventListener("click", e => {
-    mbAtomicAnim = !mbAtomicAnim;
-    e.currentTarget.classList.toggle("cyan", mbAtomicAnim);
-    e.currentTarget.textContent = mbAtomicAnim ? "⏸" : "▶";
-  });
-  const mbACanvas = document.getElementById("mbAtomicCanvas");
-  if (mbACanvas) {
-    mbACanvas.addEventListener("mousedown", e => { mbAtomicDrag = true; mbAtomicLast = [e.clientX, e.clientY]; mbACanvas.style.cursor = "grabbing"; });
-    mbACanvas.addEventListener("wheel", e => { e.preventDefault(); mbAtomicZoom = Math.min(2.4, Math.max(0.55, mbAtomicZoom - e.deltaY * 0.0012)); }, { passive: false });
-    mbACanvas.addEventListener("dblclick", () => { mbAtomicRotX = 0.28; mbAtomicRotY = 0.42; mbAtomicZoom = 1.0; });
-    window.addEventListener("mouseup", () => { if (mbAtomicDrag) { mbAtomicDrag = false; mbACanvas.style.cursor = "grab"; } });
-    window.addEventListener("mousemove", e => {
-      if (!mbAtomicDrag) return;
-      mbAtomicRotY += (e.clientX - mbAtomicLast[0]) * 0.012;
-      mbAtomicRotX += (e.clientY - mbAtomicLast[1]) * 0.012;
-      mbAtomicLast = [e.clientX, e.clientY];
-    });
-  }
-  updateMbAtomicPanel();
-
     requestAnimationFrame(loop);
   }
 
@@ -2677,5 +2719,34 @@
   initQuickCalculators();
   initBalancerAndTitration();
   initIRMatcher();
+
+  // Embedded Atomic Structure Panel controls (registered once at init)
+  document.querySelectorAll("#mbAtomicModeBar .nav-tab").forEach(b => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#mbAtomicModeBar .nav-tab").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      mbAtomicMode = b.dataset.mbamode;
+    });
+  });
+  document.getElementById("mbAtomicAnimBtn")?.addEventListener("click", e => {
+    mbAtomicAnim = !mbAtomicAnim;
+    e.currentTarget.classList.toggle("cyan", mbAtomicAnim);
+    e.currentTarget.textContent = mbAtomicAnim ? "⏸" : "▶";
+  });
+  const mbACanvas = document.getElementById("mbAtomicCanvas");
+  if (mbACanvas) {
+    mbACanvas.addEventListener("mousedown", e => { mbAtomicDrag = true; mbAtomicLast = [e.clientX, e.clientY]; mbACanvas.style.cursor = "grabbing"; });
+    mbACanvas.addEventListener("wheel", e => { e.preventDefault(); mbAtomicZoom = Math.min(2.4, Math.max(0.55, mbAtomicZoom - e.deltaY * 0.0012)); }, { passive: false });
+    mbACanvas.addEventListener("dblclick", () => { mbAtomicRotX = 0.28; mbAtomicRotY = 0.42; mbAtomicZoom = 1.0; });
+    window.addEventListener("mouseup", () => { if (mbAtomicDrag) { mbAtomicDrag = false; mbACanvas.style.cursor = "grab"; } });
+    window.addEventListener("mousemove", e => {
+      if (!mbAtomicDrag) return;
+      mbAtomicRotY += (e.clientX - mbAtomicLast[0]) * 0.012;
+      mbAtomicRotX += (e.clientY - mbAtomicLast[1]) * 0.012;
+      mbAtomicLast = [e.clientX, e.clientY];
+    });
+  }
+  updateMbAtomicPanel();
+
   requestAnimationFrame(loop);
 })();

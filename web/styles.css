@@ -711,6 +711,10 @@ html, body {
 .rx-hazard-pill {
   padding: 4px 9px; border-radius: 999px;
   font: 700 10.5px var(--font-sans); border: 1px solid transparent;
+  max-width: 100%; white-space: normal; text-align: center;
+}
+#beakerTags .badge-cyan {
+  max-width: 100%; white-space: normal; font-size: 11px; padding: 4px 10px;
 }
 .rx-hazard-pill.danger { background: rgba(239, 68, 68, 0.12); color: #b91c1c; border-color: rgba(239, 68, 68, 0.24); }
 .rx-hazard-pill.warn { background: rgba(245, 158, 11, 0.14); color: #b45309; border-color: rgba(245, 158, 11, 0.24); }
