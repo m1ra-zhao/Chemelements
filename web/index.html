@@ -249,29 +249,31 @@
           </div>
           <div class="toolbar-row" style="justify-content:space-between;">
             <span class="badge-cyan" id="mbFormulaPill" style="font-size:12.5px;padding:6px 12px;">CH₄ • 5A / 4B</span>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <button class="glass-btn" id="mbUndoBtn" title="Undo (Cmd/Ctrl+Z)" disabled>↶</button>
-              <button class="glass-btn" id="mbRedoBtn" title="Redo (Cmd/Ctrl+Shift+Z)" disabled>↷</button>
-              <button class="glass-btn" id="mbMeasureBtn" title="Click 2 atoms for bond length (Å) or 3 atoms for bond angle (°)">📐 Measure</button>
-              <button class="glass-btn" id="mbDipoleBtn" title="Show 3D net dipole moment vector (δ+ → δ−) &amp; partial charges">🧲 Dipole</button>
-              <button class="glass-btn cyan" id="mbRotateBtn">↻ Auto-Rotate</button>
-              <button class="glass-btn" id="mbPngBtn" title="Save 3D Molecule PNG">📷 PNG</button>
-              <button class="glass-btn" id="mbXyzBtn" title="Export 3D XYZ Coordinates">⬇ XYZ</button>
-              <select class="glass-btn" id="mbPresetSelect">
-                <option value="">✨ Presets ▾</option>
-                <option value="H2O">Water (H₂O)</option>
-                <option value="CH4">Methane (CH₄)</option>
-                <option value="CO2">Carbon Dioxide (CO₂)</option>
-                <option value="NH3">Ammonia (NH₃)</option>
-                <option value="C2H5OH">Ethanol (C₂H₅OH)</option>
-                <option value="C6H6">Benzene (C₆H₆)</option>
-                <option value="C6H12O6">Glucose (C₆H₁₂O₆)</option>
-                <option value="Al2O3">Aluminum Oxide (Al₂O₃)</option>
-                <option value="1,2-difluoroethane">1,2-Difluoroethane</option>
-                <option value="2-methylpropane">2-Methylpropane</option>
-                <option value="ethyl propanoate">Ethyl Propanoate</option>
-              </select>
-              <button class="glass-btn danger" id="mbClearBtn">🗑</button>
+            <div class="mb-toolbar-btns" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <button class="glass-btn" id="mbUndoBtn" title="Undo (Cmd/Ctrl+Z)" style="padding:5px 9px;" disabled>↶</button>
+              <button class="glass-btn" id="mbRedoBtn" title="Redo (Cmd/Ctrl+Shift+Z)" style="padding:5px 9px;" disabled>↷</button>
+              <button class="glass-btn" id="mbMeasureBtn" style="padding:5px 10px;font-size:11.5px;" title="Click 2 atoms for bond length (Å) or 3 atoms for bond angle (°)">📐 Measure</button>
+              <button class="glass-btn" id="mbDipoleBtn" style="padding:5px 10px;font-size:11.5px;" title="Show 3D net dipole moment vector (δ+ → δ−) &amp; partial charges">🧲 Dipole</button>
+              <button class="glass-btn cyan" id="mbRotateBtn" style="padding:5px 10px;font-size:11.5px;">↻ Auto-Rotate</button>
+              <button class="glass-btn" id="mbPngBtn" style="padding:5px 10px;font-size:11.5px;" title="Save 3D Molecule PNG">📷 PNG</button>
+              <button class="glass-btn" id="mbXyzBtn" style="padding:5px 10px;font-size:11.5px;" title="Export 3D XYZ Coordinates">⬇ XYZ</button>
+              <span style="display:inline-flex;align-items:center;gap:5px;flex-shrink:0;">
+                <select class="glass-btn" id="mbPresetSelect" style="padding:5px 10px;font-size:11.5px;">
+                  <option value="">✨ Presets ▾</option>
+                  <option value="H2O">Water (H₂O)</option>
+                  <option value="CH4">Methane (CH₄)</option>
+                  <option value="CO2">Carbon Dioxide (CO₂)</option>
+                  <option value="NH3">Ammonia (NH₃)</option>
+                  <option value="C2H5OH">Ethanol (C₂H₅OH)</option>
+                  <option value="C6H6">Benzene (C₆H₆)</option>
+                  <option value="C6H12O6">Glucose (C₆H₁₂O₆)</option>
+                  <option value="Al2O3">Aluminum Oxide (Al₂O₃)</option>
+                  <option value="1,2-difluoroethane">1,2-Difluoroethane</option>
+                  <option value="2-methylpropane">2-Methylpropane</option>
+                  <option value="ethyl propanoate">Ethyl Propanoate</option>
+                </select>
+                <button class="glass-btn danger" id="mbClearBtn" style="padding:5px 9px;" title="Clear Canvas">🗑</button>
+              </span>
             </div>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
