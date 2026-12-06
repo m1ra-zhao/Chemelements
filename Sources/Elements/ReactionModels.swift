@@ -2353,6 +2353,25 @@ enum ReactionEngine {
             if let mg3n2 = findC([12: 3, 7: 2]), let w = hasWater {
                 return ReactionOutcome(equation: "\(mg3n2.formula) + 6 \(w.formula) → 3 Mg(OH)₂↓ + 2 NH₃↑", reactionType: "Nitride Hydrolysis", conditions: "Warm Water", notes: "Magnesium nitride hydrolyzes in water to form magnesium hydroxide and ammonia gas.", reactantCoefficients: [mg3n2.id: 1, w.id: 6], products: [(s("Mg(OH)2"), 3), (s("NH3"), 2)])
             }
+            if let li3n = findC([3: 3, 7: 1]), let w = hasWater {
+                return ReactionOutcome(equation: "\(li3n.formula) + 3 \(w.formula) → 3 LiOH + NH₃↑", reactionType: "Nitride Hydrolysis", conditions: "Room Temperature (Vigorous)", notes: "Lithium nitride hydrolyzes vigorously in water to form lithium hydroxide and ammonia gas.", reactantCoefficients: [li3n.id: 1, w.id: 3], products: [(s("LiOH"), 3), (s("NH3"), 1)])
+            }
+            if let li3n = findC([3: 3, 7: 1]), let h2 = findC([1: 2]) {
+                let linh2 = ChemicalSpecies(id: "LiNH2", formula: "LiNH₂", name: "Lithium Amide", chineseName: "氨基锂", aliases: ["linh2", "lithium amide"], elementCounts: [3: 1, 7: 1, 1: 2], customBonds: { _ in ([3, 7, 1, 1], [(0, 1, .single), (1, 2, .single), (1, 3, .single)]) })
+                return ReactionOutcome(equation: "\(li3n.formula) + 2 \(h2.formula) → LiNH₂ + 2 LiH", reactionType: "Nitride Hydrogenation (Hydrogen Storage)", conditions: "170–250 °C, H₂ Pressure", notes: "Lithium nitride absorbs hydrogen reversibly to form lithium amide and lithium hydride.", reactantCoefficients: [li3n.id: 1, h2.id: 2], products: [(linh2, 1), (s("LiH"), 2)])
+            }
+            if let na3n = findC([11: 3, 7: 1]), let w = hasWater {
+                return ReactionOutcome(equation: "\(na3n.formula) + 3 \(w.formula) → 3 NaOH + NH₃↑", reactionType: "Nitride Hydrolysis", conditions: "Room Temperature (Vigorous)", notes: "Sodium nitride hydrolyzes vigorously in water to form sodium hydroxide and ammonia gas.", reactantCoefficients: [na3n.id: 1, w.id: 3], products: [(s("NaOH"), 3), (s("NH3"), 1)])
+            }
+            if let k3n = findC([19: 3, 7: 1]), let w = hasWater {
+                return ReactionOutcome(equation: "\(k3n.formula) + 3 \(w.formula) → 3 KOH + NH₃↑", reactionType: "Nitride Hydrolysis", conditions: "Room Temperature (Vigorous)", notes: "Potassium nitride hydrolyzes vigorously in water to form potassium hydroxide and ammonia gas.", reactantCoefficients: [k3n.id: 1, w.id: 3], products: [(s("KOH"), 3), (s("NH3"), 1)])
+            }
+            if let ca3n2 = findC([20: 3, 7: 2]), let w = hasWater {
+                return ReactionOutcome(equation: "\(ca3n2.formula) + 6 \(w.formula) → 3 Ca(OH)₂↓ + 2 NH₃↑", reactionType: "Nitride Hydrolysis", conditions: "Room Temperature", notes: "Calcium nitride hydrolyzes in water to form calcium hydroxide and ammonia gas.", reactantCoefficients: [ca3n2.id: 1, w.id: 6], products: [(s("Ca(OH)2"), 3), (s("NH3"), 2)])
+            }
+            if let aln = findC([13: 1, 7: 1]), let w = hasWater {
+                return ReactionOutcome(equation: "\(aln.formula) + 3 \(w.formula) → Al(OH)₃↓ + NH₃↑", reactionType: "Nitride Hydrolysis", conditions: "Warm Water", notes: "Aluminium nitride slowly hydrolyzes in warm water to form aluminium hydroxide and ammonia gas.", reactantCoefficients: [aln.id: 1, w.id: 3], products: [(s("Al(OH)3"), 1), (s("NH3"), 1)])
+            }
             if let al4c3 = findC([13: 4, 6: 3]), let w = hasWater {
                 return ReactionOutcome(equation: "\(al4c3.formula) + 12 \(w.formula) → 4 Al(OH)₃↓ + 3 CH₄↑", reactionType: "Carbide Hydrolysis", conditions: "Room Temperature", notes: "Aluminium carbide hydrolyzes in water to produce aluminium hydroxide and methane gas.", reactantCoefficients: [al4c3.id: 1, w.id: 12], products: [(s("Al(OH)3"), 4), (s("CH4"), 3)])
             }

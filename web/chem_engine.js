@@ -2175,6 +2175,35 @@
           const mgoh2 = resolve("Mg(OH)2");
           return mkOut(`${mg3n2.formula} + 6 ${hasWater.formula} → 3 Mg(OH)₂↓ + 2 NH₃↑`, "Nitride Hydrolysis", "Warm Water", "Magnesium nitride hydrolyzes in water to form magnesium hydroxide and ammonia gas.", { [mg3n2.id]: 1, [hasWater.id]: 6 }, [[mgoh2, 3], ["NH3", 2]]);
         }
+        const li3n = findByCounts({ 3: 3, 7: 1 });
+        if (li3n && hasWater) {
+          const lioh = resolve("LiOH");
+          return mkOut(`${li3n.formula} + 3 ${hasWater.formula} → 3 LiOH + NH₃↑`, "Nitride Hydrolysis", "Room Temperature (Vigorous)", "Lithium nitride hydrolyzes vigorously in water to form lithium hydroxide and ammonia gas.", { [li3n.id]: 1, [hasWater.id]: 3 }, [[lioh, 3], ["NH3", 1]]);
+        }
+        const h2Gas = findByCounts({ 1: 2 });
+        if (li3n && h2Gas) {
+          const linh2 = materializeSpecies({ id: "LiNH2", formula: "LiNH₂", name: "Lithium Amide", sub: "", aliases: ["linh2", "lithium amide"], elementCounts: { 3: 1, 7: 1, 1: 2 }, _graph: { atoms: [3, 7, 1, 1], bonds: [[0, 1, 1], [1, 2, 1], [1, 3, 1]] } });
+          const lih = resolve("LiH");
+          return mkOut(`${li3n.formula} + 2 ${h2Gas.formula} → LiNH₂ + 2 LiH`, "Nitride Hydrogenation (Hydrogen Storage)", "170–250 °C, H₂ Pressure", "Lithium nitride absorbs hydrogen reversibly to form lithium amide and lithium hydride.", { [li3n.id]: 1, [h2Gas.id]: 2 }, [[linh2, 1], [lih, 2]]);
+        }
+        const na3n = findByCounts({ 11: 3, 7: 1 });
+        if (na3n && hasWater) {
+          return mkOut(`${na3n.formula} + 3 ${hasWater.formula} → 3 NaOH + NH₃↑`, "Nitride Hydrolysis", "Room Temperature (Vigorous)", "Sodium nitride hydrolyzes vigorously in water to form sodium hydroxide and ammonia gas.", { [na3n.id]: 1, [hasWater.id]: 3 }, [["NaOH", 3], ["NH3", 1]]);
+        }
+        const k3n = findByCounts({ 19: 3, 7: 1 });
+        if (k3n && hasWater) {
+          const kohProd = resolve("KOH");
+          return mkOut(`${k3n.formula} + 3 ${hasWater.formula} → 3 KOH + NH₃↑`, "Nitride Hydrolysis", "Room Temperature (Vigorous)", "Potassium nitride hydrolyzes vigorously in water to form potassium hydroxide and ammonia gas.", { [k3n.id]: 1, [hasWater.id]: 3 }, [[kohProd, 3], ["NH3", 1]]);
+        }
+        const ca3n2 = findByCounts({ 20: 3, 7: 2 });
+        if (ca3n2 && hasWater) {
+          return mkOut(`${ca3n2.formula} + 6 ${hasWater.formula} → 3 Ca(OH)₂↓ + 2 NH₃↑`, "Nitride Hydrolysis", "Room Temperature", "Calcium nitride hydrolyzes in water to form calcium hydroxide and ammonia gas.", { [ca3n2.id]: 1, [hasWater.id]: 6 }, [["Ca(OH)2", 3], ["NH3", 2]]);
+        }
+        const aln = findByCounts({ 13: 1, 7: 1 });
+        if (aln && hasWater) {
+          const aloh3Prod = resolve("Al(OH)3");
+          return mkOut(`${aln.formula} + 3 ${hasWater.formula} → Al(OH)₃↓ + NH₃↑`, "Nitride Hydrolysis", "Warm Water", "Aluminium nitride slowly hydrolyzes in warm water to form aluminium hydroxide and ammonia gas.", { [aln.id]: 1, [hasWater.id]: 3 }, [[aloh3Prod, 1], ["NH3", 1]]);
+        }
         const al4c3 = findByCounts({ 13: 4, 6: 3 });
         if (al4c3 && hasWater) {
           const aloh3Prod = resolve("Al(OH)3");
