@@ -517,14 +517,15 @@
     }
     if (mCations.length >= 1 && oIndicesAll.length >= 1) {
       if (xCenters.length === 0 && halIndicesAll.length === 0 && term.length >= oIndicesAll.length) {
-        // Metal Hydroxide: NaOH, KOH, Ca(OH)2, Cu(OH)2, Al(OH)3, Fe(OH)3
+        // Metal Hydroxide / Hydrate: NaOH, KOH, Ca(OH)2, Ba(OH)2·8H2O, CsOH·H2O
         oIndicesAll.forEach((oIdx, idx) => {
           bonds.push([mCations[idx % mCations.length], oIdx, 1]);
           if (term[idx] !== undefined) bonds.push([oIdx, term[idx].i, 1]);
         });
         for (let k = oIndicesAll.length; k < term.length; k++) {
-          bonds.push([mCations[k % mCations.length], term[k].i, 1]);
+          bonds.push([oIndicesAll[k % oIndicesAll.length], term[k].i, 1]);
         }
+        ensureConnectedVia(oIndicesAll, mCations);
         return { atoms, bonds };
       }
       if (xCenters.length >= 1 && oIndicesAll.length >= xCenters.length) {
@@ -607,7 +608,8 @@
 
     const nonMetalHosts = heavy.filter(a => !HALOGENS.has(a.z) && !ALKALI_ALK_EARTH.has(a.z));
     const metalHeavy = heavy.filter(a => ALKALI_ALK_EARTH.has(a.z));
-    if (metalHeavy.length >= 1 && nonMetalHosts.length >= 1 && term.length >= 1) {
+    const hasHalogenHeavy = heavy.some(a => HALOGENS.has(a.z));
+    if (metalHeavy.length >= 1 && nonMetalHosts.length >= 1 && term.length >= 1 && !hasHalogenHeavy) {
       // e.g., LiNH2, NaNH2, Ca(NH2)2, LiBH4, NaBH4, LiAlH4, NaHS
       nonMetalHosts.forEach((nh, idx) => {
         bonds.push([metalHeavy[idx % metalHeavy.length].i, nh.i, 1]);
@@ -618,6 +620,7 @@
       term.forEach((t, idx) => {
         bonds.push([nonMetalHosts[idx % nonMetalHosts.length].i, t.i, 1]);
       });
+      ensureConnectedVia(nonMetalHosts.map(x => x.i), metalHeavy.map(x => x.i));
       return { atoms, bonds };
     }
     // General anion-bridged inorganic solids (mixed-metal oxides, chalcogenides, halides, pnictides)
