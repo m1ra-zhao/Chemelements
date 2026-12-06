@@ -5,20 +5,26 @@
   --accent-bg: rgba(0, 168, 232, 0.15);
   --text-primary: rgba(15, 23, 42, 0.90);
   --text-secondary: rgba(15, 23, 42, 0.58);
-  /* Liquid Glass tokens (functional chrome layer) */
-  --glass-bg: rgba(255, 255, 255, 0.62);
-  --glass-bg-hover: rgba(255, 255, 255, 0.78);
-  --glass-blur: blur(26px) saturate(195%) brightness(1.04);
+  /* Liquid Glass tokens (dual-edge specular highlight + dark Fresnel rim & contact shadow) */
+  --glass-bg: rgba(255, 255, 255, 0.60);
+  --glass-bg-hover: rgba(255, 255, 255, 0.80);
+  --glass-blur: blur(28px) saturate(200%) brightness(1.03);
   --glass-shadow:
-    0 10px 30px -8px rgba(15, 35, 65, 0.10),
-    0 2px 8px -2px rgba(15, 35, 65, 0.05),
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.95),
-    inset 0 -0.5px 0 rgba(255, 255, 255, 0.55);
+    0 14px 34px -10px rgba(10, 20, 38, 0.18),
+    0 4px 12px -2px rgba(10, 20, 38, 0.09),
+    0 0 0 0.75px rgba(15, 23, 42, 0.13),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
+    inset 1px 0 1px rgba(255, 255, 255, 0.55),
+    inset 0 -1.5px 2px rgba(15, 23, 42, 0.08),
+    inset -1px 0 1.5px rgba(15, 23, 42, 0.05);
   --glass-btn-shadow:
-    0 4px 14px -4px rgba(15, 35, 65, 0.10),
-    0 1px 3px rgba(15, 35, 65, 0.04),
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.98),
-    inset 0 -0.5px 0 rgba(255, 255, 255, 0.60);
+    0 6px 16px -4px rgba(10, 20, 38, 0.16),
+    0 2px 5px -1px rgba(10, 20, 38, 0.08),
+    0 0 0 0.75px rgba(15, 23, 42, 0.14),
+    inset 0 1.5px 0.5px rgba(255, 255, 255, 0.98),
+    inset 1px 0 0.5px rgba(255, 255, 255, 0.58),
+    inset 0 -1.5px 1.5px rgba(15, 23, 42, 0.09),
+    inset -1px 0 1px rgba(15, 23, 42, 0.05);
   --spring-ease: cubic-bezier(0.22, 1.12, 0.36, 1);
   /* Content layer tokens (no glass-on-glass) */
   --surface-card: rgba(255, 255, 255, 0.86);
@@ -71,10 +77,11 @@ html, body {
   border-radius: inherit;
   background: linear-gradient(
     135deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(255, 255, 255, 0.08) 26%,
-    rgba(255, 255, 255, 0) 68%,
-    rgba(255, 255, 255, 0.48) 100%
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.10) 24%,
+    rgba(15, 23, 42, 0) 58%,
+    rgba(15, 23, 42, 0.045) 86%,
+    rgba(255, 255, 255, 0.38) 100%
   );
   pointer-events: none;
 }
@@ -112,10 +119,11 @@ html, body {
   background: rgba(255, 255, 255, 0.88);
   transform: translateY(-0.5px);
   box-shadow:
-    0 7px 18px -5px rgba(15, 35, 65, 0.14),
-    0 2px 5px rgba(15, 35, 65, 0.05),
-    inset 0 1px 0.5px rgba(255, 255, 255, 1),
-    inset 0 -0.5px 0 rgba(255, 255, 255, 0.72);
+    0 9px 22px -5px rgba(10, 20, 38, 0.22),
+    0 3px 8px -1px rgba(10, 20, 38, 0.10),
+    0 0 0 0.75px rgba(15, 23, 42, 0.18),
+    inset 0 1.5px 0.5px rgba(255, 255, 255, 1),
+    inset 0 -1.5px 1.5px rgba(15, 23, 42, 0.10);
 }
 .glass-btn:active { transform: scale(0.955); }
 .glass-btn.cyan {
@@ -160,10 +168,11 @@ html, body {
   -webkit-backdrop-filter: blur(28px) saturate(200%) brightness(1.04);
   border: none;
   box-shadow:
-    0 8px 24px -6px rgba(15, 35, 65, 0.10),
-    0 2px 6px rgba(15, 35, 65, 0.04),
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.98),
-    inset 0 -0.5px 0 rgba(255, 255, 255, 0.58);
+    0 12px 28px -7px rgba(10, 20, 38, 0.18),
+    0 3px 9px -2px rgba(10, 20, 38, 0.09),
+    0 0 0 0.75px rgba(15, 23, 42, 0.14),
+    inset 0 1.5px 0.5px rgba(255, 255, 255, 0.98),
+    inset 0 -1.5px 2px rgba(15, 23, 42, 0.08);
   border-radius: 999px;
   flex-shrink: 0;
 }
@@ -177,10 +186,11 @@ html, body {
   backdrop-filter: blur(18px) saturate(190%);
   -webkit-backdrop-filter: blur(18px) saturate(190%);
   box-shadow:
-    0 4px 12px -3px rgba(0, 119, 194, 0.16),
-    0 1px 3px rgba(15, 35, 65, 0.06),
-    inset 0 1px 0.5px rgba(255, 255, 255, 1),
-    inset 0 -0.5px 0 rgba(0, 168, 232, 0.14);
+    0 5px 14px -3px rgba(10, 20, 38, 0.18),
+    0 1px 4px rgba(10, 20, 38, 0.08),
+    0 0 0 0.75px rgba(15, 23, 42, 0.10),
+    inset 0 1.5px 0.5px rgba(255, 255, 255, 1),
+    inset 0 -1px 1.5px rgba(15, 23, 42, 0.07);
   pointer-events: none;
   z-index: 0;
   will-change: transform, width;
@@ -257,8 +267,11 @@ html, body {
   display: flex; flex-direction: column; justify-content: space-between; align-items: center;
   cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.68); text-align: center;
   box-shadow:
-    0 3px 10px -3px rgba(15, 35, 65, 0.07),
-    inset 0 1px 0 rgba(255, 255, 255, 0.82);
+    0 4px 10px -3px rgba(10, 20, 38, 0.13),
+    0 1px 2px rgba(10, 20, 38, 0.06),
+    0 0 0 0.5px rgba(15, 23, 42, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.90),
+    inset 0 -1px 1px rgba(15, 23, 42, 0.06);
   transition: transform 0.2s var(--spring-ease), box-shadow 0.18s ease, border-color 0.16s ease;
 }
 .pt-tile:hover {
