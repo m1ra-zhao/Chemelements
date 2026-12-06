@@ -1938,7 +1938,14 @@
       const canvas = document.getElementById("titrationCanvas");
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
-      const w = canvas.width, h = canvas.height;
+      const dpr = (typeof window !== "undefined" && window.devicePixelRatio) ? window.devicePixelRatio : 1;
+      const w = canvas.clientWidth || 440;
+      const h = canvas.clientHeight || 190;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
       const type = document.getElementById("titType")?.value || "weak";
@@ -1953,32 +1960,21 @@
 
       const calcPH = Vb => {
         const Vtot = Va + Vb;
-        const na = Ca * Va, nb = Cb * Vb;
-        if (type === "strong") {
-          if (Math.abs(na - nb) < 1e-12) return 7.0;
-          if (na > nb) return -Math.log10((na - nb) / Vtot);
-          return 14 + Math.log10((nb - na) / Vtot);
+        const CaEff = (Ca * Va) / Vtot;
+        const CbEff = (Cb * Vb) / Vtot;
+        // Exact charge-balance bisection: [H+] + CbEff - Kw/[H+] - [A-] = 0
+        let lo = 0, hi = 14;
+        for (let iter = 0; iter < 48; iter++) {
+          const mid = (lo + hi) * 0.5;
+          const H = Math.pow(10, -mid);
+          const aMinus = type === "strong" ? CaEff : (CaEff * Ka) / (H + Ka);
+          const f = H + CbEff - Kw / H - aMinus;
+          if (f > 0) lo = mid; else hi = mid;
         }
-        // Weak acid + strong base exact cubic/charge balance approximation
-        if (Vb === 0) {
-          const hPlus = (-Ka + Math.sqrt(Ka * Ka + 4 * Ca * Ka)) / 2;
-          return -Math.log10(Math.max(1e-14, hPlus));
-        }
-        if (nb < na * 0.995) {
-          const ratio = nb / Math.max(1e-9, na - nb);
-          return pka + Math.log10(ratio);
-        }
-        if (Math.abs(nb - na) <= na * 0.005) {
-          const cSalt = na / Vtot;
-          const Kb = Kw / Ka;
-          const oh = Math.sqrt(Kb * cSalt);
-          return 14 + Math.log10(Math.max(1e-14, oh));
-        }
-        const excessOH = (nb - na) / Vtot;
-        return 14 + Math.log10(Math.max(1e-14, excessOH));
+        return (lo + hi) * 0.5;
       };
 
-      const padL = 34, padR = 14, padT = 14, padB = 24;
+      const padL = 32, padR = 16, padT = 14, padB = 24;
       const pw = w - padL - padR, phH = h - padT - padB;
       const toX = v => padL + (v / maxV) * pw;
       const toY = ph => padT + (1 - Math.min(14, Math.max(0, ph)) / 14) * phH;
@@ -1986,25 +1982,41 @@
       // Grid
       ctx.strokeStyle = "rgba(0,0,0,0.08)"; ctx.lineWidth = 1;
       [0, 7, 14].forEach(p => {
-        ctx.beginPath(); ctx.moveTo(padL, toY(p)); ctx.lineTo(w - padR, toY(p)); ctx.stroke();
-        ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.font = "600 9.5px var(--font-sans)"; ctx.fillText(String(p), 8, toY(p) + 3);
+        const y = Math.round(toY(p)) + 0.5;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        ctx.fillStyle = "rgba(0,0,0,0.52)"; ctx.font = "600 10px var(--font-sans)"; ctx.textAlign = "right";
+        ctx.fillText(String(p), padL - 6, y + 3.5);
       });
+      // X-axis labels
+      ctx.fillStyle = "rgba(0,0,0,0.48)"; ctx.font = "500 9.5px var(--font-sans)"; ctx.textAlign = "center";
+      ctx.fillText("0", toX(0), h - 6);
+      ctx.fillText(`${Veq.toFixed(1)} mL`, toX(Veq), h - 6);
+      ctx.fillText(`${maxV.toFixed(0)} mL`, toX(maxV) - 10, h - 6);
 
       // Curve
-      ctx.strokeStyle = "#0d9ee0"; ctx.lineWidth = 2.4; ctx.beginPath();
-      for (let i = 0; i <= 140; i++) {
-        const v = (i / 140) * maxV;
+      ctx.strokeStyle = "#0088cc"; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.lineCap = "round";
+      ctx.beginPath();
+      for (let i = 0; i <= 200; i++) {
+        const v = (i / 200) * maxV;
         const x = toX(v), y = toY(calcPH(v));
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.stroke();
 
+      // Half-equivalence point for weak acid
+      if (type === "weak") {
+        const halfPH = calcPH(Veq / 2);
+        ctx.fillStyle = "#0d9ee0";
+        ctx.beginPath(); ctx.arc(toX(Veq / 2), toY(halfPH), 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+
       // Equivalence point marker
       const eqPH = calcPH(Veq);
       ctx.fillStyle = "#ef4444";
       ctx.beginPath(); ctx.arc(toX(Veq), toY(eqPH), 4.5, 0, Math.PI * 2); ctx.fill();
-      ctx.font = "600 10px var(--font-sans)";
-      ctx.fillText(`Eq (${Veq.toFixed(1)} mL, pH ${eqPH.toFixed(2)})`, Math.min(w - 135, toX(Veq) + 6), toY(eqPH) - 6);
+      ctx.font = "600 10.5px var(--font-sans)"; ctx.textAlign = "left";
+      const lblX = Math.min(w - 135, toX(Veq) + 8);
+      ctx.fillText(`Eq (${Veq.toFixed(1)} mL, pH ${eqPH.toFixed(2)})`, lblX, toY(eqPH) - 4);
 
       const infoEl = document.getElementById("titInfo");
       if (infoEl) {
