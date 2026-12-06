@@ -2206,11 +2206,35 @@ enum ReactionEngine {
             if let nahco3 = findC([11: 1, 1: 1, 6: 1, 8: 3]), let naoh = hasNaOH {
                 return ReactionOutcome(equation: "\(nahco3.formula) + \(naoh.formula) → Na₂CO₃ + H₂O", reactionType: "Acid–Base Neutralization", conditions: "Aqueous", notes: "Sodium hydrogen carbonate reacts with sodium hydroxide to form sodium carbonate and water.", reactantCoefficients: [nahco3.id: 1, naoh.id: 1], products: [(s("Na2CO3"), 1), (s("H2O"), 1)])
             }
+            if let lih = findC([3: 1, 1: 1]), let w = hasWater {
+                return ReactionOutcome(equation: "\(lih.formula) + \(w.formula) → LiOH + H₂↑", reactionType: "Hydride Hydrolysis (Redox)", conditions: "Room Temperature", notes: "Lithium hydride reacts vigorously with water to produce lithium hydroxide and hydrogen gas.", reactantCoefficients: [lih.id: 1, w.id: 1], products: [(s("LiOH"), 1), (s("H2"), 1)])
+            }
             if let nah = findC([11: 1, 1: 1]), let w = hasWater {
                 return ReactionOutcome(equation: "\(nah.formula) + \(w.formula) → NaOH + H₂↑", reactionType: "Hydride Hydrolysis (Redox)", conditions: "Room Temperature", notes: "Sodium hydride reacts vigorously with water to produce sodium hydroxide and hydrogen gas.", reactantCoefficients: [nah.id: 1, w.id: 1], products: [(s("NaOH"), 1), (s("H2"), 1)])
             }
+            if let kh = findC([19: 1, 1: 1]), let w = hasWater {
+                return ReactionOutcome(equation: "\(kh.formula) + \(w.formula) → KOH + H₂↑", reactionType: "Hydride Hydrolysis (Redox)", conditions: "Room Temperature", notes: "Potassium hydride reacts violently with water to produce potassium hydroxide and hydrogen gas.", reactantCoefficients: [kh.id: 1, w.id: 1], products: [(s("KOH"), 1), (s("H2"), 1)])
+            }
             if let cah2 = findC([20: 1, 1: 2]), let w = hasWater {
                 return ReactionOutcome(equation: "\(cah2.formula) + 2 \(w.formula) → Ca(OH)₂ + 2 H₂↑", reactionType: "Hydride Hydrolysis (Redox)", conditions: "Room Temperature", notes: "Calcium hydride reacts with water to produce calcium hydroxide and hydrogen gas.", reactantCoefficients: [cah2.id: 1, w.id: 2], products: [(s("Ca(OH)2"), 1), (s("H2"), 2)])
+            }
+            if let li2o = findC([3: 2, 8: 1]), let w = hasWater {
+                return ReactionOutcome(equation: "\(li2o.formula) + \(w.formula) → 2 LiOH", reactionType: "Basic Oxide + Water", conditions: "Exothermic", notes: "Lithium oxide reacts with water to form lithium hydroxide.", reactantCoefficients: [li2o.id: 1, w.id: 1], products: [(s("LiOH"), 2)])
+            }
+            if let li2o = findC([3: 2, 8: 1]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(li2o.formula) + 2 \(hcl.formula) → 2 LiCl + H₂O", reactionType: "Acid–Base (Basic Oxide + Acid)", conditions: "Aqueous", notes: "Lithium oxide reacts with hydrochloric acid to form lithium chloride and water.", reactantCoefficients: [li2o.id: 1, hcl.id: 2], products: [(s("LiCl"), 2), (s("H2O"), 1)])
+            }
+            if let k2o = findC([19: 2, 8: 1]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(k2o.formula) + 2 \(hcl.formula) → 2 KCl + H₂O", reactionType: "Acid–Base (Basic Oxide + Acid)", conditions: "Aqueous", notes: "Potassium oxide reacts with hydrochloric acid to form potassium chloride and water.", reactantCoefficients: [k2o.id: 1, hcl.id: 2], products: [(s("KCl"), 2), (s("H2O"), 1)])
+            }
+            if let bao = findC([56: 1, 8: 1]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(bao.formula) + 2 \(hcl.formula) → BaCl₂ + H₂O", reactionType: "Acid–Base (Basic Oxide + Acid)", conditions: "Aqueous", notes: "Barium oxide reacts with hydrochloric acid to form barium chloride and water.", reactantCoefficients: [bao.id: 1, hcl.id: 2], products: [(s("BaCl2"), 1), (s("H2O"), 1)])
+            }
+            if let feo = findC([26: 1, 8: 1]), let hcl = hasHCl {
+                return ReactionOutcome(equation: "\(feo.formula) + 2 \(hcl.formula) → FeCl₂ + H₂O", reactionType: "Acid–Base (Basic Oxide + Acid)", conditions: "Aqueous", notes: "Iron(II) oxide dissolves in hydrochloric acid to form iron(II) chloride and water.", reactantCoefficients: [feo.id: 1, hcl.id: 2], products: [(s("FeCl2"), 1), (s("H2O"), 1)])
+            }
+            if let n2o5 = findC([7: 2, 8: 5]), let w = hasWater {
+                return ReactionOutcome(equation: "\(n2o5.formula) + \(w.formula) → 2 HNO₃", reactionType: "Acidic Oxide + Water", conditions: "Room Temperature", notes: "Dinitrogen pentoxide reacts with water to form nitric acid.", reactantCoefficients: [n2o5.id: 1, w.id: 1], products: [(s("HNO3"), 2)])
             }
             if let kmno4 = findC([19: 1, 25: 1, 8: 4]), let hcl = hasHCl {
                 return ReactionOutcome(equation: "2 \(kmno4.formula) + 16 \(hcl.formula) → 2 KCl + 2 MnCl₂ + 5 Cl₂↑ + 8 H₂O", reactionType: "Redox (Chlorine Gas Preparation)", conditions: "Conc. HCl, Room Temp", notes: "Potassium permanganate oxidizes concentrated hydrochloric acid to evolve chlorine gas.", reactantCoefficients: [kmno4.id: 2, hcl.id: 16], products: [(s("KCl"), 2), (s("MnCl2"), 2), (s("Cl2"), 5), (s("H2O"), 8)])

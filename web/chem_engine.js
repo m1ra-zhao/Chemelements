@@ -158,6 +158,28 @@
       return { atoms, bonds };
     }
 
+    // 2b. Ammonium carbonate / bicarbonate (inorganic salts containing C)
+    if (counts[6] === 1 && counts[8] === 3 && counts[7] >= 1 && (counts[1] === 4 * counts[7] || counts[1] === 4 * counts[7] + 1) && Object.keys(counts).every(k => [1, 6, 7, 8].includes(Number(k)))) {
+      const nCount = counts[7];
+      const isBicarb = counts[1] === 4 * nCount + 1;
+      const sAtoms = [6, 8, 8, 8];
+      const sBonds = [[0, 1, 2], [0, 2, 1], [0, 3, 1]];
+      if (isBicarb) {
+        const hB = sAtoms.length; sAtoms.push(1);
+        sBonds.push([3, hB, 1]);
+      }
+      for (let k = 0; k < nCount; k++) {
+        const nIdx = sAtoms.length; sAtoms.push(7);
+        const oTarget = k === 0 ? 2 : 3;
+        sBonds.push([nIdx, oTarget, 1]);
+        for (let h = 0; h < 4; h++) {
+          const hIdx = sAtoms.length; sAtoms.push(1);
+          sBonds.push([nIdx, hIdx, 1]);
+        }
+      }
+      return { atoms: sAtoms, bonds: sBonds };
+    }
+
     // 3. Organic molecules (1+ carbons, valence-aware: C=4, N=3, O=2, H/Hal=1)
     const cIdx = [];
     atoms.forEach((z, i) => { if (z === 6) cIdx.push(i); });
@@ -1979,10 +2001,25 @@
         }
         const nahco3 = findByCounts({ 11: 1, 1: 1, 6: 1, 8: 3 });
         if (nahco3 && hasNaOH) return mkOut(`${nahco3.formula} + ${hasNaOH.formula} → Na₂CO₃ + H₂O`, "Acid–Base Neutralization", "Aqueous", "Sodium hydrogen carbonate reacts with sodium hydroxide to form sodium carbonate and water.", { [nahco3.id]: 1, [hasNaOH.id]: 1 }, [["Na2CO3", 1], ["H2O", 1]]);
+        const lihReact = findByCounts({ 3: 1, 1: 1 });
+        if (lihReact && hasWater) return mkOut(`${lihReact.formula} + ${hasWater.formula} → LiOH + H₂↑`, "Hydride Hydrolysis (Redox)", "Room Temperature", "Lithium hydride reacts vigorously with water to produce lithium hydroxide and hydrogen gas.", { [lihReact.id]: 1, [hasWater.id]: 1 }, [[resolve("LiOH"), 1], ["H2", 1]]);
         const nah = findByCounts({ 11: 1, 1: 1 });
         if (nah && hasWater) return mkOut(`${nah.formula} + ${hasWater.formula} → NaOH + H₂↑`, "Hydride Hydrolysis (Redox)", "Room Temperature", "Sodium hydride reacts vigorously with water to produce sodium hydroxide and hydrogen gas.", { [nah.id]: 1, [hasWater.id]: 1 }, [["NaOH", 1], ["H2", 1]]);
+        const khReact = findByCounts({ 19: 1, 1: 1 });
+        if (khReact && hasWater) return mkOut(`${khReact.formula} + ${hasWater.formula} → KOH + H₂↑`, "Hydride Hydrolysis (Redox)", "Room Temperature", "Potassium hydride reacts violently with water to produce potassium hydroxide and hydrogen gas.", { [khReact.id]: 1, [hasWater.id]: 1 }, [[resolve("KOH"), 1], ["H2", 1]]);
         const cah2 = findByCounts({ 20: 1, 1: 2 });
         if (cah2 && hasWater) return mkOut(`${cah2.formula} + 2 ${hasWater.formula} → Ca(OH)₂ + 2 H₂↑`, "Hydride Hydrolysis (Redox)", "Room Temperature", "Calcium hydride reacts with water to produce calcium hydroxide and hydrogen gas.", { [cah2.id]: 1, [hasWater.id]: 2 }, [["Ca(OH)2", 1], ["H2", 2]]);
+        const li2o = findByCounts({ 3: 2, 8: 1 });
+        if (li2o && hasWater) return mkOut(`${li2o.formula} + ${hasWater.formula} → 2 LiOH`, "Basic Oxide + Water", "Exothermic", "Lithium oxide reacts with water to form lithium hydroxide.", { [li2o.id]: 1, [hasWater.id]: 1 }, [[resolve("LiOH"), 2]]);
+        if (li2o && hasHCl) return mkOut(`${li2o.formula} + 2 ${hasHCl.formula} → 2 LiCl + H₂O`, "Acid–Base (Basic Oxide + Acid)", "Aqueous", "Lithium oxide reacts with hydrochloric acid to form lithium chloride and water.", { [li2o.id]: 1, [hasHCl.id]: 2 }, [[resolve("LiCl"), 2], ["H2O", 1]]);
+        const k2oAcid = findByCounts({ 19: 2, 8: 1 });
+        if (k2oAcid && hasHCl) return mkOut(`${k2oAcid.formula} + 2 ${hasHCl.formula} → 2 KCl + H₂O`, "Acid–Base (Basic Oxide + Acid)", "Aqueous", "Potassium oxide reacts with hydrochloric acid to form potassium chloride and water.", { [k2oAcid.id]: 1, [hasHCl.id]: 2 }, [[resolve("KCl"), 2], ["H2O", 1]]);
+        const baoAcid = findByCounts({ 56: 1, 8: 1 });
+        if (baoAcid && hasHCl) return mkOut(`${baoAcid.formula} + 2 ${hasHCl.formula} → BaCl₂ + H₂O`, "Acid–Base (Basic Oxide + Acid)", "Aqueous", "Barium oxide reacts with hydrochloric acid to form barium chloride and water.", { [baoAcid.id]: 1, [hasHCl.id]: 2 }, [[resolve("BaCl2"), 1], ["H2O", 1]]);
+        const feo = findByCounts({ 26: 1, 8: 1 });
+        if (feo && hasHCl) return mkOut(`${feo.formula} + 2 ${hasHCl.formula} → FeCl₂ + H₂O`, "Acid–Base (Basic Oxide + Acid)", "Aqueous", "Iron(II) oxide dissolves in hydrochloric acid to form iron(II) chloride and water.", { [feo.id]: 1, [hasHCl.id]: 2 }, [["FeCl2", 1], ["H2O", 1]]);
+        const n2o5 = findByCounts({ 7: 2, 8: 5 });
+        if (n2o5 && hasWater) return mkOut(`${n2o5.formula} + ${hasWater.formula} → 2 HNO₃`, "Acidic Oxide + Water", "Room Temperature", "Dinitrogen pentoxide reacts with water to form nitric acid.", { [n2o5.id]: 1, [hasWater.id]: 1 }, [["HNO3", 2]]);
         const kmno4 = findByCounts({ 19: 1, 25: 1, 8: 4 });
         if (kmno4 && hasHCl) {
           const kcl = resolve("KCl"), mncl2 = resolve("MnCl2");
