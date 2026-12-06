@@ -273,7 +273,7 @@ html, body {
 .sugg-item:hover { background: rgba(0, 188, 224, 0.12); }
 
 .split-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; flex: 1; min-height: 0; }
-.fc-wrap > .split-2 { min-height: 280px; }
+.fc-wrap > .split-2 { min-height: 360px; }
 .panel-col { display: flex; flex-direction: column; gap: 12px; padding: 16px; min-height: 0; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; }
 .panel-title { font: 700 15.5px var(--font-sans); margin: 0; }

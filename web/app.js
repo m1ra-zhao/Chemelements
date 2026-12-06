@@ -390,12 +390,6 @@
         <div class="const-row head"><span>Quantity</span><span style="text-align:center">Symbol</span><span style="text-align:right">Approximate Value</span></div>
         ${cList.map(([n, s, v]) => `<div class="const-row"><span>${n}</span><strong style="text-align:center;color:var(--accent)">${s}</strong><strong style="text-align:right">${v}</strong></div>`).join("")}
       </div>
-      <div style="font:600 12.5px var(--font-sans);margin-top:6px;">Unit Conversions &amp; Standard Conditions</div>
-      <div style="display:flex;flex-direction:column;gap:5px;font-size:11.5px;">
-        <div class="si-cell"><span>Temperature</span><strong>Temperature (K) = temperature (°C) + 273.15</strong></div>
-        <div class="si-cell"><span>Volume</span><strong>1 dm³ = 1 litre = 1 × 10⁻³ m³ = 1 × 10³ cm³</strong></div>
-        <div class="si-cell"><span>STP / SATP</span><strong>273.15 K / 298.15 K at 100 kPa</strong></div>
-      </div>
     `;
   }
   renderFCTabs();
