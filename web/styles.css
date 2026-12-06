@@ -5,26 +5,24 @@
   --accent-bg: rgba(0, 168, 232, 0.15);
   --text-primary: rgba(15, 23, 42, 0.90);
   --text-secondary: rgba(15, 23, 42, 0.58);
-  /* Liquid Glass tokens (dual-edge specular highlight + dark Fresnel rim & contact shadow) */
-  --glass-bg: rgba(255, 255, 255, 0.38);
-  --glass-bg-hover: rgba(255, 255, 255, 0.56);
-  --glass-blur: blur(10px) saturate(185%) brightness(1.03);
+  /* Liquid Glass tokens (matching deepika-builds/liquid-glass optical dressing) */
+  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.46));
+  --glass-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.48), rgba(255, 255, 255, 0.62));
+  --glass-blur: blur(14px) saturate(165%);
   --glass-shadow:
-    0 14px 34px -10px rgba(10, 20, 38, 0.18),
-    0 4px 12px -2px rgba(10, 20, 38, 0.09),
-    0 0 0 0.75px rgba(15, 23, 42, 0.13),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
-    inset 1px 0 1px rgba(255, 255, 255, 0.55),
-    inset 0 -1.5px 2px rgba(15, 23, 42, 0.08),
-    inset -1px 0 1.5px rgba(15, 23, 42, 0.05);
+    0 18px 42px -12px rgba(12, 24, 48, 0.20),
+    0 4px 12px -2px rgba(12, 24, 48, 0.08),
+    inset 0 1px 1px rgba(255, 255, 255, 0.78),
+    inset 0 -8px 20px rgba(255, 255, 255, 0.14),
+    inset 0 -1px 2px rgba(12, 24, 48, 0.07),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.34);
   --glass-btn-shadow:
-    0 6px 16px -4px rgba(10, 20, 38, 0.16),
-    0 2px 5px -1px rgba(10, 20, 38, 0.08),
-    0 0 0 0.75px rgba(15, 23, 42, 0.14),
-    inset 0 1.5px 0.5px rgba(255, 255, 255, 0.98),
-    inset 1px 0 0.5px rgba(255, 255, 255, 0.58),
-    inset 0 -1.5px 1.5px rgba(15, 23, 42, 0.09),
-    inset -1px 0 1px rgba(15, 23, 42, 0.05);
+    0 8px 20px -6px rgba(12, 24, 48, 0.18),
+    0 2px 6px -1px rgba(12, 24, 48, 0.08),
+    inset 0 1px 1px rgba(255, 255, 255, 0.85),
+    inset 0 -4px 10px rgba(255, 255, 255, 0.12),
+    inset 0 -1px 1.5px rgba(12, 24, 48, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.36);
   --spring-ease: cubic-bezier(0.22, 1.12, 0.36, 1);
   /* Content layer tokens (no glass-on-glass) */
   --surface-card: rgba(255, 255, 255, 0.86);
@@ -40,11 +38,11 @@ html, body {
   overflow-x: hidden;
   /* Ambient atmospheric backdrop so Liquid Glass has color & light to refract */
   background:
-    radial-gradient(ellipse 80% 60% at 12% 8%, rgba(168, 224, 255, 0.42) 0%, transparent 60%),
-    radial-gradient(ellipse 70% 55% at 88% 12%, rgba(196, 214, 255, 0.36) 0%, transparent 58%),
-    radial-gradient(ellipse 75% 60% at 78% 88%, rgba(168, 240, 232, 0.32) 0%, transparent 60%),
-    radial-gradient(ellipse 65% 55% at 18% 86%, rgba(226, 214, 255, 0.28) 0%, transparent 58%),
-    linear-gradient(180deg, #f2f6fb 0%, #eef3f9 100%);
+    radial-gradient(ellipse 75% 55% at 10% 6%, rgba(120, 206, 255, 0.48) 0%, transparent 58%),
+    radial-gradient(ellipse 68% 52% at 90% 10%, rgba(168, 192, 255, 0.42) 0%, transparent 56%),
+    radial-gradient(ellipse 72% 58% at 80% 90%, rgba(122, 232, 218, 0.36) 0%, transparent 58%),
+    radial-gradient(ellipse 65% 52% at 16% 88%, rgba(206, 190, 255, 0.34) 0%, transparent 56%),
+    linear-gradient(180deg, #eaf1f9 0%, #e4edf7 100%);
   background-attachment: fixed;
 }
 
@@ -170,11 +168,12 @@ html, body {
   -webkit-backdrop-filter: blur(10px) saturate(190%) brightness(1.03);
   border: none;
   box-shadow:
-    0 12px 28px -7px rgba(10, 20, 38, 0.18),
-    0 3px 9px -2px rgba(10, 20, 38, 0.09),
-    0 0 0 0.75px rgba(15, 23, 42, 0.14),
-    inset 0 1.5px 0.5px rgba(255, 255, 255, 0.98),
-    inset 0 -1.5px 2px rgba(15, 23, 42, 0.08);
+    0 18px 40px -10px rgba(12, 24, 48, 0.22),
+    0 4px 12px -2px rgba(12, 24, 48, 0.09),
+    inset 0 1px 1px rgba(255, 255, 255, 0.85),
+    inset 0 -6px 16px rgba(255, 255, 255, 0.14),
+    inset 0 -1px 2px rgba(12, 24, 48, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.38);
   border-radius: 999px;
   flex-shrink: 0;
 }
