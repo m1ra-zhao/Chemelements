@@ -235,7 +235,7 @@
   });
   document.getElementById("mbAtomicFullBtn")?.addEventListener("click", () => {
     asZ = getBuilderAtomicZ(); asNeutronOff = 0; asChargeOff = 0; asHighlightSub = null;
-    renderAtomicUI();
+    if (document.getElementById("asElementGrid")) renderAtomicUI();
     document.querySelector("#mainNav .nav-tab[data-section=\"atomicStructure\"]")?.click();
   });
   const mbACanvas = document.getElementById("mbAtomicCanvas");
@@ -1855,7 +1855,7 @@
       return `<button class="glass-btn${isSel ? " cyan" : ""}" data-asz="${z}" style="padding:4px 9px;font-size:11px;">${e.sym}</button>`;
     }).join("");
     qBar.querySelectorAll("[data-asz]").forEach(b => b.addEventListener("click", () => {
-      asZ = Number(b.dataset.asz); asNeutronOff = 0; asChargeOff = 0; asHighlightSub = null; asZoom = 1.0; renderAtomicUI();
+      asZ = Number(b.dataset.asz); asNeutronOff = 0; asChargeOff = 0; asHighlightSub = null; asZoom = 1.0; if (document.getElementById("asElementGrid")) renderAtomicUI();
     }));
 
     // 118-element grid
@@ -1871,7 +1871,7 @@
       return `<button class="as-el-tile${isSel ? " selected" : ""}" data-asz="${e.z}" style="background:${bg};${extra}"><div style="width:100%;display:flex;justify-content:space-between;align-items:center;"><span style="font:600 8px var(--font-sans);color:rgba(15,23,42,0.52);">${e.z}</span><span style="width:5px;height:5px;border-radius:50%;background:${col};opacity:0.8;"></span></div><span style="font:700 13px var(--font-sans);color:${isSel ? "var(--accent)" : "rgba(15,23,42,0.88)"};line-height:1;">${e.sym}</span><span style="font:500 7px var(--font-sans);color:rgba(15,23,42,0.58);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;max-width:100%;">${e.name}</span></button>`;
     }).join("");
     grid.querySelectorAll("[data-asz]").forEach(b => b.addEventListener("click", () => {
-      asZ = Number(b.dataset.asz); asNeutronOff = 0; asChargeOff = 0; asHighlightSub = null; asZoom = 1.0; renderAtomicUI();
+      asZ = Number(b.dataset.asz); asNeutronOff = 0; asChargeOff = 0; asHighlightSub = null; asZoom = 1.0; if (document.getElementById("asElementGrid")) renderAtomicUI();
     }));
 
     // Title pill + speed/mass
@@ -1902,13 +1902,13 @@
       </div>
       ${st.activeIso ? `<div style="display:flex;align-items:center;gap:5px;font-size:9.5px;color:rgba(0,0,0,0.62);"><span style="width:6px;height:6px;border-radius:50%;background:${st.activeIso.isRadioactive ? "#f58220" : "#28a745"};display:inline-block;"></span><span>${st.activeIso.note}</span></div>` : ""}
     `;
-    document.getElementById("asResetIsoBtn")?.addEventListener("click", () => { asNeutronOff = 0; asChargeOff = 0; renderAtomicUI(); });
-    document.getElementById("asNMinus").addEventListener("click", () => { asNeutronOff = Math.max(-st.defN, asNeutronOff - 1); renderAtomicUI(); });
-    document.getElementById("asNPlus").addEventListener("click", () => { asNeutronOff = Math.min(20, asNeutronOff + 1); renderAtomicUI(); });
-    document.getElementById("asEMinus").addEventListener("click", () => { asChargeOff = Math.min(st.protons, asChargeOff + 1); renderAtomicUI(); });
-    document.getElementById("asEPlus").addEventListener("click", () => { asChargeOff = Math.max(st.protons - 118, asChargeOff - 1); renderAtomicUI(); });
+    document.getElementById("asResetIsoBtn")?.addEventListener("click", () => { asNeutronOff = 0; asChargeOff = 0; if (document.getElementById("asElementGrid")) renderAtomicUI(); });
+    document.getElementById("asNMinus").addEventListener("click", () => { asNeutronOff = Math.max(-st.defN, asNeutronOff - 1); if (document.getElementById("asElementGrid")) renderAtomicUI(); });
+    document.getElementById("asNPlus").addEventListener("click", () => { asNeutronOff = Math.min(20, asNeutronOff + 1); if (document.getElementById("asElementGrid")) renderAtomicUI(); });
+    document.getElementById("asEMinus").addEventListener("click", () => { asChargeOff = Math.min(st.protons, asChargeOff + 1); if (document.getElementById("asElementGrid")) renderAtomicUI(); });
+    document.getElementById("asEPlus").addEventListener("click", () => { asChargeOff = Math.max(st.protons - 118, asChargeOff - 1); if (document.getElementById("asElementGrid")) renderAtomicUI(); });
     nCard.querySelectorAll("[data-iso]").forEach(b => b.addEventListener("click", () => {
-      asNeutronOff = Number(b.dataset.iso) - st.defM; renderAtomicUI();
+      asNeutronOff = Number(b.dataset.iso) - st.defM; if (document.getElementById("asElementGrid")) renderAtomicUI();
     }));
 
     // Electron Configuration card
@@ -1930,11 +1930,11 @@
         ${st.shells.map(sh => `<span>${sh.letter}: ${sh.count}</span>`).join("")}
       </div>
     `;
-    document.getElementById("asShowAllSub")?.addEventListener("click", () => { asHighlightSub = null; renderAtomicUI(); });
+    document.getElementById("asShowAllSub")?.addEventListener("click", () => { asHighlightSub = null; if (document.getElementById("asElementGrid")) renderAtomicUI(); });
     cCard.querySelectorAll("[data-sub]").forEach(b => b.addEventListener("click", () => {
       const lbl = b.dataset.sub;
       asHighlightSub = (asHighlightSub === lbl) ? null : lbl;
-      renderAtomicUI();
+      if (document.getElementById("asElementGrid")) renderAtomicUI();
     }));
   }
 
@@ -1973,7 +1973,7 @@
       st = asState(); mode = asMode; rotX = asRotX; rotY = asRotY;
       zoom = asZoom; phase = asAnimPhase; highlightSub = asHighlightSub;
     }
-    const asModeCur = mode, asZoomCurCur = zoom, asAnimPhaseCurCur = phase, asHighlightSubCurCur = highlightSub;
+    const asModeCur = mode, asZoomCur = zoom, asAnimPhaseCur = phase, asHighlightSubCur = highlightSub;
     const p3d = (x, y, z, cx, cy, sc) => project3D(x, y, z, cx, cy, sc, rotX, rotY);
     const maxN = Math.max(1, st.shells.length ? st.shells[st.shells.length - 1].shell : 1);
     const outerR = asModeCur === "subshells" ? (1.4 + maxN * 0.45) : (1.35 + (maxN - 1) * 0.85);
@@ -2137,26 +2137,26 @@
     drawList.sort((a, b) => a.depth - b.depth).forEach(item => item.draw());
   }
 
-  document.getElementById("asSearch").addEventListener("input", renderAtomicUI);
+  document.getElementById("asSearch")?.addEventListener("input", renderAtomicUI);
   document.querySelectorAll("#asModeBar .nav-tab").forEach(b => {
     b.addEventListener("click", () => {
       document.querySelectorAll("#asModeBar .nav-tab").forEach(x => x.classList.remove("active"));
       b.classList.add("active"); asMode = b.dataset.asmode;
     });
   });
-  document.getElementById("asAnimBtn").addEventListener("click", e => {
+  document.getElementById("asAnimBtn")?.addEventListener("click", e => {
     asAnim = !asAnim;
     e.currentTarget.classList.toggle("cyan", asAnim);
     e.currentTarget.textContent = asAnim ? "⏸ Orbiting" : "▶ Paused";
   });
-  document.getElementById("asResetViewBtn").addEventListener("click", () => { asRotX = 0.30; asRotY = 0.45; asZoom = 1.0; });
-  document.getElementById("asSpeedSlider").addEventListener("input", e => {
+  document.getElementById("asResetViewBtn")?.addEventListener("click", () => { asRotX = 0.30; asRotY = 0.45; asZoom = 1.0; });
+  document.getElementById("asSpeedSlider")?.addEventListener("input", e => {
     asSpeed = parseFloat(e.target.value);
     document.getElementById("asSpeedVal").textContent = `${asSpeed.toFixed(1)}×`;
   });
   const asCanvas = document.getElementById("asCanvas");
-  asCanvas.addEventListener("mousedown", e => { asDrag = true; asLast = [e.clientX, e.clientY]; });
-  asCanvas.addEventListener("wheel", e => { e.preventDefault(); asZoom = Math.min(2.6, Math.max(0.45, asZoom - e.deltaY * 0.001)); }, { passive: false });
+  asCanvas?.addEventListener("mousedown", e => { asDrag = true; asLast = [e.clientX, e.clientY]; });
+  asCanvas?.addEventListener("wheel", e => { e.preventDefault(); asZoom = Math.min(2.6, Math.max(0.45, asZoom - e.deltaY * 0.001)); }, { passive: false });
   window.addEventListener("mouseup", () => (asDrag = false));
   window.addEventListener("mousemove", e => {
     if (!asDrag) return;
@@ -2168,7 +2168,7 @@
   // ---------- Main Animation Loop ----------
   function loop(now) {
     if (mbAuto && !mbDrag) mbRotY += 0.008;
-    if (document.getElementById("sec-atomicStructure").classList.contains("active")) {
+    if (document.getElementById("sec-atomicStructure")?.classList.contains("active")) {
       drawAtomicFrame(now);
     }
     if (document.getElementById("sec-moleculeBuilder").classList.contains("active")) {
@@ -2632,7 +2632,7 @@
   // Init all sections
   renderPeriodicTable();
   renderFormulasConstants();
-  renderAtomicUI();
+  if (document.getElementById("asElementGrid")) renderAtomicUI();
   renderReactionsUI();
   renderSpectrumUI();
   initQuickCalculators();

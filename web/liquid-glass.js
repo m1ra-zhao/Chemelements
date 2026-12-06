@@ -214,9 +214,7 @@
     const targets = [
       ["#mainNav", { scale: -86, chroma: 5, border: 0.08, mapBlur: 11, blur: 3, saturate: 1.6 }],
       ["#ptKeyBox", { scale: -72, chroma: 4, border: 0.08, mapBlur: 10, blur: 3, saturate: 1.5 }],
-      ["#asNucleusCard", { scale: -76, chroma: 4, border: 0.08, mapBlur: 10, blur: 3, saturate: 1.55 }],
-      ["#asSpeedCard", { scale: -72, chroma: 4, border: 0.08, mapBlur: 10, blur: 3, saturate: 1.55 }],
-      ["#asConfigCard", { scale: -76, chroma: 4, border: 0.08, mapBlur: 10, blur: 3, saturate: 1.55 }],
+
       ["#mbAtomEditBar", { scale: -68, chroma: 4, border: 0.08, mapBlur: 9, blur: 3, saturate: 1.55 }]
     ];
     targets.forEach(([sel, opts]) => {
