@@ -604,12 +604,74 @@
         }
       }
     }
+
+    // 3D Measure Mode Overlay (2 atoms -> distance in Å, 3 atoms -> bond angle in °)
+    if (isMainBuilder && mbMeasureMode && mbMeasureIndices.length) {
+      mbMeasureIndices.forEach((aIdx, order) => {
+        const p = pts[aIdx];
+        if (!p) return;
+        ctx.save();
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(p.x, p.y, (p.z === 1 ? rBase * 0.68 : rBase) + 6, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#d97706";
+        ctx.font = "700 10px var(--font-sans)";
+        ctx.fillText(String(order + 1), p.x + 11, p.y - 11);
+        ctx.restore();
+      });
+      if (mbMeasureIndices.length === 2) {
+        const [i0, i1] = mbMeasureIndices;
+        const a0 = mol.atoms[i0], a1 = mol.atoms[i1];
+        const p0 = pts[i0], p1 = pts[i1];
+        if (a0 && a1 && p0 && p1) {
+          const distA = Math.hypot(a1[1] - a0[1], a1[2] - a0[2], a1[3] - a0[3]);
+          ctx.save();
+          ctx.strokeStyle = "#f59e0b";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+          ctx.setLineDash([]);
+          const mx = (p0.x + p1.x) * 0.5, my = (p0.y + p1.y) * 0.5;
+          ctx.fillStyle = "rgba(255,255,255,0.92)";
+          ctx.fillRect(mx - 26, my - 10, 52, 20);
+          ctx.fillStyle = "#b45309";
+          ctx.font = "700 11px var(--font-sans)";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(`${distA.toFixed(2)} Å`, mx, my);
+          ctx.restore();
+        }
+      } else if (mbMeasureIndices.length === 3) {
+        const [i0, i1, i2] = mbMeasureIndices;
+        const a0 = mol.atoms[i0], a1 = mol.atoms[i1], a2 = mol.atoms[i2];
+        const p0 = pts[i0], p1 = pts[i1], p2 = pts[i2];
+        if (a0 && a1 && a2 && p0 && p1 && p2) {
+          const v1 = [a0[1] - a1[1], a0[2] - a1[2], a0[3] - a1[3]];
+          const v2 = [a2[1] - a1[1], a2[2] - a1[2], a2[3] - a1[3]];
+          const l1 = Math.hypot(...v1) || 1, l2 = Math.hypot(...v2) || 1;
+          const cosT = Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2]) / (l1 * l2)));
+          const deg = Math.acos(cosT) * 180 / Math.PI;
+          ctx.save();
+          ctx.strokeStyle = "#f59e0b";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "rgba(255,255,255,0.92)";
+          ctx.fillRect(p1.x - 28, p1.y - 32, 56, 20);
+          ctx.fillStyle = "#b45309";
+          ctx.font = "700 11px var(--font-sans)";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(`${deg.toFixed(1)}°`, p1.x, p1.y - 22);
+          ctx.restore();
+        }
+      }
+    }
   }
 
   // Molecule Builder State
   let mbMol = JSON.parse(JSON.stringify(BY_ID.get("CH4") || Chem.resolve("CH4")));
   let mbRotX = 0.25, mbRotY = 0.4, mbMode = "ball", mbAuto = true, mbDrag = false, mbLast = [0, 0], mbDownPos = [0, 0], mbZoom = 1;
-  let mbSelectedIdx = null, mbDropTargetIdx = null, mbLastPts = [], mbLastBonds = [];
+  let mbSelectedIdx = null, mbDropTargetIdx = null, mbLastPts = [], mbLastBonds = [], mbMeasureMode = false, mbMeasureIndices = [];
 
   function mbMaxRealValence(z) {
     switch (z) {
@@ -854,8 +916,36 @@
   document.getElementById("mbPresetSelect").addEventListener("change", e => { if (e.target.value) loadBuilderMolecule(e.target.value); });
   document.getElementById("mbClearBtn").addEventListener("click", () => {
     mbMol = { formula: "Empty", name: "Empty Canvas", atoms: [], bonds: [] };
-    mbSelectedIdx = null; mbDropTargetIdx = null;
+    mbSelectedIdx = null; mbDropTargetIdx = null; mbMeasureIndices = [];
     updateBuilderPill();
+  });
+  document.getElementById("mbMeasureBtn")?.addEventListener("click", e => {
+    mbMeasureMode = !mbMeasureMode;
+    mbMeasureIndices = [];
+    e.currentTarget.classList.toggle("cyan", mbMeasureMode);
+  });
+  document.getElementById("mbPngBtn")?.addEventListener("click", () => {
+    if (!mbCanvas) return;
+    const a = document.createElement("a");
+    a.download = `${(mbMol.formula || "molecule").replace(/[^A-Za-z0-9_-]/g, "") || "molecule"}.png`;
+    a.href = mbCanvas.toDataURL("image/png");
+    a.click();
+  });
+  document.getElementById("mbXyzBtn")?.addEventListener("click", () => {
+    const atoms = mbMol.atoms || [];
+    if (!atoms.length) return;
+    const lines = [String(atoms.length), mbMol.name || mbMol.formula || "Molecule"];
+    atoms.forEach(([z, x, y, zp]) => {
+      const sym = BY_Z.get(z)?.sym || "X";
+      lines.push(`${sym} ${Number(x).toFixed(4)} ${Number(y).toFixed(4)} ${Number(zp).toFixed(4)}`);
+    });
+    const blob = new Blob([lines.join("\n") + "\n"], { type: "chemical/x-xyz" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.download = `${(mbMol.formula || "molecule").replace(/[^A-Za-z0-9_-]/g, "") || "molecule"}.xyz`;
+    a.href = url;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
   document.getElementById("mbRotateBtn").addEventListener("click", e => {
     mbAuto = !mbAuto;
@@ -1095,7 +1185,14 @@
   window.addEventListener("mouseup", e => {
     if (mbDrag && Math.hypot(e.clientX - mbDownPos[0], e.clientY - mbDownPos[1]) < 5) {
       const hit = hitTestMbAtom(e.clientX, e.clientY);
-      if (hit !== null) {
+      if (mbMeasureMode) {
+        if (hit !== null) {
+          if (mbMeasureIndices.length >= 3) mbMeasureIndices = [hit];
+          else if (!mbMeasureIndices.includes(hit)) mbMeasureIndices.push(hit);
+        } else {
+          mbMeasureIndices = [];
+        }
+      } else if (hit !== null) {
         mbSelectedIdx = (hit === mbSelectedIdx) ? null : hit;
         updateBuilderPill();
       } else {
@@ -1159,15 +1256,54 @@
     const pBody = document.getElementById("rxProductsBody");
     if (rxOutcome) {
       banner.style.display = "flex";
-      banner.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><strong style="font-size:15px;">⬇ ${rxOutcome.equation}</strong><div style="display:flex;gap:6px;"><span class="badge-cyan">${rxOutcome.reactionType}</span><span class="badge-cyan" style="background:rgba(0,0,0,0.06);color:rgba(0,0,0,0.68)">${rxOutcome.conditions}</span></div></div><div style="font-size:11.5px;color:rgba(0,0,0,0.62)">${rxOutcome.notes}</div>`;
+      banner.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><strong style="font-size:15px;">⬇ ${rxOutcome.equation}</strong><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;" id="rxBannerBadges"><span class="badge-cyan">${rxOutcome.reactionType}</span><span class="badge-cyan" style="background:rgba(0,0,0,0.06);color:rgba(0,0,0,0.68)">${rxOutcome.conditions}</span></div></div><div style="font-size:11.5px;color:rgba(0,0,0,0.62)">${rxOutcome.notes}</div>`;
+      const ACID_PKA = { CH3COOH: ["weak", 4.76], HCOOH: ["weak", 3.75], H2CO3: ["weak", 6.35], H3PO4: ["weak", 2.15], HF: ["weak", 3.17], HCl: ["strong", 1.0], HNO3: ["strong", 1.0], H2SO4: ["strong", 1.0] };
+      const matchedAcid = rxReactants.find(r => ACID_PKA[r.id]);
+      if (rxOutcome.reactionType.toLowerCase().includes("neutralization") || matchedAcid) {
+        const [tType, tPka] = matchedAcid ? ACID_PKA[matchedAcid.id] : ["strong", 1.0];
+        const tBtn = document.createElement("button");
+        tBtn.type = "button";
+        tBtn.className = "glass-btn cyan";
+        tBtn.style.cssText = "padding:3px 9px;font-size:11px;";
+        tBtn.textContent = "📈 Simulate Titration";
+        tBtn.addEventListener("click", () => {
+          const card = document.getElementById("rxTitrationCard");
+          const typeEl = document.getElementById("titType");
+          const pkaEl = document.getElementById("titPka");
+          if (typeEl) typeEl.value = tType;
+          if (pkaEl) pkaEl.value = String(tPka);
+          if (card) card.style.display = "flex";
+          pkaEl?.dispatchEvent(new Event("input"));
+        });
+        document.getElementById("rxBannerBadges")?.appendChild(tBtn);
+      }
       pBox.style.display = "flex";
       if (!rxOutcome.products.length) {
         pBody.innerHTML = `<div style="padding:14px;border-radius:12px;background:rgba(0,0,0,0.03);display:flex;gap:10px;align-items:center;"><span style="font-size:18px;">⊘</span><div><strong>No Reaction</strong><div style="font-size:11.5px;color:rgba(0,0,0,0.58)">${rxOutcome.notes}</div></div></div>`;
       } else {
         pBody.innerHTML = `<div class="mol-grid">${rxOutcome.products.map((p, idx) =>
-          `<div class="mol-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:4px;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.coefficient > 1 ? `<span class="badge-cyan" style="padding:2px 6px;margin-right:4px;">${p.coefficient}×</span>` : ""}<strong>${p.species.formula}</strong> <small style="color:rgba(0,0,0,0.55)">${p.species.name}</small></span><button class="glass-btn" data-open="p_${idx}" style="padding:2px 7px;font-size:10px;flex-shrink:0;" title="Open in Molecule Builder">⤢</button></div><canvas class="rx-mini-canvas" data-rkey="p_${idx}" title="Drag to rotate 3D • Scroll to zoom • Double-click to reset"></canvas></div>`
+          `<div class="mol-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:4px;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.coefficient > 1 ? `<span class="badge-cyan" style="padding:2px 6px;margin-right:4px;">${p.coefficient}×</span>` : ""}<strong>${p.species.formula}</strong> <small style="color:rgba(0,0,0,0.55)">${p.species.name}</small></span><span style="display:flex;gap:4px;flex-shrink:0;" data-prod-actions="p_${idx}"><button class="glass-btn" data-open="p_${idx}" style="padding:2px 7px;font-size:10px;" title="Open in Molecule Builder">⤢</button></span></div><canvas class="rx-mini-canvas" data-rkey="p_${idx}" title="Drag to rotate 3D • Scroll to zoom • Double-click to reset"></canvas></div>`
         ).join("")}</div>`;
-        rxOutcome.products.forEach((p, idx) => rxCanvasMap.set(`p_${idx}`, { mol: p.species, rotX: 0.25, rotY: 0.4, zoom: 1, auto: true }));
+        const sdsBase = document.getElementById("mbSdsLink")?.dataset.home || document.getElementById("mbSdsLink")?.href;
+        rxOutcome.products.forEach((p, idx) => {
+          rxCanvasMap.set(`p_${idx}`, { mol: p.species, rotX: 0.25, rotY: 0.4, zoom: 1, auto: true });
+          if (sdsBase && p.species.id !== "H2O") {
+            const actBox = pBody.querySelector(`[data-prod-actions="p_${idx}"]`);
+            if (actBox) {
+              const link = document.createElement("a");
+              const u = new URL(sdsBase.replace("sdshome.html", "sds"));
+              u.searchParams.set("store", "Scientific");
+              u.searchParams.set("msdsKeyword", p.species.name || p.species.formula);
+              link.href = u.toString();
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              link.className = "rx-sds-chip";
+              link.title = `Fisher SDS for ${p.species.name}`;
+              link.textContent = "SDS ↗";
+              actBox.appendChild(link);
+            }
+          }
+        });
       }
     } else {
       banner.style.display = "none"; pBox.style.display = "none";
@@ -1203,7 +1339,9 @@
     });
 
     const phen = Chem.analyzePhenomenon(rxReactants, rxOutcome);
-    document.getElementById("beakerTags").innerHTML = phen.observations.map(t => `<span class="badge-cyan" style="text-align:center;">${t}</span>`).join("");
+    const tagHtml = phen.observations.map(t => `<span class="badge-cyan" style="text-align:center;">${t}</span>`).join("");
+    const hazHtml = (phen.hazards || []).map(h => `<span class="rx-hazard-pill ${h.level}" style="grid-column:span 2;text-align:center;">⚠ ${h.label}</span>`).join("");
+    document.getElementById("beakerTags").innerHTML = tagHtml + hazHtml;
     document.getElementById("beakerSummary").textContent = phen.summary;
   }
 
@@ -2136,25 +2274,79 @@
     });
   }
 
-  // ---------- 10. IR Functional Group Matcher ----------
+  // ---------- 10. IR Functional Group Matcher + Simulated IR Spectrum & Mass Spec ----------
+  function drawSimulatedIR(peaks) {
+    const canvas = document.getElementById("spIrCanvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const dpr = (typeof window !== "undefined" && window.devicePixelRatio) ? window.devicePixelRatio : 1;
+    const w = canvas.clientWidth || 440, h = canvas.clientHeight || 118;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const padL = 26, padR = 12, padT = 12, padB = 20;
+    const pw = w - padL - padR, ph = h - padT - padB;
+    const toX = wn => padL + ((4000 - wn) / 3500) * pw;
+
+    ctx.strokeStyle = "rgba(0,0,0,0.06)"; ctx.lineWidth = 1;
+    [4000, 3000, 2000, 1500, 1000, 500].forEach(wn => {
+      const x = Math.round(toX(wn)) + 0.5;
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, h - padB); ctx.stroke();
+      ctx.fillStyle = "rgba(0,0,0,0.48)"; ctx.font = "500 9px var(--font-sans)"; ctx.textAlign = "center";
+      ctx.fillText(String(wn), x, h - 6);
+    });
+    ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.font = "600 8.5px var(--font-sans)"; ctx.textAlign = "right";
+    ctx.fillText("%T", padL - 4, padT + 6);
+
+    ctx.strokeStyle = "#097bb0"; ctx.lineWidth = 1.7; ctx.lineJoin = "round";
+    ctx.beginPath();
+    for (let i = 0; i <= 260; i++) {
+      const wn = 4000 - (i / 260) * 3500;
+      let trans = 0.94;
+      (peaks || []).forEach(p => {
+        if (!p.center || !p.width) return;
+        const d = (wn - p.center) / p.width;
+        trans -= p.depth * Math.exp(-d * d);
+      });
+      trans = Math.max(0.06, Math.min(0.96, trans));
+      const x = toX(wn);
+      const y = padT + (1 - trans) * ph;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
   function initIRMatcher() {
     const runIR = () => {
       const q = document.getElementById("spIrInput")?.value.trim() || "";
       const out = document.getElementById("spIrResults");
+      const msOut = document.getElementById("spMsResults");
       if (!out) return;
       const sp = Chem.resolve(q);
       if (!sp) {
         out.innerHTML = `<span style="font-size:11.5px;color:#c7381e;">Unrecognized molecule: "${q}"</span>`;
+        if (msOut) msOut.innerHTML = "";
+        drawSimulatedIR([]);
         return;
       }
       const peaks = Chem.matchIRPeaks(sp);
       if (!peaks.length) {
         out.innerHTML = `<span style="font-size:11.5px;color:rgba(0,0,0,0.55);">${sp.formula}: No organic IR functional-group bands detected</span>`;
-        return;
+      } else {
+        out.innerHTML = peaks.map(p =>
+          `<span class="ir-peak-pill"><span style="width:8px;height:8px;border-radius:50%;background:${p.color};"></span><span>${p.bond}</span><strong style="color:var(--accent);">${p.range}</strong><small style="color:rgba(0,0,0,0.5);">${p.intensity}</small></span>`
+        ).join("");
       }
-      out.innerHTML = peaks.map(p =>
-        `<span class="ir-peak-pill"><span style="width:8px;height:8px;border-radius:50%;background:${p.color};"></span><span>${p.bond}</span><strong style="color:var(--accent);">${p.range}</strong><small style="color:rgba(0,0,0,0.5);">${p.intensity}</small></span>`
-      ).join("");
+      drawSimulatedIR(peaks);
+      if (msOut && Chem.analyzeMassSpec) {
+        const ms = Chem.analyzeMassSpec(sp);
+        msOut.innerHTML = ms && ms.fragments.length
+          ? `<span style="font:700 11px var(--font-sans);color:rgba(0,0,0,0.62);align-self:center;">MS Peaks:</span>` + ms.fragments.map(f => `<span class="ms-frag-pill"><strong>m/z ${f.mz}</strong> ${f.label} <small style="color:rgba(0,0,0,0.5)">${f.note}</small></span>`).join("")
+          : "";
+      }
     };
     document.getElementById("spIrBtn")?.addEventListener("click", runIR);
     document.getElementById("spIrInput")?.addEventListener("keydown", e => { if (e.key === "Enter") runIR(); });

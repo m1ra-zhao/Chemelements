@@ -660,9 +660,59 @@
 
     // Build adjacency
     const adj = Array.from({ length: n }, () => []);
-    bonds.forEach(([u, v]) => {
-      if (u < n && v < n) { adj[u].push(v); adj[v].push(u); }
+    const bondOrdMap = new Map();
+    bonds.forEach(([u, v, o]) => {
+      if (u < n && v < n) {
+        adj[u].push(v); adj[v].push(u);
+        bondOrdMap.set(`${Math.min(u, v)}_${Math.max(u, v)}`, o || 1);
+      }
     });
+
+    // Exact VSEPR polyhedron layout for single-center AXnEm molecules (e.g. SF4, ClF3, XeF4, PF5, SF6, H2O, NH3, CH4)
+    const starCenter = adj.findIndex(nbrs => nbrs.length === n - 1);
+    if (starCenter >= 0 && n >= 3 && n <= 7) {
+      const othersAllLeaf = adj.every((nbrs, i) => i === starCenter || nbrs.length === 1);
+      if (othersAllLeaf) {
+        const cz = atomsZ[starCenter];
+        const veMap = { 1:1, 2:2, 5:3, 13:3, 31:3, 49:3, 6:4, 14:4, 32:4, 50:4, 82:4, 7:5, 15:5, 33:5, 51:5, 8:6, 16:6, 34:6, 52:6, 9:7, 17:7, 35:7, 53:7, 10:8, 18:8, 36:8, 54:8 };
+        const ve = veMap[cz];
+        const boSum = adj[starCenter].reduce((s, nb) => s + (bondOrdMap.get(`${Math.min(starCenter, nb)}_${Math.max(starCenter, nb)}`) || 1), 0);
+        const X = n - 1;
+        const E = ve !== undefined ? Math.max(0, Math.floor((ve - boSum) / 2)) : 0;
+        const VSEPR_DIRS = {
+          "2,0": [[1, 0, 0], [-1, 0, 0]],
+          "2,3": [[1, 0, 0], [-1, 0, 0]],
+          "2,1": [[0.862, -0.507, 0], [-0.862, -0.507, 0]],
+          "2,2": [[0.791, -0.612, 0], [-0.791, -0.612, 0]],
+          "3,0": [[1, 0, 0], [-0.5, 0.866, 0], [-0.5, -0.866, 0]],
+          "3,1": [[0.927, -0.375, 0], [-0.464, -0.375, 0.803], [-0.464, -0.375, -0.803]],
+          "3,2": [[0, 1, 0], [0, -1, 0], [1, 0, 0]],
+          "4,0": [[0.577, 0.577, 0.577], [0.577, -0.577, -0.577], [-0.577, 0.577, -0.577], [-0.577, -0.577, 0.577]],
+          "4,1": [[0, 1, 0], [0, -1, 0], [0.5, 0, 0.866], [0.5, 0, -0.866]],
+          "4,2": [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]],
+          "5,0": [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-0.5, 0, 0.866], [-0.5, 0, -0.866]],
+          "5,1": [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]],
+          "6,0": [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]
+        };
+        const dirs = VSEPR_DIRS[`${X},${E}`];
+        if (dirs && dirs.length === X) {
+          const p = Array.from({ length: n }, () => [0, 0, 0]);
+          adj[starCenter].forEach((nb, idx) => {
+            const ord = bondOrdMap.get(`${Math.min(starCenter, nb)}_${Math.max(starCenter, nb)}`) || 1;
+            const len = ord >= 2 ? 1.25 : (atomsZ[nb] === 1 || atomsZ[starCenter] === 1 ? 1.12 : 1.45);
+            const d = dirs[idx];
+            p[nb] = [d[0] * len, d[1] * len, d[2] * len];
+          });
+          const mean = [0, 0, 0];
+          p.forEach(c => { mean[0] += c[0]; mean[1] += c[1]; mean[2] += c[2]; });
+          mean[0] /= n; mean[1] /= n; mean[2] /= n;
+          return {
+            atoms: atomsZ.map((z, i) => [z, +(p[i][0] - mean[0]).toFixed(3), +(p[i][1] - mean[1]).toFixed(3), +(p[i][2] - mean[2]).toFixed(3)]),
+            bonds
+          };
+        }
+      }
+    }
 
     // Extended BFS zigzag tetrahedral initialization (prevents long chains from collapsing into a ball)
     const pos = Array.from({ length: n }, () => [0, 0, 0]);
@@ -3064,6 +3114,30 @@
       return "Aqueous";
     }
 
+    function detectReactionHazards(reactants, prodSp, isExothermic, hasAlkW, typeL) {
+      const all = [...(reactants || []), ...(prodSp || [])];
+      const ids = new Set(all.map(s => s && s.id).filter(Boolean));
+      const hazards = [];
+      const toxicGases = ["Cl2", "NO2", "H2S", "CO", "SO2", "NH3", "Br2", "COCl2", "HF"];
+      const hitGas = toxicGases.filter(id => ids.has(id));
+      if (hitGas.length) {
+        hazards.push({ label: `Toxic Gas (${hitGas.join(", ")}) — Fume Hood`, level: "danger" });
+      }
+      const corrosives = ["HCl", "H2SO4", "HNO3", "HF", "NaOH", "KOH", "NaClO"];
+      if (corrosives.some(id => ids.has(id))) {
+        hazards.push({ label: "Corrosive — Gloves & Goggles", level: "warn" });
+      }
+      if (hasAlkW || typeL.includes("thermite")) {
+        hazards.push({ label: "Violent Exotherm — Blast Shield", level: "danger" });
+      } else if (isExothermic) {
+        hazards.push({ label: "Exothermic — Thermal Caution", level: "warn" });
+      }
+      if (["KMnO4", "K2Cr2O7", "KClO3", "H2O2", "AgNO3", "Pb(NO3)2"].some(id => ids.has(id))) {
+        hazards.push({ label: "Strong Oxidizer / Heavy Metal", level: "warn" });
+      }
+      return hazards;
+    }
+
     function analyzePhenomenon(reactants, outcome) {
       if (!outcome) {
         const phaseMode = inferPrePhase(reactants);
@@ -3074,6 +3148,7 @@
           gasFillColor: gasTint(reactants), precipitateColor: null, precipitateLabel: null,
           gasColor: null, gasLabel: null, isExothermic: false, isHeated: false, hasSparks: false, flameColor: null,
           observations: reactants.length ? [phaseMode, "Ready to React"] : [],
+          hazards: detectReactionHazards(reactants, [], false, false, ""),
           summary: reactants.length ? "Click React to simulate phase behavior, color changes, precipitates, or gas evolution." : "Add reactants and click React to simulate the reaction vessel."
         };
       }
@@ -3087,7 +3162,9 @@
           initialSolidColor: solidColor(reactants), finalSolidColor: solidColor(reactants),
           gasFillColor: gasTint(reactants), precipitateColor: null, precipitateLabel: null,
           gasColor: null, gasLabel: null, isExothermic: false, isHeated: false, hasSparks: false, flameColor: null,
-          observations: [phaseMode, "No Reaction"], summary: outcome.notes
+          observations: [phaseMode, "No Reaction"],
+          hazards: detectReactionHazards(reactants, [], false, false, typeL),
+          summary: outcome.notes
         };
       }
 
@@ -3164,7 +3241,9 @@
         initialSolidColor: initSol, finalSolidColor: finalSol,
         gasFillColor: gTint, precipitateColor: precipColor, precipitateLabel: precipLabel,
         gasColor, gasLabel, isExothermic, isHeated, hasSparks, flameColor,
-        observations: obs, summary: outcome.notes
+        observations: obs,
+        hazards: detectReactionHazards(reactants, prodSp, isExothermic, hasAlkW, typeL),
+        summary: outcome.notes
       };
     }
 
@@ -3495,17 +3574,52 @@
       });
 
       const peaks = [];
-      if (hasCOOH) peaks.push({ bond: "O–H (Carboxylic Acid)", range: "2500–3300 cm⁻¹", intensity: "Very Broad", color: "#0d9ee0" });
-      else if (hasOH) peaks.push({ bond: "O–H (Alcohol / Phenol)", range: "3200–3550 cm⁻¹", intensity: "Broad, Strong", color: "#0d9ee0" });
-      if (hasNH) peaks.push({ bond: "N–H (Amine / Amide)", range: "3300–3500 cm⁻¹", intensity: "Medium", color: "#576beb" });
-      if (hasCH) peaks.push({ bond: "C–H (Alkane / Alkene)", range: "2850–3100 cm⁻¹", intensity: "Medium–Strong", color: "#64748b" });
-      if (hasCN) peaks.push({ bond: "C≡N (Nitrile)", range: "2210–2260 cm⁻¹", intensity: "Sharp, Medium", color: "#8b5cf6" });
-      if (hasCC3) peaks.push({ bond: "C≡C (Alkyne)", range: "2100–2260 cm⁻¹", intensity: "Weak–Medium", color: "#ec4899" });
-      if (hasCO2) peaks.push({ bond: "C=O (Carbonyl)", range: "1680–1750 cm⁻¹", intensity: "Very Strong", color: "#ef4444" });
-      if (hasCC2) peaks.push({ bond: "C=C (Alkene / Aromatic)", range: "1580–1680 cm⁻¹", intensity: "Medium", color: "#f59e0b" });
-      if (hasCO1) peaks.push({ bond: "C–O (Alcohol / Ester / Ether)", range: "1050–1300 cm⁻¹", intensity: "Strong", color: "#10b981" });
-      if (hasCX) peaks.push({ bond: "C–Cl / C–Br (Halide)", range: "550–850 cm⁻¹", intensity: "Strong", color: "#06b6d4" });
+      if (hasCOOH) peaks.push({ bond: "O–H (Carboxylic Acid)", range: "2500–3300 cm⁻¹", intensity: "Very Broad", color: "#0d9ee0", center: 2950, width: 320, depth: 0.72 });
+      else if (hasOH) peaks.push({ bond: "O–H (Alcohol / Phenol)", range: "3200–3550 cm⁻¹", intensity: "Broad, Strong", color: "#0d9ee0", center: 3380, width: 160, depth: 0.75 });
+      if (hasNH) peaks.push({ bond: "N–H (Amine / Amide)", range: "3300–3500 cm⁻¹", intensity: "Medium", color: "#576beb", center: 3400, width: 85, depth: 0.45 });
+      if (hasCH) peaks.push({ bond: "C–H (Alkane / Alkene)", range: "2850–3100 cm⁻¹", intensity: "Medium–Strong", color: "#64748b", center: 2960, width: 70, depth: 0.60 });
+      if (hasCN) peaks.push({ bond: "C≡N (Nitrile)", range: "2210–2260 cm⁻¹", intensity: "Sharp, Medium", color: "#8b5cf6", center: 2240, width: 30, depth: 0.50 });
+      if (hasCC3) peaks.push({ bond: "C≡C (Alkyne)", range: "2100–2260 cm⁻¹", intensity: "Weak–Medium", color: "#ec4899", center: 2150, width: 35, depth: 0.35 });
+      if (hasCO2) peaks.push({ bond: "C=O (Carbonyl)", range: "1680–1750 cm⁻¹", intensity: "Very Strong", color: "#ef4444", center: 1715, width: 35, depth: 0.88 });
+      if (hasCC2) peaks.push({ bond: "C=C (Alkene / Aromatic)", range: "1580–1680 cm⁻¹", intensity: "Medium", color: "#f59e0b", center: 1630, width: 40, depth: 0.48 });
+      if (hasCO1) peaks.push({ bond: "C–O (Alcohol / Ester / Ether)", range: "1050–1300 cm⁻¹", intensity: "Strong", color: "#10b981", center: 1180, width: 65, depth: 0.72 });
+      if (hasCX) peaks.push({ bond: "C–Cl / C–Br (Halide)", range: "550–850 cm⁻¹", intensity: "Strong", color: "#06b6d4", center: 720, width: 55, depth: 0.68 });
       return peaks;
+    }
+
+    // ---------- Mass Spectrometry (M+ & Common Neutral-Loss Fragments) ----------
+    function analyzeMassSpec(sp) {
+      if (!sp || !sp.elementCounts) return null;
+      let exactMass = 0;
+      Object.entries(sp.elementCounts).forEach(([zStr, cnt]) => {
+        const el = byZ.get(Number(zStr));
+        exactMass += (el?.mass || 0) * cnt;
+      });
+      const mPlus = Math.round(exactMass);
+      const c = sp.elementCounts[6] || 0;
+      const h = sp.elementCounts[1] || 0;
+      const o = sp.elementCounts[8] || 0;
+      const n = sp.elementCounts[7] || 0;
+      const cl = sp.elementCounts[17] || 0;
+      const br = sp.elementCounts[35] || 0;
+      const fragments = [{ mz: mPlus, label: "M⁺ (Molecular Ion)", note: `${sp.formula}•⁺` }];
+      if (cl > 0) fragments.push({ mz: mPlus + 2, label: "M+2 (³⁷Cl Isotope)", note: "~3:1 intensity ratio" });
+      if (br > 0) fragments.push({ mz: mPlus + 2, label: "M+2 (⁸¹Br Isotope)", note: "~1:1 intensity ratio" });
+      const ir = matchIRPeaks(sp);
+      const hasCOOH = ir.some(p => p.bond.includes("Carboxylic"));
+      const hasOH = ir.some(p => p.bond.includes("O–H"));
+      const hasCO = ir.some(p => p.bond.includes("C=O"));
+      if (c >= 1 && h >= 3 && mPlus > 15) fragments.push({ mz: mPlus - 15, label: "[M−15]⁺", note: "Loss of •CH₃" });
+      if (hasOH && mPlus > 17) fragments.push({ mz: mPlus - 17, label: "[M−17]⁺", note: "Loss of •OH" });
+      if ((hasOH || o >= 1) && h >= 2 && mPlus > 18) fragments.push({ mz: mPlus - 18, label: "[M−18]⁺", note: "Loss of H₂O" });
+      if (hasCO && mPlus > 28) fragments.push({ mz: mPlus - 28, label: "[M−28]⁺", note: "Loss of CO" });
+      if (c >= 2 && h >= 5 && mPlus > 29) fragments.push({ mz: mPlus - 29, label: "[M−29]⁺", note: "Loss of •C₂H₅ or •CHO" });
+      if (cl > 0 && mPlus > 35) fragments.push({ mz: mPlus - 35, label: "[M−35]⁺", note: "Loss of •Cl" });
+      if (hasCOOH && mPlus > 45) fragments.push({ mz: mPlus - 45, label: "[M−45]⁺", note: "Loss of •COOH" });
+      if (br > 0 && mPlus > 79) fragments.push({ mz: mPlus - 79, label: "[M−79]⁺", note: "Loss of •Br" });
+      if (c >= 6 && h >= 5 && mPlus >= 77) fragments.push({ mz: 77, label: "m/z 77", note: "C₆H₅⁺ (Phenyl cation)" });
+      if (n > 0 && mPlus >= 30) fragments.push({ mz: 30, label: "m/z 30", note: "CH₂=NH₂⁺ (Amine α-cleavage)" });
+      return { molarMass: +exactMass.toFixed(2), molecularIon: mPlus, fragments: fragments.slice(0, 8) };
     }
 
     // ---------- VSEPR Geometry & Lone-Pair Analyzer ----------
@@ -3632,7 +3746,7 @@
 
     return {
       resolve, suggestions, predictReaction, analyzePhenomenon, layout3D, buildFromAtoms, formatFormula, parseFormulaCounts,
-      analyzeMolecule, analyzeVSEPR, balanceEquation, matchIRPeaks,
+      analyzeMolecule, analyzeVSEPR, balanceEquation, matchIRPeaks, analyzeMassSpec,
       atomic: { getSubshells, getShells, getIsotopes, toSup }
     };
   }
