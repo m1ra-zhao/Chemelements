@@ -190,9 +190,7 @@ html, body {
   left: 0;
   height: calc(100% - 8px);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(18px) saturate(190%);
-  -webkit-backdrop-filter: blur(18px) saturate(190%);
+  background: rgba(255, 255, 255, 0.92);
   box-shadow:
     0 5px 14px -3px rgba(10, 20, 38, 0.18),
     0 1px 4px rgba(10, 20, 38, 0.08),
@@ -546,8 +544,8 @@ html, body {
   position: absolute; top: 12px; left: 12px; z-index: 12;
   display: flex; align-items: center; gap: 6px;
   padding: 6px 11px; border-radius: 999px;
-  background: rgba(255, 255, 255, 0.74);
-  backdrop-filter: blur(24px) saturate(195%); -webkit-backdrop-filter: blur(24px) saturate(195%);
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(16px) saturate(195%); -webkit-backdrop-filter: blur(16px) saturate(195%);
   box-shadow: var(--glass-shadow);
 }
 .mb-edit-label {

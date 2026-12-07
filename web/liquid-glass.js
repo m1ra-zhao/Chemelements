@@ -221,6 +221,12 @@
       const el = document.querySelector(sel);
       if (el) instances.push(liquidGlass(el, opts));
     });
+    document.querySelectorAll(".glass-panel").forEach(function (panel) {
+      if (panel.id === "mbMiniPT" || panel.id === "mbAtomicPanel") return;
+      if (panel.offsetWidth <= 800 && panel.offsetHeight <= 800) {
+        instances.push(liquidGlass(panel, { scale: -86, chroma: 5, border: 0.07, mapBlur: 11, blur: 1.5, saturate: 1.65, fallbackBlur: 16 }));
+      }
+    });
     document.querySelectorAll("#mainNav .nav-tab").forEach(function (tab) {
       tab.addEventListener("click", function () {
         requestAnimationFrame(function () {
