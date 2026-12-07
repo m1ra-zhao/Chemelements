@@ -36,16 +36,13 @@ html, body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
-  /* Ambient atmospheric backdrop with distinct color/light transitions so Liquid Glass visibly refracts */
+  /* Ambient atmospheric backdrop so Liquid Glass has color & light to refract */
   background:
-    radial-gradient(ellipse 38% 28% at 50% 4%, rgba(56, 178, 255, 0.62) 0%, transparent 65%),
-    radial-gradient(ellipse 30% 24% at 32% 14%, rgba(139, 92, 246, 0.42) 0%, transparent 62%),
-    radial-gradient(ellipse 32% 24% at 68% 12%, rgba(20, 184, 166, 0.40) 0%, transparent 62%),
-    radial-gradient(ellipse 55% 45% at 10% 18%, rgba(86, 188, 255, 0.56) 0%, transparent 60%),
-    radial-gradient(ellipse 55% 45% at 90% 18%, rgba(148, 178, 255, 0.50) 0%, transparent 60%),
-    radial-gradient(ellipse 65% 52% at 80% 88%, rgba(96, 224, 206, 0.46) 0%, transparent 60%),
-    radial-gradient(ellipse 60% 50% at 16% 86%, rgba(196, 176, 255, 0.44) 0%, transparent 60%),
-    linear-gradient(180deg, #dceafb 0%, #d4e3f6 100%);
+    radial-gradient(ellipse 75% 55% at 10% 6%, rgba(120, 206, 255, 0.48) 0%, transparent 58%),
+    radial-gradient(ellipse 68% 52% at 90% 10%, rgba(168, 192, 255, 0.42) 0%, transparent 56%),
+    radial-gradient(ellipse 72% 58% at 80% 90%, rgba(122, 232, 218, 0.36) 0%, transparent 58%),
+    radial-gradient(ellipse 65% 52% at 16% 88%, rgba(206, 190, 255, 0.34) 0%, transparent 56%),
+    linear-gradient(180deg, #eaf1f9 0%, #e4edf7 100%);
   background-attachment: fixed;
 }
 
