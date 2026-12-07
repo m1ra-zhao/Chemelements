@@ -65,6 +65,177 @@
       return sp;
     }
 
+    const HYDRATE_PREFIX_MAP = {
+      "": 1, mono: 1, di: 2, tri: 3, tetra: 4, penta: 5, hexa: 6,
+      hepta: 7, octa: 8, nona: 9, deca: 10, undeca: 11, dodeca: 12, octadeca: 18
+    };
+    const HYDRATE_NUM_TO_WORD = {
+      1: "Monohydrate", 2: "Dihydrate", 3: "Trihydrate", 4: "Tetrahydrate",
+      5: "Pentahydrate", 6: "Hexahydrate", 7: "Heptahydrate", 8: "Octahydrate",
+      9: "Nonahydrate", 10: "Decahydrate", 11: "Undecahydrate", 12: "Dodecahydrate",
+      18: "Octadecahydrate"
+    };
+    const HYDRATE_TRIVIAL = {
+      "blue vitriol": ["CuSO4", 5, "Copper(II) Sulfate Pentahydrate"],
+      "bluestone": ["CuSO4", 5, "Copper(II) Sulfate Pentahydrate"],
+      "gypsum": ["CaSO4", 2, "Calcium Sulfate Dihydrate"],
+      "epsom salt": ["MgSO4", 7, "Magnesium Sulfate Heptahydrate"],
+      "epsom": ["MgSO4", 7, "Magnesium Sulfate Heptahydrate"],
+      "washing soda": ["Na2CO3", 10, "Sodium Carbonate Decahydrate"],
+      "sal soda": ["Na2CO3", 10, "Sodium Carbonate Decahydrate"],
+      "green vitriol": ["FeSO4", 7, "Iron(II) Sulfate Heptahydrate"],
+      "copperas": ["FeSO4", 7, "Iron(II) Sulfate Heptahydrate"],
+      "white vitriol": ["ZnSO4", 7, "Zinc Sulfate Heptahydrate"],
+      "glauber's salt": ["Na2SO4", 10, "Sodium Sulfate Decahydrate"],
+      "glaubers salt": ["Na2SO4", 10, "Sodium Sulfate Decahydrate"],
+      "borax": ["Na2B4O7", 10, "Sodium Tetraborate Decahydrate"],
+      "alum": ["KAl(SO4)2", 12, "Potassium Aluminum Sulfate Dodecahydrate"],
+      "potash alum": ["KAl(SO4)2", 12, "Potassium Aluminum Sulfate Dodecahydrate"]
+    };
+    const COMMON_HYDRATES = [
+      { query: "CuSO4·5H2O", formula: "CuSO₄·5H₂O", name: "Copper(II) Sulfate Pentahydrate", sub: "Blue Vitriol", aliases: ["blue vitriol", "bluestone", "cuso4.5h2o", "cuso4·5h2o"] },
+      { query: "CaSO4·2H2O", formula: "CaSO₄·2H₂O", name: "Calcium Sulfate Dihydrate", sub: "Gypsum", aliases: ["gypsum", "caso4.2h2o", "caso4·2h2o"] },
+      { query: "MgSO4·7H2O", formula: "MgSO₄·7H₂O", name: "Magnesium Sulfate Heptahydrate", sub: "Epsom Salt", aliases: ["epsom salt", "mgso4.7h2o", "mgso4·7h2o"] },
+      { query: "Na2CO3·10H2O", formula: "Na₂CO₃·10H₂O", name: "Sodium Carbonate Decahydrate", sub: "Washing Soda", aliases: ["washing soda", "na2co3.10h2o", "na2co3·10h2o"] },
+      { query: "CoCl2·6H2O", formula: "CoCl₂·6H₂O", name: "Cobalt(II) Chloride Hexahydrate", sub: "Hydrate", aliases: ["cocl2.6h2o", "cocl2·6h2o"] },
+      { query: "FeSO4·7H2O", formula: "FeSO₄·7H₂O", name: "Iron(II) Sulfate Heptahydrate", sub: "Green Vitriol", aliases: ["green vitriol", "feso4.7h2o", "feso4·7h2o"] },
+      { query: "BaCl2·2H2O", formula: "BaCl₂·2H₂O", name: "Barium Chloride Dihydrate", sub: "Hydrate", aliases: ["bacl2.2h2o", "bacl2·2h2o"] },
+      { query: "CaCl2·6H2O", formula: "CaCl₂·6H₂O", name: "Calcium Chloride Hexahydrate", sub: "Hydrate", aliases: ["cacl2.6h2o", "cacl2·6h2o"] },
+      { query: "Na2SO4·10H2O", formula: "Na₂SO₄·10H₂O", name: "Sodium Sulfate Decahydrate", sub: "Glauber's Salt", aliases: ["glauber's salt", "na2so4.10h2o", "na2so4·10h2o"] },
+      { query: "Na2B4O7·10H2O", formula: "Na₂B₄O₇·10H₂O", name: "Sodium Tetraborate Decahydrate", sub: "Borax", aliases: ["borax", "na2b4o7.10h2o", "na2b4o7·10h2o"] },
+      { query: "KAl(SO4)2·12H2O", formula: "KAl(SO₄)₂·12H₂O", name: "Potassium Aluminum Sulfate Dodecahydrate", sub: "Potash Alum", aliases: ["alum", "potash alum", "kal(so4)2.12h2o", "kal(so4)2·12h2o"] },
+      { query: "H2C2O4·2H2O", formula: "H₂C₂O₄·2H₂O", name: "Oxalic Acid Dihydrate", sub: "Hydrate", aliases: ["oxalic acid dihydrate", "h2c2o4.2h2o", "h2c2o4·2h2o"] }
+    ];
+
+    function buildHydrateSpecies(baseSpecies, nWater, customTitle) {
+      if (!baseSpecies) return null;
+      const n = Math.max(1, Math.min(24, Math.round(nWater)));
+      const base = materializeSpecies(JSON.parse(JSON.stringify(baseSpecies)));
+      const atoms = (base.atoms || []).map(a => [...a]);
+      const bonds = (base.bonds || []).map(b => [...b]);
+
+      let cx = 0, cy = 0, cz = 0;
+      if (atoms.length) {
+        atoms.forEach(a => { cx += a[1]; cy += a[2]; cz += a[3]; });
+        cx /= atoms.length; cy /= atoms.length; cz /= atoms.length;
+      }
+
+      const NON_METALS = new Set([1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 33, 34, 35, 52, 53]);
+      let anchors = atoms.map((a, idx) => (!NON_METALS.has(a[0]) ? idx : -1)).filter(idx => idx >= 0);
+      if (!anchors.length) {
+        anchors = atoms.map((a, idx) => ((a[0] === 8 || a[0] === 7) ? idx : -1)).filter(idx => idx >= 0);
+      }
+      if (!anchors.length && atoms.length) {
+        anchors = atoms.map((_, idx) => idx);
+      }
+
+      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+      const ohLen = 0.96;
+      const halfAngle = (104.5 / 2) * (Math.PI / 180);
+      const coreCount = atoms.length;
+
+      for (let i = 0; i < n; i++) {
+        const anchorIdx = anchors.length ? anchors[i % anchors.length] : -1;
+        const anchor = anchorIdx >= 0 ? atoms[anchorIdx] : [0, cx, cy, cz];
+        const ax = anchor[1], ay = anchor[2], az = anchor[3];
+
+        // Outward bias from core centroid combined with Fibonacci sphere direction
+        const yUnit = n === 1 ? 0.35 : 1 - ((i + 0.5) / n) * 2;
+        const rXZ = Math.sqrt(Math.max(0, 1 - yUnit * yUnit));
+        const theta = goldenAngle * i;
+        let dx = Math.cos(theta) * rXZ;
+        let dy = yUnit;
+        let dz = Math.sin(theta) * rXZ;
+
+        const outX = ax - cx, outY = ay - cy, outZ = az - cz;
+        const outL = Math.hypot(outX, outY, outZ);
+        if (outL > 0.25) {
+          dx = dx * 0.65 + (outX / outL) * 0.65;
+          dy = dy * 0.65 + (outY / outL) * 0.65;
+          dz = dz * 0.65 + (outZ / outL) * 0.65;
+          const dl = Math.hypot(dx, dy, dz) || 1;
+          dx /= dl; dy /= dl; dz /= dl;
+        }
+        const dir = [dx, dy, dz];
+
+        let coordDist = 2.15;
+        for (let step = 0; step < 10; step++) {
+          const tx = ax + dir[0] * coordDist;
+          const ty = ay + dir[1] * coordDist;
+          const tz = az + dir[2] * coordDist;
+          let clash = false;
+          for (let j = 0; j < atoms.length; j++) {
+            if (j === anchorIdx) continue;
+            const d = Math.hypot(tx - atoms[j][1], ty - atoms[j][2], tz - atoms[j][3]);
+            if (d < 1.85) { clash = true; break; }
+          }
+          if (!clash) break;
+          coordDist += 0.35;
+        }
+
+        const ox = +(ax + dir[0] * coordDist).toFixed(3);
+        const oy = +(ay + dir[1] * coordDist).toFixed(3);
+        const oz = +(az + dir[2] * coordDist).toFixed(3);
+
+        const up = Math.abs(dir[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+        let u1 = [
+          up[1] * dir[2] - up[2] * dir[1],
+          up[2] * dir[0] - up[0] * dir[2],
+          up[0] * dir[1] - up[1] * dir[0]
+        ];
+        const u1L = Math.hypot(u1[0], u1[1], u1[2]) || 1;
+        u1 = [u1[0] / u1L, u1[1] / u1L, u1[2] / u1L];
+        const u2 = [
+          dir[1] * u1[2] - dir[2] * u1[1],
+          dir[2] * u1[0] - dir[0] * u1[2],
+          dir[0] * u1[1] - dir[1] * u1[0]
+        ];
+        const spin = i * 1.15;
+        const t1 = [
+          u1[0] * Math.cos(spin) + u2[0] * Math.sin(spin),
+          u1[1] * Math.cos(spin) + u2[1] * Math.sin(spin),
+          u1[2] * Math.cos(spin) + u2[2] * Math.sin(spin)
+        ];
+        const cosH = Math.cos(halfAngle), sinH = Math.sin(halfAngle);
+        const h1x = +(ox + ohLen * (dir[0] * cosH + t1[0] * sinH)).toFixed(3);
+        const h1y = +(oy + ohLen * (dir[1] * cosH + t1[1] * sinH)).toFixed(3);
+        const h1z = +(oz + ohLen * (dir[2] * cosH + t1[2] * sinH)).toFixed(3);
+        const h2x = +(ox + ohLen * (dir[0] * cosH - t1[0] * sinH)).toFixed(3);
+        const h2y = +(oy + ohLen * (dir[1] * cosH - t1[1] * sinH)).toFixed(3);
+        const h2z = +(oz + ohLen * (dir[2] * cosH - t1[2] * sinH)).toFixed(3);
+
+        const oIdx = atoms.length;
+        atoms.push([8, ox, oy, oz]);
+        atoms.push([1, h1x, h1y, h1z]);
+        atoms.push([1, h2x, h2y, h2z]);
+        bonds.push([oIdx, oIdx + 1, 1], [oIdx, oIdx + 2, 1]);
+        if (anchorIdx >= 0 && anchorIdx < coreCount) {
+          bonds.push([anchorIdx, oIdx, 0.5]);
+        }
+      }
+
+      const elementCounts = Object.assign({}, base.elementCounts || {});
+      elementCounts[1] = (elementCounts[1] || 0) + 2 * n;
+      elementCounts[8] = (elementCounts[8] || 0) + n;
+
+      const waterPrefix = n > 1 ? String(n) : "";
+      const formula = `${base.formula}·${waterPrefix}H₂O`;
+      const hydWord = HYDRATE_NUM_TO_WORD[n] || `${n}-Hydrate`;
+      const baseTitle = (base.name && base.name !== base.formula) ? base.name : base.formula;
+      const name = customTitle || `${baseTitle} ${hydWord}`;
+
+      return {
+        id: `hydrate_${base.id || base.formula}_${n}`,
+        formula,
+        name,
+        sub: base.sub ? `${base.sub} • Hydrate` : "Hydrate",
+        aliases: [formula.toLowerCase(), `${normSub(base.formula).toLowerCase()}.${n > 1 ? n : ""}h2o`],
+        elementCounts,
+        atoms,
+        bonds
+      };
+    }
+
     function buildFromAtoms(atomsZ) {
       const counts = {};
       atomsZ.forEach(z => { counts[z] = (counts[z] || 0) + 1; });
@@ -418,6 +589,21 @@
     function parseIUPAC(raw) {
       const trimmed = normalizeIUPACInput(raw);
       if (!trimmed || !/[a-z]/.test(trimmed)) return null;
+
+      // 0. Hydrate names (trivial & systematic "<salt> <prefix>hydrate")
+      if (HYDRATE_TRIVIAL[trimmed]) {
+        const [baseQ, nW, title] = HYDRATE_TRIVIAL[trimmed];
+        const baseSp = resolve(baseQ);
+        if (baseSp) return buildHydrateSpecies(baseSp, nW, title);
+      }
+      const hydWordM = trimmed.match(/^(.+?)\s+(?:(mono|di|tri|tetra|penta|hexa|hepta|octa|nona|deca|undeca|dodeca|octadeca)?hydrate|(\d+)-?hydrate)$/);
+      if (hydWordM) {
+        const nW = hydWordM[3] ? parseInt(hydWordM[3], 10) : (HYDRATE_PREFIX_MAP[hydWordM[2] || ""] ?? 1);
+        if (nW >= 1 && nW <= 24) {
+          const baseSp = resolve(hydWordM[1]);
+          if (baseSp) return buildHydrateSpecies(baseSp, nW, raw.trim().replace(/\b\w/g, m => m.toUpperCase()));
+        }
+      }
 
       // 1. Pure element name
       const elMatch = elements.find(e => e.name.toLowerCase() === trimmed);
@@ -1046,6 +1232,16 @@
         s.name.toLowerCase() === trimmed.toLowerCase()
       );
       if (exact) return exact;
+
+      // Hydrate formula notation: e.g. CuSO4·5H2O, CuSO4.5H2O, CaSO4·2H2O, CaSO4·H2O
+      const hydFormM = normSub(trimmed).replace(/\s+/g, "").match(/^(.+?)[·.](\d*)H2O$/i);
+      if (hydFormM && !/[·.]\d*H2O$/i.test(hydFormM[1])) {
+        const nW = hydFormM[2] ? parseInt(hydFormM[2], 10) : 1;
+        if (nW >= 1 && nW <= 24) {
+          const baseSp = resolve(hydFormM[1]);
+          if (baseSp) return buildHydrateSpecies(baseSp, nW);
+        }
+      }
 
       const iupac = parseIUPAC(trimmed);
       if (iupac) return iupac;
@@ -2463,6 +2659,19 @@
         (s.sub && s.sub.toLowerCase().includes(lower)) ||
         (s.aliases && s.aliases.some(a => normSub(a).toLowerCase().replace(/\s+/g, "").replace(/–/g, "-").includes(norm)))
       );
+      for (const h of COMMON_HYDRATES) {
+        if (
+          h.formula.toLowerCase().includes(lower) ||
+          h.name.toLowerCase().includes(lower) ||
+          h.sub.toLowerCase().includes(lower) ||
+          h.aliases.some(a => normSub(a).toLowerCase().replace(/\s+/g, "").replace(/–/g, "-").includes(norm))
+        ) {
+          if (!matches.some(m => m.name.toLowerCase() === h.name.toLowerCase())) {
+            const sp = resolve(h.query);
+            if (sp) matches.push(sp);
+          }
+        }
+      }
       const resolved = resolve(q);
       if (resolved && !matches.some(m => m.id === resolved.id || m.name.toLowerCase() === resolved.name.toLowerCase())) {
         matches.unshift(resolved);
@@ -2594,7 +2803,7 @@
       const n = atomsList.length;
       const adj = Array.from({ length: n }, () => []);
       (bondsList || []).forEach(([u, v, o]) => {
-        if (u < n && v < n) { adj[u].push([v, o]); adj[v].push([u, o]); }
+        if (u < n && v < n && (o === undefined || o >= 1)) { adj[u].push([v, o]); adj[v].push([u, o]); }
       });
 
       const hybs = new Set();
@@ -2627,8 +2836,8 @@
       let mx = 0, my = 0, mz = 0;
       const partialCharges = new Array(n).fill(0);
       const posAt = i => Array.isArray(atomsList[i]) ? [atomsList[i][1] || 0, atomsList[i][2] || 0, atomsList[i][3] || 0] : [atomsList[i].x || 0, atomsList[i].y || 0, atomsList[i].z || 0];
-      (bondsList || []).forEach(([u, v]) => {
-        if (u >= n || v >= n) return;
+      (bondsList || []).forEach(([u, v, o]) => {
+        if (u >= n || v >= n || (o !== undefined && o < 1)) return;
         const enU = byZ.get(zAt(u))?.en ?? 2.2;
         const enV = byZ.get(zAt(v))?.en ?? 2.2;
         const dEN = enV - enU;
@@ -2874,7 +3083,7 @@
       const posAt = i => Array.isArray(atomsList[i]) ? [atomsList[i][1] || 0, atomsList[i][2] || 0, atomsList[i][3] || 0] : [0, 0, 0];
       const adj = Array.from({ length: n }, () => []);
       (bondsList || []).forEach(([u, v, o]) => {
-        if (u < n && v < n) { adj[u].push([v, o || 1]); adj[v].push([u, o || 1]); }
+        if (u < n && v < n && (o === undefined || o >= 1)) { adj[u].push([v, o || 1]); adj[v].push([u, o || 1]); }
       });
 
       let cIdx = (focusIdx !== null && focusIdx >= 0 && focusIdx < n) ? focusIdx : -1;

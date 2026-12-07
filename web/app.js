@@ -525,6 +525,7 @@
         }
       });
       (mol.bonds || []).forEach(([i, j, order]) => {
+        if (order !== undefined && order < 1) return;
         const a = pts[i], b = pts[j];
         if (!a || !b) return;
         const dx = b.x - a.x, dy = b.y - a.y;
@@ -565,6 +566,19 @@
     (mol.bonds || []).forEach(([i, j, order], bIdx) => {
       const a = pts[i], b = pts[j];
       if (!a || !b) return;
+      if (order !== undefined && order < 1) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(14, 132, 199, 0.48)";
+        ctx.lineWidth = Math.max(1.1, singleW * 0.62);
+        ctx.lineCap = "round";
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
       if (isMainBuilder) mbLastBonds.push({ bIdx, x1: a.x, y1: a.y, x2: b.x, y2: b.y });
       const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
       const nx = -dy / len, ny = dx / len;
@@ -925,7 +939,7 @@
   }
 
   function mbBondOrderSum(idx) {
-    return (mbMol.bonds || []).reduce((sum, [i, j, ord]) => (i === idx || j === idx) ? sum + (ord || 1) : sum, 0);
+    return (mbMol.bonds || []).reduce((sum, [i, j, ord]) => ((i === idx || j === idx) && (ord === undefined || ord >= 1)) ? sum + (ord || 1) : sum, 0);
   }
 
   function removeBuilderAtom(idx) {
