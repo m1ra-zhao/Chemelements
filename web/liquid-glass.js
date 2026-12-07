@@ -206,16 +206,27 @@
     }, { passive: true });
 
     const targets = [
-      ["#mainNav", { scale: -86, chroma: 5, border: 0.08, mapBlur: 11, blur: 3, saturate: 1.6, fallbackBlur: 16 }],
-      ["#ptModeBar", { scale: -72, chroma: 4, border: 0.08, mapBlur: 10, blur: 3, saturate: 1.55, fallbackBlur: 14 }],
-      ["#ptKeyBox", { scale: -72, chroma: 4, border: 0.08, mapBlur: 10, blur: 3, saturate: 1.5, fallbackBlur: 16 }],
-      ["#mbModeBar", { scale: -72, chroma: 4, border: 0.08, mapBlur: 10, blur: 3, saturate: 1.55, fallbackBlur: 14 }],
-      ["#mbAtomicModeBar", { scale: -60, chroma: 4, border: 0.08, mapBlur: 8, blur: 3, saturate: 1.5, fallbackBlur: 12 }],
-      ["#mbAtomEditBar", { scale: -68, chroma: 4, border: 0.08, mapBlur: 9, blur: 3, saturate: 1.55, fallbackBlur: 14 }]
+      ["#mainNav", { scale: -112, chroma: 6, border: 0.08, mapBlur: 11, blur: 3, saturate: 1.65, fallbackBlur: 16 }],
+      ["#ptModeBar", { scale: -86, chroma: 5, border: 0.08, mapBlur: 10, blur: 3, saturate: 1.6, fallbackBlur: 14 }],
+      ["#ptKeyBox", { scale: -86, chroma: 5, border: 0.08, mapBlur: 10, blur: 3, saturate: 1.55, fallbackBlur: 16 }],
+      ["#mbMiniPT", { scale: -92, chroma: 5, border: 0.07, mapBlur: 12, blur: 3, saturate: 1.55, fallbackBlur: 16 }],
+      ["#mbAtomicPanel", { scale: -92, chroma: 5, border: 0.07, mapBlur: 12, blur: 3, saturate: 1.55, fallbackBlur: 16 }],
+      ["#mbModeBar", { scale: -86, chroma: 5, border: 0.08, mapBlur: 10, blur: 3, saturate: 1.6, fallbackBlur: 14 }],
+      ["#mbAtomicModeBar", { scale: -72, chroma: 4, border: 0.08, mapBlur: 8, blur: 3, saturate: 1.5, fallbackBlur: 12 }],
+      ["#mbAtomEditBar", { scale: -96, chroma: 6, border: 0.09, mapBlur: 9, blur: 2, saturate: 1.6, fallbackBlur: 14 }],
+      [".viewport-hint", { scale: -84, chroma: 5, border: 0.09, mapBlur: 8, blur: 2, saturate: 1.55, fallbackBlur: 14 }]
     ];
+    const instances = [];
     targets.forEach(function ([sel, opts]) {
       const el = document.querySelector(sel);
-      if (el) liquidGlass(el, opts);
+      if (el) instances.push(liquidGlass(el, opts));
+    });
+    document.querySelectorAll("#mainNav .nav-tab").forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        requestAnimationFrame(function () {
+          instances.forEach(function (g) { g.refresh(); });
+        });
+      });
     });
   });
 })(window);

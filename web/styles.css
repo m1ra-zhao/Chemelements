@@ -6,23 +6,23 @@
   --text-primary: rgba(15, 23, 42, 0.90);
   --text-secondary: rgba(15, 23, 42, 0.58);
   /* Liquid Glass tokens (matching deepika-builds/liquid-glass optical dressing) */
-  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.46));
-  --glass-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.48), rgba(255, 255, 255, 0.62));
-  --glass-blur: blur(14px) saturate(165%);
+  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.34));
+  --glass-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.50));
+  --glass-blur: blur(16px) saturate(185%);
   --glass-shadow:
-    0 18px 42px -12px rgba(12, 24, 48, 0.20),
-    0 4px 12px -2px rgba(12, 24, 48, 0.08),
-    inset 0 1px 1px rgba(255, 255, 255, 0.78),
-    inset 0 -8px 20px rgba(255, 255, 255, 0.14),
-    inset 0 -1px 2px rgba(12, 24, 48, 0.07),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.34);
+    0 18px 42px -12px rgba(12, 24, 48, 0.22),
+    0 4px 14px -2px rgba(12, 24, 48, 0.10),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -8px 20px rgba(255, 255, 255, 0.18),
+    inset 0 -1.5px 2px rgba(12, 24, 48, 0.10),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.48);
   --glass-btn-shadow:
     0 8px 20px -6px rgba(12, 24, 48, 0.18),
     0 2px 6px -1px rgba(12, 24, 48, 0.08),
-    inset 0 1px 1px rgba(255, 255, 255, 0.85),
-    inset 0 -4px 10px rgba(255, 255, 255, 0.12),
-    inset 0 -1px 1.5px rgba(12, 24, 48, 0.08),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.36);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.94),
+    inset 0 -4px 10px rgba(255, 255, 255, 0.14),
+    inset 0 -1px 1.5px rgba(12, 24, 48, 0.09),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.44);
   --spring-ease: cubic-bezier(0.22, 1.12, 0.36, 1);
   /* Content layer tokens (no glass-on-glass) */
   --surface-card: rgba(255, 255, 255, 0.86);
@@ -38,11 +38,11 @@ html, body {
   overflow-x: hidden;
   /* Ambient atmospheric backdrop so Liquid Glass has color & light to refract */
   background:
-    radial-gradient(ellipse 75% 55% at 10% 6%, rgba(120, 206, 255, 0.48) 0%, transparent 58%),
-    radial-gradient(ellipse 68% 52% at 90% 10%, rgba(168, 192, 255, 0.42) 0%, transparent 56%),
-    radial-gradient(ellipse 72% 58% at 80% 90%, rgba(122, 232, 218, 0.36) 0%, transparent 58%),
-    radial-gradient(ellipse 65% 52% at 16% 88%, rgba(206, 190, 255, 0.34) 0%, transparent 56%),
-    linear-gradient(180deg, #eaf1f9 0%, #e4edf7 100%);
+    radial-gradient(ellipse 75% 55% at 10% 6%, rgba(86, 188, 255, 0.56) 0%, transparent 58%),
+    radial-gradient(ellipse 68% 52% at 90% 10%, rgba(148, 178, 255, 0.48) 0%, transparent 56%),
+    radial-gradient(ellipse 72% 58% at 80% 90%, rgba(96, 224, 206, 0.42) 0%, transparent 58%),
+    radial-gradient(ellipse 65% 52% at 16% 88%, rgba(196, 176, 255, 0.40) 0%, transparent 56%),
+    linear-gradient(180deg, #e4eef9 0%, #dde8f6 100%);
   background-attachment: fixed;
 }
 
@@ -154,26 +154,28 @@ html, body {
 
 /* Top Navigation Bar & Segmented Liquid Glass Pill Bars */
 .top-nav-wrap {
+  position: fixed;
+  top: 0; left: 0; right: 0;
   display: flex; justify-content: center;
   padding: 12px 16px 8px;
-  flex-shrink: 0;
-  position: relative;
-  z-index: 20;
+  pointer-events: none;
+  z-index: 30;
 }
+.top-nav-wrap .pill-bar { pointer-events: auto; }
 .pill-bar {
   position: relative;
   display: inline-flex; align-items: center; gap: 2px; padding: 4px;
-  background: rgba(255, 255, 255, 0.34);
-  backdrop-filter: blur(10px) saturate(190%) brightness(1.03);
-  -webkit-backdrop-filter: blur(10px) saturate(190%) brightness(1.03);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.32));
+  backdrop-filter: blur(12px) saturate(195%) brightness(1.04);
+  -webkit-backdrop-filter: blur(12px) saturate(195%) brightness(1.04);
   border: none;
   box-shadow:
-    0 18px 40px -10px rgba(12, 24, 48, 0.22),
-    0 4px 12px -2px rgba(12, 24, 48, 0.09),
-    inset 0 1px 1px rgba(255, 255, 255, 0.85),
-    inset 0 -6px 16px rgba(255, 255, 255, 0.14),
-    inset 0 -1px 2px rgba(12, 24, 48, 0.08),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.38);
+    0 18px 40px -10px rgba(12, 24, 48, 0.24),
+    0 4px 12px -2px rgba(12, 24, 48, 0.10),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -6px 16px rgba(255, 255, 255, 0.16),
+    inset 0 -1.5px 2px rgba(12, 24, 48, 0.10),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.46);
   border-radius: 999px;
   flex-shrink: 0;
 }
@@ -231,7 +233,7 @@ html, body {
   box-shadow: none;
 }
 
-.section-view { display: none; flex: 1; min-height: 0; overflow: hidden; }
+.section-view { display: none; flex: 1; min-height: 0; overflow: hidden; padding-top: 62px; }
 .section-view.active { display: flex; flex-direction: column; }
 
 /* Periodic Table */
