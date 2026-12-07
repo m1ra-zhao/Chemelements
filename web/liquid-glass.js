@@ -206,15 +206,15 @@
     }, { passive: true });
 
     const targets = [
-      ["#mainNav", { scale: -112, chroma: 6, border: 0.08, mapBlur: 11, blur: 3, saturate: 1.65, fallbackBlur: 16 }],
-      ["#ptModeBar", { scale: -86, chroma: 5, border: 0.08, mapBlur: 10, blur: 3, saturate: 1.6, fallbackBlur: 14 }],
-      ["#ptKeyBox", { scale: -86, chroma: 5, border: 0.08, mapBlur: 10, blur: 3, saturate: 1.55, fallbackBlur: 16 }],
-      ["#mbMiniPT", { scale: -92, chroma: 5, border: 0.07, mapBlur: 12, blur: 3, saturate: 1.55, fallbackBlur: 16 }],
-      ["#mbAtomicPanel", { scale: -92, chroma: 5, border: 0.07, mapBlur: 12, blur: 3, saturate: 1.55, fallbackBlur: 16 }],
-      ["#mbModeBar", { scale: -86, chroma: 5, border: 0.08, mapBlur: 10, blur: 3, saturate: 1.6, fallbackBlur: 14 }],
-      ["#mbAtomicModeBar", { scale: -72, chroma: 4, border: 0.08, mapBlur: 8, blur: 3, saturate: 1.5, fallbackBlur: 12 }],
-      ["#mbAtomEditBar", { scale: -96, chroma: 6, border: 0.09, mapBlur: 9, blur: 2, saturate: 1.6, fallbackBlur: 14 }],
-      [".viewport-hint", { scale: -84, chroma: 5, border: 0.09, mapBlur: 8, blur: 2, saturate: 1.55, fallbackBlur: 14 }]
+      ["#mainNav", { scale: -120, chroma: 7, border: 0.14, mapBlur: 8, blur: 1.5, saturate: 1.7, fallbackBlur: 14 }],
+      ["#ptModeBar", { scale: -96, chroma: 6, border: 0.14, mapBlur: 8, blur: 1.5, saturate: 1.65, fallbackBlur: 12 }],
+      ["#ptKeyBox", { scale: -96, chroma: 6, border: 0.10, mapBlur: 10, blur: 1.5, saturate: 1.6, fallbackBlur: 14 }],
+      ["#mbMiniPT", { scale: -92, chroma: 5, border: 0.07, mapBlur: 12, blur: 2, saturate: 1.55, fallbackBlur: 14 }],
+      ["#mbAtomicPanel", { scale: -92, chroma: 5, border: 0.07, mapBlur: 12, blur: 2, saturate: 1.55, fallbackBlur: 14 }],
+      ["#mbModeBar", { scale: -96, chroma: 6, border: 0.14, mapBlur: 8, blur: 1.5, saturate: 1.65, fallbackBlur: 12 }],
+      ["#mbAtomicModeBar", { scale: -80, chroma: 5, border: 0.14, mapBlur: 7, blur: 1.5, saturate: 1.55, fallbackBlur: 10 }],
+      ["#mbAtomEditBar", { scale: -108, chroma: 7, border: 0.15, mapBlur: 8, blur: 1, saturate: 1.65, fallbackBlur: 12 }],
+      [".viewport-hint", { scale: -96, chroma: 6, border: 0.15, mapBlur: 7, blur: 1, saturate: 1.6, fallbackBlur: 12 }]
     ];
     const instances = [];
     targets.forEach(function ([sel, opts]) {
