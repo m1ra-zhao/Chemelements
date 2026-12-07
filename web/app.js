@@ -158,10 +158,10 @@
           const hasEN = el.en !== undefined && el.en !== null;
           if (currentTableMode === "electronegativity") {
             btn.style.background = hasEN
-              ? enColor(el.en, 0.18)
+              ? enColor(el.en, 0.22)
               : "rgba(128, 128, 128, 0.05)";
           } else {
-            btn.style.background = hexToRgba(catCol, 0.11);
+            btn.style.background = hexToRgba(catCol, 0.18);
           }
 
           let top = `<span>${el.z}</span><span></span>`;

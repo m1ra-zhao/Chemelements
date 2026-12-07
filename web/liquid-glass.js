@@ -59,7 +59,8 @@
 
     ctx.globalCompositeOperation = "source-over";
     const inset = border * Math.min(w, h);
-    ctx.filter = "blur(" + mapBlur + "px)";
+    const effectiveBlur = Math.min(mapBlur, Math.max(2, inset * 0.65));
+    ctx.filter = "blur(" + effectiveBlur + "px)";
     ctx.fillStyle = "rgba(128,128,128,0.93)";
     ctx.beginPath();
     ctx.roundRect(inset, inset, w - inset * 2, h - inset * 2,
@@ -157,24 +158,36 @@
     const scales = [o.scale, o.scale + o.chroma, o.scale + 2 * o.chroma];
     const parts = buildFilter(id, scales);
 
+    let lastW = 0;
     function refresh() {
       const w = el.offsetWidth;
       const h = el.offsetHeight;
       if (!w || !h) return;
+      lastW = w;
+      if (w > 800 || h > 800) {
+        const frosted = "blur(" + o.fallbackBlur + "px) saturate(" + o.saturate + ")";
+        el.style.backdropFilter = frosted;
+        el.style.webkitBackdropFilter = frosted;
+        return;
+      }
       const radius = resolveRadius(el, w, h, o.radius);
       parts.feImage.setAttribute("href", makeMap(w, h, radius, o.border, o.mapBlur));
       parts.feImage.setAttribute("width", w);
       parts.feImage.setAttribute("height", h);
+      el.style.backdropFilter =
+        "url(#" + id + ") blur(" + o.blur + "px) saturate(" + o.saturate + ")";
     }
 
     refresh();
-    el.style.backdropFilter =
-      "url(#" + id + ") blur(" + o.blur + "px) saturate(" + o.saturate + ")";
 
     let timer = null;
     const ro = new ResizeObserver(function () {
       clearTimeout(timer);
-      timer = setTimeout(refresh, 120);
+      if (lastW === 0 && el.offsetWidth > 0) {
+        requestAnimationFrame(refresh);
+      } else {
+        timer = setTimeout(refresh, 120);
+      }
     });
     ro.observe(el);
 
@@ -186,17 +199,94 @@
         clearTimeout(timer);
         parts.filter.remove();
         el.style.backdropFilter = "";
+        el.style.webkitBackdropFilter = "";
       },
     };
   }
 
   global.liquidGlass = liquidGlass;
 
-  // Auto-wire Elements UI glass chrome + pointer-reactive sheen
+  // Selector for standalone interactive buttons & glass pills (exclude .nav-tab inside .pill-bar to avoid nested backdrop-filter artifacts)
+  const BUTTON_SELECTOR = [
+    ".glass-btn",
+    ".fc-tab-pill",
+    ".legend-pill",
+    ".mb-edit-chip",
+    ".mb-iso-btn",
+    ".mb-vsepr-btn",
+    ".as-sub-pill",
+    ".mb-sds-link",
+    ".rx-sds-chip"
+  ].join(", ");
+
+  const PANEL_SELECTOR = [
+    ".glass-panel",
+    ".modal-card",
+    ".suggestions-pop",
+    ".mb-props-bar",
+    ".eq-banner",
+    ".pt-key-box",
+    ".as-float-card",
+    ".mb-atom-edit-bar",
+    ".viewport-hint"
+  ].join(", ");
+
+  const instances = new Set();
+
+  function attachGlass(el, opts) {
+    if (!el || el._lgInstance) return;
+    const inst = liquidGlass(el, opts);
+    el._lgInstance = inst;
+    instances.add(inst);
+  }
+
+  function detachTree(node) {
+    if (!node || node.nodeType !== 1) return;
+    if (node._lgInstance) {
+      node._lgInstance.destroy();
+      instances.delete(node._lgInstance);
+      delete node._lgInstance;
+    }
+    if (node.querySelectorAll) {
+      node.querySelectorAll("*").forEach(function (child) {
+        if (child._lgInstance) {
+          child._lgInstance.destroy();
+          instances.delete(child._lgInstance);
+          delete child._lgInstance;
+        }
+      });
+    }
+  }
+
+  function wireAll(root) {
+    if (!root || root.nodeType !== 1) return;
+
+    const btnOpts = { scale: -44, chroma: 2, border: 0.14, mapBlur: 2.5, blur: 2, saturate: 1.05, fallbackBlur: 10 };
+    const panelOpts = { scale: -52, chroma: 2, border: 0.11, mapBlur: 8, blur: 5, saturate: 1.05, fallbackBlur: 10 };
+    const barOpts = { scale: -40, chroma: 2, border: 0.15, mapBlur: 4, blur: 2, saturate: 1.05, fallbackBlur: 10 };
+
+    function processEl(el) {
+      if (!el || el.nodeType !== 1 || el._lgInstance) return;
+      if (el.matches(".pill-bar")) {
+        attachGlass(el, barOpts);
+      } else if (el.matches(BUTTON_SELECTOR)) {
+        attachGlass(el, btnOpts);
+      } else if (el.matches(PANEL_SELECTOR)) {
+        attachGlass(el, panelOpts);
+      }
+    }
+
+    processEl(root);
+    if (root.querySelectorAll) {
+      root.querySelectorAll(".pill-bar, " + BUTTON_SELECTOR + ", " + PANEL_SELECTOR).forEach(processEl);
+    }
+  }
+
+  // Auto-wire Elements UI glass chrome + all buttons + pointer-reactive sheen
   global.addEventListener("DOMContentLoaded", function () {
     document.addEventListener("pointermove", function (e) {
       const target = e.target && e.target.closest
-        ? e.target.closest(".glass-btn, .pill-bar, .fc-calc-card")
+        ? e.target.closest(".pill-bar, " + BUTTON_SELECTOR + ", " + PANEL_SELECTOR)
         : null;
       if (!target) return;
       const rect = target.getBoundingClientRect();
@@ -205,34 +295,24 @@
       target.style.setProperty("--lg-my", (((e.clientY - rect.top) / rect.height) * 100).toFixed(1) + "%");
     }, { passive: true });
 
-    const targets = [
-      ["#mainNav", { scale: -38, chroma: 4, border: 0.16, mapBlur: 5, blur: 0.5, saturate: 1.75, fallbackBlur: 14 }],
-      ["#ptModeBar", { scale: -36, chroma: 4, border: 0.16, mapBlur: 5, blur: 0.5, saturate: 1.7, fallbackBlur: 12 }],
-      ["#ptKeyBox", { scale: -64, chroma: 5, border: 0.12, mapBlur: 8, blur: 0.5, saturate: 1.65, fallbackBlur: 14 }],
-      ["#mbMiniPT", { scale: -88, chroma: 6, border: 0.08, mapBlur: 10, blur: 1, saturate: 1.6, fallbackBlur: 14 }],
-      ["#mbAtomicPanel", { scale: -88, chroma: 6, border: 0.08, mapBlur: 10, blur: 1, saturate: 1.6, fallbackBlur: 14 }],
-      ["#mbModeBar", { scale: -36, chroma: 4, border: 0.16, mapBlur: 5, blur: 0.5, saturate: 1.7, fallbackBlur: 12 }],
-      ["#mbAtomicModeBar", { scale: -30, chroma: 3, border: 0.16, mapBlur: 4, blur: 0.5, saturate: 1.6, fallbackBlur: 10 }],
-      ["#mbAtomEditBar", { scale: -36, chroma: 4, border: 0.16, mapBlur: 5, blur: 0.5, saturate: 1.7, fallbackBlur: 12 }],
-      [".viewport-hint", { scale: -32, chroma: 4, border: 0.16, mapBlur: 4, blur: 0.5, saturate: 1.65, fallbackBlur: 12 }]
-    ];
-    const instances = [];
-    targets.forEach(function ([sel, opts]) {
-      const el = document.querySelector(sel);
-      if (el) instances.push(liquidGlass(el, opts));
-    });
-    document.querySelectorAll(".glass-panel").forEach(function (panel) {
-      if (panel.id === "mbMiniPT" || panel.id === "mbAtomicPanel") return;
-      if (panel.offsetWidth <= 800 && panel.offsetHeight <= 800) {
-        instances.push(liquidGlass(panel, { scale: -86, chroma: 5, border: 0.07, mapBlur: 11, blur: 1.5, saturate: 1.65, fallbackBlur: 16 }));
+    wireAll(document.body);
+
+    // Watch for dynamically created buttons/pills/cards (IB tabs, edit bars, etc.)
+    const mo = new MutationObserver(function (mutations) {
+      for (let i = 0; i < mutations.length; i++) {
+        const m = mutations[i];
+        m.removedNodes.forEach(detachTree);
+        m.addedNodes.forEach(wireAll);
       }
     });
-    document.querySelectorAll("#mainNav .nav-tab").forEach(function (tab) {
-      tab.addEventListener("click", function () {
+    mo.observe(document.body, { childList: true, subtree: true });
+
+    document.addEventListener("click", function (e) {
+      if (e.target && e.target.closest && e.target.closest("#mainNav .nav-tab")) {
         requestAnimationFrame(function () {
           instances.forEach(function (g) { g.refresh(); });
         });
-      });
+      }
     });
   });
 })(window);
