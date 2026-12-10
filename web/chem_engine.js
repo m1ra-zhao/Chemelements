@@ -1225,6 +1225,13 @@
         }
       }
 
+      const iupacNorm = normalizeIUPACInput(trimmed);
+      if (HYDRATE_TRIVIAL[iupacNorm]) {
+        const [baseQ, nW, title] = HYDRATE_TRIVIAL[iupacNorm];
+        const baseSp = resolve(baseQ);
+        if (baseSp) return buildHydrateSpecies(baseSp, nW, title);
+      }
+
       const normAlias = normSub(trimmed).toLowerCase().replace(/\s+/g, "").replace(/–/g, "-");
       const exact = speciesList.find(s =>
         (s.aliases && s.aliases.some(a => normSub(a).toLowerCase().replace(/\s+/g, "").replace(/–/g, "-") === normAlias)) ||
@@ -1268,15 +1275,24 @@
       { key: "Li", formula: "Li", name: "Lithium", charge: 1, counts: { 3: 1 } },
       { key: "Na", formula: "Na", name: "Sodium", charge: 1, counts: { 11: 1 } },
       { key: "K", formula: "K", name: "Potassium", charge: 1, counts: { 19: 1 } },
+      { key: "Rb", formula: "Rb", name: "Rubidium", charge: 1, counts: { 37: 1 } },
+      { key: "Cs", formula: "Cs", name: "Cesium", charge: 1, counts: { 55: 1 } },
       { key: "Ag", formula: "Ag", name: "Silver", charge: 1, counts: { 47: 1 } },
+      { key: "Be", formula: "Be", name: "Beryllium", charge: 2, counts: { 4: 1 } },
       { key: "Mg", formula: "Mg", name: "Magnesium", charge: 2, counts: { 12: 1 } },
       { key: "Ca", formula: "Ca", name: "Calcium", charge: 2, counts: { 20: 1 } },
+      { key: "Sr", formula: "Sr", name: "Strontium", charge: 2, counts: { 38: 1 } },
       { key: "Ba", formula: "Ba", name: "Barium", charge: 2, counts: { 56: 1 } },
+      { key: "Mn", formula: "Mn", name: "Manganese(II)", charge: 2, counts: { 25: 1 } },
       { key: "Zn", formula: "Zn", name: "Zinc", charge: 2, counts: { 30: 1 } },
+      { key: "Co", formula: "Co", name: "Cobalt(II)", charge: 2, counts: { 27: 1 } },
+      { key: "Ni", formula: "Ni", name: "Nickel(II)", charge: 2, counts: { 28: 1 } },
+      { key: "Sn", formula: "Sn", name: "Tin(II)", charge: 2, counts: { 50: 1 } },
       { key: "Cu", formula: "Cu", name: "Copper(II)", charge: 2, counts: { 29: 1 } },
       { key: "Pb", formula: "Pb", name: "Lead(II)", charge: 2, counts: { 82: 1 } },
       { key: "Fe", formula: "Fe", name: "Iron", charge: 2, counts: { 26: 1 } },
-      { key: "Al", formula: "Al", name: "Aluminum", charge: 3, counts: { 13: 1 } }
+      { key: "Al", formula: "Al", name: "Aluminum", charge: 3, counts: { 13: 1 } },
+      { key: "Cr", formula: "Cr", name: "Chromium(III)", charge: 3, counts: { 24: 1 } }
     ];
     const ANIONS = [
       { key: "CH3COO", formula: "CH₃COO", name: "Acetate", charge: 1, counts: { 6: 2, 1: 3, 8: 2 } },
@@ -1315,12 +1331,13 @@
     }
 
     function isInsoluble(catKey, anKey) {
-      if (anKey === "OH" && !["Na", "K", "Li", "Ba", "Ca", "NH4", "H"].includes(catKey)) return true;
-      if (anKey === "CO3" && !["Na", "K", "Li", "NH4", "H"].includes(catKey)) return true;
-      if (anKey === "PO4" && !["Na", "K", "Li", "NH4", "H"].includes(catKey)) return true;
-      if (anKey === "S" && !["Na", "K", "Li", "NH4", "Ca", "Ba", "Mg", "H"].includes(catKey)) return true;
-      if (["Cl", "Br", "I"].includes(anKey) && ["Ag", "Pb"].includes(catKey)) return true;
-      if (anKey === "SO4" && ["Ba", "Pb", "Ca", "Ag"].includes(catKey)) return true;
+      const ALK = ["Li", "Na", "K", "Rb", "Cs", "Fr", "NH4", "H"];
+      if (anKey === "OH" && ![...ALK, "Ba", "Sr", "Ca", "Ra"].includes(catKey)) return true;
+      if (anKey === "CO3" && !ALK.includes(catKey)) return true;
+      if (anKey === "PO4" && !ALK.includes(catKey)) return true;
+      if (anKey === "S" && ![...ALK, "Ca", "Sr", "Ba", "Mg"].includes(catKey)) return true;
+      if (["Cl", "Br", "I"].includes(anKey) && ["Ag", "Pb", "Hg"].includes(catKey)) return true;
+      if (anKey === "SO4" && ["Ba", "Sr", "Ra", "Pb", "Ca", "Ag"].includes(catKey)) return true;
       return false;
     }
 
@@ -1343,20 +1360,34 @@
     }
 
     const METAL_RANK = {
+      87: [{ key: "Fr", formula: "Fr", name: "Francium", charge: 1, counts: { 87: 1 } }, 14],
+      55: [{ key: "Cs", formula: "Cs", name: "Cesium", charge: 1, counts: { 55: 1 } }, 13],
+      37: [{ key: "Rb", formula: "Rb", name: "Rubidium", charge: 1, counts: { 37: 1 } }, 12],
       19: [{ key: "K", formula: "K", name: "Potassium", charge: 1, counts: { 19: 1 } }, 11],
       11: [{ key: "Na", formula: "Na", name: "Sodium", charge: 1, counts: { 11: 1 } }, 10],
       3:  [{ key: "Li", formula: "Li", name: "Lithium", charge: 1, counts: { 3: 1 } }, 9],
-      20: [{ key: "Ca", formula: "Ca", name: "Calcium", charge: 2, counts: { 20: 1 } }, 8],
+      88: [{ key: "Ra", formula: "Ra", name: "Radium", charge: 2, counts: { 88: 1 } }, 8.5],
       56: [{ key: "Ba", formula: "Ba", name: "Barium", charge: 2, counts: { 56: 1 } }, 8],
+      38: [{ key: "Sr", formula: "Sr", name: "Strontium", charge: 2, counts: { 38: 1 } }, 8],
+      20: [{ key: "Ca", formula: "Ca", name: "Calcium", charge: 2, counts: { 20: 1 } }, 8],
       12: [{ key: "Mg", formula: "Mg", name: "Magnesium", charge: 2, counts: { 12: 1 } }, 7],
+      4:  [{ key: "Be", formula: "Be", name: "Beryllium", charge: 2, counts: { 4: 1 } }, 6.5],
       13: [{ key: "Al", formula: "Al", name: "Aluminum", charge: 3, counts: { 13: 1 } }, 6],
+      25: [{ key: "Mn", formula: "Mn", name: "Manganese(II)", charge: 2, counts: { 25: 1 } }, 5.5],
       30: [{ key: "Zn", formula: "Zn", name: "Zinc", charge: 2, counts: { 30: 1 } }, 5],
+      24: [{ key: "Cr", formula: "Cr", name: "Chromium(III)", charge: 3, counts: { 24: 1 } }, 4.5],
       26: [{ key: "Fe", formula: "Fe", name: "Iron(II)", charge: 2, counts: { 26: 1 } }, 4],
+      27: [{ key: "Co", formula: "Co", name: "Cobalt(II)", charge: 2, counts: { 27: 1 } }, 3.6],
+      28: [{ key: "Ni", formula: "Ni", name: "Nickel(II)", charge: 2, counts: { 28: 1 } }, 3.4],
+      50: [{ key: "Sn", formula: "Sn", name: "Tin(II)", charge: 2, counts: { 50: 1 } }, 3.2],
       82: [{ key: "Pb", formula: "Pb", name: "Lead(II)", charge: 2, counts: { 82: 1 } }, 3],
       29: [{ key: "Cu", formula: "Cu", name: "Copper(II)", charge: 2, counts: { 29: 1 } }, 1],
-      47: [{ key: "Ag", formula: "Ag", name: "Silver", charge: 1, counts: { 47: 1 } }, 0]
+      80: [{ key: "Hg", formula: "Hg", name: "Mercury(II)", charge: 2, counts: { 80: 1 } }, 0.5],
+      47: [{ key: "Ag", formula: "Ag", name: "Silver", charge: 1, counts: { 47: 1 } }, 0],
+      78: [{ key: "Pt", formula: "Pt", name: "Platinum(II)", charge: 2, counts: { 78: 1 } }, -1],
+      79: [{ key: "Au", formula: "Au", name: "Gold(III)", charge: 3, counts: { 79: 1 } }, -2]
     };
-    const RANK_BY_KEY = { K: 11, Na: 10, Li: 9, Ca: 8, Ba: 8, Mg: 7, Al: 6, Zn: 5, Fe: 4, Pb: 3, H: 2, Cu: 1, Ag: 0 };
+    const RANK_BY_KEY = { Fr: 14, Cs: 13, Rb: 12, K: 11, Na: 10, Li: 9, Ra: 8.5, Ba: 8, Sr: 8, Ca: 8, Mg: 7, Be: 6.5, Al: 6, Mn: 5.5, Zn: 5, Cr: 4.5, Fe: 4, Co: 3.6, Ni: 3.4, Sn: 3.2, Pb: 3, H: 2, Cu: 1, Hg: 0.5, Ag: 0, Pt: -1, Au: -2 };
 
     function singleElementSpecies(z) {
       const counts = { [z]: 1 };
@@ -2622,9 +2653,13 @@
       let flameColor = null;
       if (isComb || hasAlkW) {
         if (reactants.some(r => r.id === "Mg") || typeL.includes("thermite")) flameColor = "#ffffff";
+        else if (reactants.some(r => r.id === "Cs")) flameColor = "#9d7aff";
+        else if (reactants.some(r => r.id === "Rb")) flameColor = "#d946ef";
         else if (reactants.some(r => r.id === "K")) flameColor = "#c77af5";
         else if (reactants.some(r => r.id === "Na")) flameColor = "#ffc729";
-        else if (reactants.some(r => r.id === "Cu")) flameColor = "#38d973";
+        else if (reactants.some(r => r.id === "Li" || r.id === "Sr")) flameColor = "#ef4444";
+        else if (reactants.some(r => r.id === "Ca")) flameColor = "#f97316";
+        else if (reactants.some(r => r.id === "Cu" || r.id === "Ba")) flameColor = "#38d973";
         else flameColor = "#ff8524";
       }
 
