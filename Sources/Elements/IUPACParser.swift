@@ -6,6 +6,7 @@ enum IUPACParser {
         let trimmed = normalizeInput(raw)
         guard !trimmed.isEmpty, trimmed.contains(where: { $0.isLetter }) else { return nil }
 
+        if let hydrate = ChemicalSpeciesCatalog.parseHydrateName(trimmed, originalRaw: raw) { return hydrate }
         if let element = parsePureElement(trimmed) { return element }
         if let acid = parseInorganicAcid(trimmed) { return acid }
         if let inorg = parseInorganicSaltOrBinary(trimmed) { return inorg }
@@ -427,7 +428,12 @@ enum IUPACParser {
         ]
         if let (formula, counts) = polyAromatics[s] {
             let title = raw.trimmingCharacters(in: .whitespacesAndNewlines).capitalized
-            let molBuilder: (([Int]) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)]))? = Self.buildMolecularGraph(s) != nil ? { _ in Self.buildMolecularGraph(s)! } : nil
+            let molBuilder: (@MainActor ([Int]) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)]))?
+            if let g = Self.buildMolecularGraph(s) {
+                molBuilder = { _ in g }
+            } else {
+                molBuilder = nil
+            }
             return ChemicalSpecies(id: "iupac_\(formula)", formula: formula, name: title, chineseName: title, aliases: [s], elementCounts: counts, customBonds: molBuilder)
         }
 
@@ -758,7 +764,12 @@ enum IUPACParser {
         ]
         if let (formula, counts) = trivialAliphatics[s] {
             let title = raw.trimmingCharacters(in: .whitespacesAndNewlines).capitalized
-            let aaBuilder: (([Int]) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)]))? = Self.buildAminoAcidGraph(s) != nil ? { _ in Self.buildAminoAcidGraph(s)! } : (Self.buildMolecularGraph(s) != nil ? { _ in Self.buildMolecularGraph(s)! } : nil)
+            let aaBuilder: (@MainActor ([Int]) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)]))?
+            if let g = Self.buildAminoAcidGraph(s) ?? Self.buildMolecularGraph(s) {
+                aaBuilder = { _ in g }
+            } else {
+                aaBuilder = nil
+            }
             return ChemicalSpecies(id: "iupac_\(formula)", formula: formula, name: title, chineseName: title, aliases: [s], elementCounts: counts, customBonds: aaBuilder)
         }
 
@@ -955,8 +966,11 @@ enum IUPACParser {
             && (funcN == 0 || isAmine)
             && funcCl == 0 && funcBr == 0
 
-        let customBuilder: (([Int]) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)]))? = canBuildExactGraph ? { _ in
-            buildAliphaticGraph(
+        let mgBuilder: (@MainActor ([Int]) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)]))?
+        if let g = Self.buildMolecularGraph(raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)) {
+            mgBuilder = { _ in g }
+        } else if canBuildExactGraph {
+            let g = buildAliphaticGraph(
                 baseC: baseC,
                 dblBonds: dblBonds,
                 trpBonds: trpBonds,
@@ -970,9 +984,10 @@ enum IUPACParser {
                 isKetone: isKetone,
                 isAmine: isAmine
             )
-        } : nil
-
-        let mgBuilder: (([Int]) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)]))? = Self.buildMolecularGraph(raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)) != nil ? { _ in Self.buildMolecularGraph(raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines))! } : customBuilder
+            mgBuilder = { _ in g }
+        } else {
+            mgBuilder = nil
+        }
         return ChemicalSpecies(
             id: "iupac_\(pretty)_\(s)",
             formula: pretty,

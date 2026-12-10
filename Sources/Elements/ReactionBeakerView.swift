@@ -138,9 +138,17 @@ struct ReactionPhenomenon {
                 flameColor = Color.white
             } else if reactants.contains(where: { $0.id == "K" }) {
                 flameColor = Color(red: 0.78, green: 0.48, blue: 0.96)
+            } else if reactants.contains(where: { $0.id == "Cs" }) {
+                flameColor = Color(red: 0.62, green: 0.48, blue: 1.0)
+            } else if reactants.contains(where: { $0.id == "Rb" }) {
+                flameColor = Color(red: 0.85, green: 0.27, blue: 0.94)
+            } else if reactants.contains(where: { $0.id == "Li" || $0.id == "Sr" }) {
+                flameColor = Color(red: 0.94, green: 0.27, blue: 0.27)
+            } else if reactants.contains(where: { $0.id == "Ca" }) {
+                flameColor = Color(red: 0.98, green: 0.45, blue: 0.09)
             } else if reactants.contains(where: { $0.id == "Na" }) {
                 flameColor = Color(red: 1.0, green: 0.78, blue: 0.16)
-            } else if reactants.contains(where: { $0.id == "Cu" }) {
+            } else if reactants.contains(where: { $0.id == "Cu" || $0.id == "Ba" }) {
                 flameColor = Color(red: 0.22, green: 0.85, blue: 0.45)
             } else {
                 flameColor = Color(red: 1.0, green: 0.52, blue: 0.14)

@@ -22,12 +22,14 @@ struct MoleculeAtom: Identifiable, Hashable {
 }
 
 enum BondOrder: Int, CaseIterable, Hashable {
+    case coordination = 0
     case single = 1
     case double = 2
     case triple = 3
 
     var next: BondOrder? {
         switch self {
+        case .coordination: return nil
         case .single: return .double
         case .double: return .triple
         case .triple: return nil
@@ -36,6 +38,7 @@ enum BondOrder: Int, CaseIterable, Hashable {
 
     var label: String {
         switch self {
+        case .coordination: return "Coordination"
         case .single: return "Single"
         case .double: return "Double"
         case .triple: return "Triple"
@@ -800,6 +803,9 @@ final class MoleculeBuilderStore: ObservableObject {
         func bondLength(_ a: Int, _ b: Int, _ order: BondOrder) -> Double {
             let rA = Double(atoms[a].element?.visualAtomRadius ?? 22)
             let rB = Double(atoms[b].element?.visualAtomRadius ?? 18)
+            if order == .coordination {
+                return max(115.0, (rA + rB) * 1.65 + 48.0)
+            }
             let scale = order == .double ? 0.90 : (order == .triple ? 0.84 : 1.0)
             return max(84.0, ((rA + rB) * 1.45 + 34.0) * scale)
         }

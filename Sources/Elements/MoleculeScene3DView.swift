@@ -448,11 +448,34 @@ struct MoleculeScene3DView: NSViewRepresentable {
 
         let offsets: [CGFloat] = {
             switch bond.order {
+            case .coordination: return [0]
             case .single: return [0]
             case .double: return [-0.09, 0.09]
             case .triple: return [-0.125, 0, 0.125]
             }
         }()
+
+        if bond.order == .coordination {
+            let count = 6
+            let segH = CGFloat(length) / 11.0
+            let dashMat = SCNMaterial()
+            dashMat.lightingModel = .physicallyBased
+            dashMat.diffuse.contents = NSColor(red: 0.25, green: 0.55, blue: 0.78, alpha: dimmed ? 0.28 : 0.72)
+            dashMat.roughness.contents = 0.32
+            dashMat.metalness.contents = 0.15
+            let step = (CGFloat(length) - segH) / CGFloat(count - 1)
+            for i in 0..<count {
+                let cyl = SCNCylinder(radius: 0.045, height: segH)
+                cyl.radialSegmentCount = 14
+                cyl.materials = [dashMat]
+                let cylNode = SCNNode(geometry: cyl)
+                cylNode.name = "bond:\(bond.id.uuidString)"
+                let y = -CGFloat(length) * 0.5 + segH * 0.5 + CGFloat(i) * step
+                cylNode.position = SCNVector3(0, y, 0)
+                container.addChildNode(cylNode)
+            }
+            return container
+        }
 
         let cylRadius: CGFloat = bond.order == .single ? 0.085 : 0.055
         let mat = SCNMaterial()
@@ -614,7 +637,7 @@ struct MoleculeScene3DView: NSViewRepresentable {
         let length = sqrt(vx * vx + vy * vy + vz * vz)
         guard length > 0.001 else { return SCNNode() }
 
-        let capsule = SCNCapsule(capRadius: order == .single ? 0.34 : (order == .double ? 0.44 : 0.52), height: CGFloat(length) + 0.6)
+        let capsule = SCNCapsule(capRadius: order == .coordination ? 0.22 : (order == .single ? 0.34 : (order == .double ? 0.44 : 0.52)), height: CGFloat(length) + 0.6)
         let mat = SCNMaterial()
         mat.diffuse.contents = NSColor.systemCyan.withAlphaComponent(0.14)
         mat.writesToDepthBuffer = false

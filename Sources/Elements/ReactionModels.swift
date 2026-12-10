@@ -9,7 +9,7 @@ struct ChemicalSpecies: Identifiable, Hashable {
     let chineseName: String
     let aliases: [String]
     let elementCounts: [Int: Int]
-    let customBonds: (([Int]) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)]))?
+    let customBonds: (@MainActor ([Int]) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)]))?
 
     init(
         id: String,
@@ -18,7 +18,7 @@ struct ChemicalSpecies: Identifiable, Hashable {
         chineseName: String,
         aliases: [String],
         elementCounts: [Int: Int],
-        customBonds: (([Int]) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)]))? = nil
+        customBonds: (@MainActor ([Int]) -> (atoms: [Int], bonds: [(Int, Int, BondOrder)]))? = nil
     ) {
         self.id = id
         self.formula = formula
@@ -792,6 +792,129 @@ enum ChemicalSpeciesCatalog {
         ChemicalSpecies(id: "MnO2", formula: "MnO₂", name: "Manganese(IV) Dioxide", chineseName: "Manganese dioxide", aliases: ["mno2", "manganese dioxide", "manganese(iv) oxide"], elementCounts: [25: 1, 8: 2])
     ]
 
+    private static let hydratePrefixMap: [String: Int] = [
+        "": 1, "mono": 1, "di": 2, "tri": 3, "tetra": 4, "penta": 5,
+        "hexa": 6, "hepta": 7, "octa": 8, "nona": 9, "deca": 10,
+        "undeca": 11, "dodeca": 12, "octadeca": 18
+    ]
+
+    private static let hydrateNumToWord: [Int: String] = [
+        1: "Monohydrate", 2: "Dihydrate", 3: "Trihydrate", 4: "Tetrahydrate",
+        5: "Pentahydrate", 6: "Hexahydrate", 7: "Heptahydrate", 8: "Octahydrate",
+        9: "Nonahydrate", 10: "Decahydrate", 11: "Undecahydrate", 12: "Dodecahydrate",
+        18: "Octadecahydrate"
+    ]
+
+    private static let hydrateTrivial: [String: (formula: String, waters: Int, title: String)] = [
+        "blue vitriol": ("CuSO4", 5, "Copper(II) Sulfate Pentahydrate"),
+        "bluestone": ("CuSO4", 5, "Copper(II) Sulfate Pentahydrate"),
+        "gypsum": ("CaSO4", 2, "Calcium Sulfate Dihydrate"),
+        "epsom salt": ("MgSO4", 7, "Magnesium Sulfate Heptahydrate"),
+        "epsom": ("MgSO4", 7, "Magnesium Sulfate Heptahydrate"),
+        "washing soda": ("Na2CO3", 10, "Sodium Carbonate Decahydrate"),
+        "sal soda": ("Na2CO3", 10, "Sodium Carbonate Decahydrate"),
+        "green vitriol": ("FeSO4", 7, "Iron(II) Sulfate Heptahydrate"),
+        "copperas": ("FeSO4", 7, "Iron(II) Sulfate Heptahydrate"),
+        "white vitriol": ("ZnSO4", 7, "Zinc Sulfate Heptahydrate"),
+        "glauber's salt": ("Na2SO4", 10, "Sodium Sulfate Decahydrate"),
+        "glaubers salt": ("Na2SO4", 10, "Sodium Sulfate Decahydrate"),
+        "borax": ("Na2B4O7", 10, "Sodium Tetraborate Decahydrate"),
+        "alum": ("KAl(SO4)2", 12, "Potassium Aluminum Sulfate Dodecahydrate"),
+        "potash alum": ("KAl(SO4)2", 12, "Potassium Aluminum Sulfate Dodecahydrate")
+    ]
+
+    static let commonHydrates: [(query: String, title: String)] = [
+        ("CuSO4·5H2O", "Copper(II) Sulfate Pentahydrate"),
+        ("CaSO4·2H2O", "Calcium Sulfate Dihydrate"),
+        ("MgSO4·7H2O", "Magnesium Sulfate Heptahydrate"),
+        ("Na2CO3·10H2O", "Sodium Carbonate Decahydrate"),
+        ("CoCl2·6H2O", "Cobalt(II) Chloride Hexahydrate"),
+        ("FeSO4·7H2O", "Iron(II) Sulfate Heptahydrate"),
+        ("BaCl2·2H2O", "Barium Chloride Dihydrate"),
+        ("CaCl2·6H2O", "Calcium Chloride Hexahydrate"),
+        ("Na2SO4·10H2O", "Sodium Sulfate Decahydrate"),
+        ("Na2B4O7·10H2O", "Sodium Tetraborate Decahydrate"),
+        ("KAl(SO4)2·12H2O", "Potassium Aluminum Sulfate Dodecahydrate"),
+        ("H2C2O4·2H2O", "Oxalic Acid Dihydrate")
+    ]
+
+    static func parseHydrateName(_ raw: String, originalRaw: String? = nil) -> ChemicalSpecies? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let lower = trimmed.lowercased()
+        if let trivial = hydrateTrivial[lower], let base = resolve(trivial.formula) {
+            return buildHydrateSpecies(base: base, waterCount: trivial.waters, customTitle: trivial.title)
+        }
+        let pattern = #"^(.+?)\s+(mono|di|tri|tetra|penta|hexa|hepta|octa|nona|deca|undeca|dodeca|octadeca)?hydrate$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+              let match = regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
+              let baseRange = Range(match.range(at: 1), in: trimmed) else {
+            return nil
+        }
+        let baseStr = String(trimmed[baseRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !baseStr.isEmpty, !baseStr.lowercased().contains("hydrate") else { return nil }
+        var prefix = ""
+        if let prefixRange = Range(match.range(at: 2), in: trimmed) {
+            prefix = String(trimmed[prefixRange]).lowercased()
+        }
+        guard let waters = hydratePrefixMap[prefix], let base = resolve(baseStr) else { return nil }
+        return buildHydrateSpecies(base: base, waterCount: waters, customTitle: originalRaw ?? trimmed)
+    }
+
+    static func buildHydrateSpecies(base: ChemicalSpecies, waterCount n: Int, customTitle: String? = nil) -> ChemicalSpecies {
+        let waterPrefix = n > 1 ? "\(n)" : ""
+        let formula = "\(base.formula)·\(waterPrefix)H₂O"
+        let suffixWord = hydrateNumToWord[n] ?? "\(n)-Hydrate"
+        let title = customTitle ?? "\(base.name) \(suffixWord)"
+        var counts = base.elementCounts
+        counts[1, default: 0] += 2 * n
+        counts[8, default: 0] += n
+        return ChemicalSpecies(
+            id: "hydrate_\(base.id)_\(n)",
+            formula: formula,
+            name: title,
+            chineseName: title,
+            aliases: [formula.lowercased(), title.lowercased()],
+            elementCounts: counts,
+            customBonds: { _ in
+                var atoms: [Int]
+                var bonds: [(Int, Int, BondOrder)]
+                if let cb = base.customBonds {
+                    let built = cb([])
+                    atoms = built.atoms
+                    bonds = built.bonds
+                } else {
+                    let store = base.makeBuilderStore(displayMode: .ballAndStick, isAutoRotating: false)
+                    atoms = store.atoms.map { $0.atomicNumber }
+                    let indexByID = Dictionary(uniqueKeysWithValues: store.atoms.enumerated().map { ($1.id, $0) })
+                    bonds = store.bonds.compactMap { b in
+                        guard let u = indexByID[b.fromAtomID], let v = indexByID[b.toAtomID] else { return nil }
+                        return (u, v, b.order)
+                    }
+                }
+                let nonMetalOrLigand: Set<Int> = [1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 33, 34, 35, 52, 53]
+                var anchors = atoms.indices.filter { !nonMetalOrLigand.contains(atoms[$0]) }
+                if anchors.isEmpty {
+                    anchors = atoms.indices.filter { atoms[$0] == 8 || atoms[$0] == 7 }
+                }
+                if anchors.isEmpty {
+                    anchors = Array(atoms.indices)
+                }
+                for i in 0..<n {
+                    let oIdx = atoms.count; atoms.append(8)
+                    let h1Idx = atoms.count; atoms.append(1)
+                    let h2Idx = atoms.count; atoms.append(1)
+                    bonds.append((oIdx, h1Idx, .single))
+                    bonds.append((oIdx, h2Idx, .single))
+                    if !anchors.isEmpty {
+                        bonds.append((anchors[i % anchors.count], oIdx, .coordination))
+                    }
+                }
+                return (atoms, bonds)
+            }
+        )
+    }
+
     /// Resolves any IUPAC name, common name, formula, or structural formula into a ChemicalSpecies
     static func resolve(_ rawInput: String) -> ChemicalSpecies? {
         let trimmed = rawInput.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -818,6 +941,10 @@ enum ChemicalSpeciesCatalog {
             )
         }
 
+        if let trivial = hydrateTrivial[trimmed.lowercased()], let base = resolve(trivial.formula) {
+            return buildHydrateSpecies(base: base, waterCount: trivial.waters, customTitle: trivial.title)
+        }
+
         let normalizedAlias = normalizeForAlias(trimmed)
         if let exact = combined.first(where: { species in
             species.aliases.contains(where: { normalizeForAlias($0) == normalizedAlias }) ||
@@ -825,6 +952,25 @@ enum ChemicalSpeciesCatalog {
             species.name.lowercased() == trimmed.lowercased()
         }) {
             return exact
+        }
+
+        // Hydrate formula notation (e.g. CuSO4·5H2O, Na2CO3.10H2O)
+        let subMap: [Character: Character] = [
+            "₀": "0", "₁": "1", "₂": "2", "₃": "3", "₄": "4",
+            "₅": "5", "₆": "6", "₇": "7", "₈": "8", "₉": "9"
+        ]
+        let hydNorm = String(trimmed.map { subMap[$0] ?? $0 }).replacingOccurrences(of: " ", with: "")
+        if let hydRegex = try? NSRegularExpression(pattern: #"^(.+?)[·.](\d*)H2O$"#, options: [.caseInsensitive]),
+           let m = hydRegex.firstMatch(in: hydNorm, range: NSRange(hydNorm.startIndex..., in: hydNorm)),
+           let baseRange = Range(m.range(at: 1), in: hydNorm) {
+            let basePart = String(hydNorm[baseRange])
+            var n = 1
+            if let numRange = Range(m.range(at: 2), in: hydNorm), !hydNorm[numRange].isEmpty {
+                n = Int(hydNorm[numRange]) ?? 1
+            }
+            if n >= 1, let base = resolve(basePart) {
+                return buildHydrateSpecies(base: base, waterCount: n)
+            }
         }
 
         // Systematic Organic & Inorganic IUPAC name parser
@@ -871,9 +1017,16 @@ enum ChemicalSpeciesCatalog {
             species.name.lowercased().contains(lower) ||
             species.aliases.contains(where: { $0.contains(norm) })
         }
-        if let iupac = resolveSystematicIUPAC(trimmed),
-           !matches.contains(where: { $0.elementCounts == iupac.elementCounts }) {
-            matches.insert(iupac, at: 0)
+        for h in commonHydrates {
+            if (h.query.lowercased().contains(lower) || h.title.lowercased().contains(lower) || "hydrate".contains(lower)),
+               let sp = resolve(h.query),
+               !matches.contains(where: { $0.id == sp.id }) {
+                matches.append(sp)
+            }
+        }
+        if let resolved = resolve(trimmed),
+           !matches.contains(where: { $0.elementCounts == resolved.elementCounts }) {
+            matches.insert(resolved, at: 0)
         }
         return Array(matches.prefix(8))
     }
@@ -2865,14 +3018,23 @@ enum ReactionEngine {
             IonPart(key: "Li", formula: "Li", name: "Lithium", charge: 1, elementCounts: [3: 1]),
             IonPart(key: "Na", formula: "Na", name: "Sodium", charge: 1, elementCounts: [11: 1]),
             IonPart(key: "K", formula: "K", name: "Potassium", charge: 1, elementCounts: [19: 1]),
+            IonPart(key: "Rb", formula: "Rb", name: "Rubidium", charge: 1, elementCounts: [37: 1]),
+            IonPart(key: "Cs", formula: "Cs", name: "Cesium", charge: 1, elementCounts: [55: 1]),
             IonPart(key: "Ag", formula: "Ag", name: "Silver", charge: 1, elementCounts: [47: 1]),
+            IonPart(key: "Be", formula: "Be", name: "Beryllium", charge: 2, elementCounts: [4: 1]),
             IonPart(key: "Mg", formula: "Mg", name: "Magnesium", charge: 2, elementCounts: [12: 1]),
             IonPart(key: "Ca", formula: "Ca", name: "Calcium", charge: 2, elementCounts: [20: 1]),
+            IonPart(key: "Sr", formula: "Sr", name: "Strontium", charge: 2, elementCounts: [38: 1]),
             IonPart(key: "Ba", formula: "Ba", name: "Barium", charge: 2, elementCounts: [56: 1]),
+            IonPart(key: "Mn", formula: "Mn", name: "Manganese(II)", charge: 2, elementCounts: [25: 1]),
             IonPart(key: "Zn", formula: "Zn", name: "Zinc", charge: 2, elementCounts: [30: 1]),
+            IonPart(key: "Co", formula: "Co", name: "Cobalt(II)", charge: 2, elementCounts: [27: 1]),
+            IonPart(key: "Ni", formula: "Ni", name: "Nickel(II)", charge: 2, elementCounts: [28: 1]),
+            IonPart(key: "Sn", formula: "Sn", name: "Tin(II)", charge: 2, elementCounts: [50: 1]),
             IonPart(key: "Cu", formula: "Cu", name: "Copper(II)", charge: 2, elementCounts: [29: 1]),
             IonPart(key: "Pb", formula: "Pb", name: "Lead(II)", charge: 2, elementCounts: [82: 1]),
             IonPart(key: "Fe", formula: "Fe", name: "Iron", charge: 2, elementCounts: [26: 1]),
+            IonPart(key: "Cr", formula: "Cr", name: "Chromium(III)", charge: 3, elementCounts: [24: 1]),
             IonPart(key: "Al", formula: "Al", name: "Aluminum", charge: 3, elementCounts: [13: 1])
         ]
         let anions: [IonPart] = [
@@ -3014,12 +3176,13 @@ enum ReactionEngine {
     }
 
     private static func isInsolubleSalt(catKey: String, anKey: String) -> Bool {
-        if anKey == "OH" && !["Na", "K", "Li", "Ba", "Ca", "NH4", "H"].contains(catKey) { return true }
-        if anKey == "CO3" && !["Na", "K", "Li", "NH4", "H"].contains(catKey) { return true }
-        if anKey == "PO4" && !["Na", "K", "Li", "NH4", "H"].contains(catKey) { return true }
-        if anKey == "S" && !["Na", "K", "Li", "NH4", "Ca", "Ba", "Mg", "H"].contains(catKey) { return true }
-        if ["Cl", "Br", "I"].contains(anKey) && ["Ag", "Pb"].contains(catKey) { return true }
-        if anKey == "SO4" && ["Ba", "Pb", "Ca", "Ag"].contains(catKey) { return true }
+        let alk = ["Li", "Na", "K", "Rb", "Cs", "Fr", "NH4", "H"]
+        if anKey == "OH" && !(alk + ["Ba", "Sr", "Ca", "Ra"]).contains(catKey) { return true }
+        if anKey == "CO3" && !alk.contains(catKey) { return true }
+        if anKey == "PO4" && !alk.contains(catKey) { return true }
+        if anKey == "S" && !(alk + ["Ca", "Sr", "Ba", "Mg"]).contains(catKey) { return true }
+        if ["Cl", "Br", "I"].contains(anKey) && ["Ag", "Pb", "Hg"].contains(catKey) { return true }
+        if anKey == "SO4" && ["Ba", "Sr", "Ra", "Pb", "Ca", "Ag"].contains(catKey) { return true }
         return false
     }
 
@@ -3097,35 +3260,62 @@ enum ReactionEngine {
 
     // MARK: - General Single-Displacement & Redox Solvers
 
-    private static let metalActivityRank: [Int: (ion: IonPart, rank: Int)] = [
+    private static let metalActivityRank: [Int: (ion: IonPart, rank: Double)] = [
+        87: (IonPart(key: "Fr", formula: "Fr", name: "Francium", charge: 1, elementCounts: [87: 1]), 14),
+        55: (IonPart(key: "Cs", formula: "Cs", name: "Cesium", charge: 1, elementCounts: [55: 1]), 13),
+        37: (IonPart(key: "Rb", formula: "Rb", name: "Rubidium", charge: 1, elementCounts: [37: 1]), 12),
         19: (IonPart(key: "K", formula: "K", name: "Potassium", charge: 1, elementCounts: [19: 1]), 11),
         11: (IonPart(key: "Na", formula: "Na", name: "Sodium", charge: 1, elementCounts: [11: 1]), 10),
         3:  (IonPart(key: "Li", formula: "Li", name: "Lithium", charge: 1, elementCounts: [3: 1]), 9),
-        20: (IonPart(key: "Ca", formula: "Ca", name: "Calcium", charge: 2, elementCounts: [20: 1]), 8),
+        88: (IonPart(key: "Ra", formula: "Ra", name: "Radium", charge: 2, elementCounts: [88: 1]), 8.5),
         56: (IonPart(key: "Ba", formula: "Ba", name: "Barium", charge: 2, elementCounts: [56: 1]), 8),
+        38: (IonPart(key: "Sr", formula: "Sr", name: "Strontium", charge: 2, elementCounts: [38: 1]), 8),
+        20: (IonPart(key: "Ca", formula: "Ca", name: "Calcium", charge: 2, elementCounts: [20: 1]), 8),
         12: (IonPart(key: "Mg", formula: "Mg", name: "Magnesium", charge: 2, elementCounts: [12: 1]), 7),
+        4:  (IonPart(key: "Be", formula: "Be", name: "Beryllium", charge: 2, elementCounts: [4: 1]), 6.5),
         13: (IonPart(key: "Al", formula: "Al", name: "Aluminum", charge: 3, elementCounts: [13: 1]), 6),
+        25: (IonPart(key: "Mn", formula: "Mn", name: "Manganese(II)", charge: 2, elementCounts: [25: 1]), 5.5),
         30: (IonPart(key: "Zn", formula: "Zn", name: "Zinc", charge: 2, elementCounts: [30: 1]), 5),
+        24: (IonPart(key: "Cr", formula: "Cr", name: "Chromium(III)", charge: 3, elementCounts: [24: 1]), 4.5),
         26: (IonPart(key: "Fe", formula: "Fe", name: "Iron(II)", charge: 2, elementCounts: [26: 1]), 4),
+        27: (IonPart(key: "Co", formula: "Co", name: "Cobalt(II)", charge: 2, elementCounts: [27: 1]), 3.6),
+        28: (IonPart(key: "Ni", formula: "Ni", name: "Nickel(II)", charge: 2, elementCounts: [28: 1]), 3.4),
+        50: (IonPart(key: "Sn", formula: "Sn", name: "Tin(II)", charge: 2, elementCounts: [50: 1]), 3.2),
         82: (IonPart(key: "Pb", formula: "Pb", name: "Lead(II)", charge: 2, elementCounts: [82: 1]), 3),
         29: (IonPart(key: "Cu", formula: "Cu", name: "Copper(II)", charge: 2, elementCounts: [29: 1]), 1),
-        47: (IonPart(key: "Ag", formula: "Ag", name: "Silver", charge: 1, elementCounts: [47: 1]), 0)
+        80: (IonPart(key: "Hg", formula: "Hg", name: "Mercury(II)", charge: 2, elementCounts: [80: 1]), 0.5),
+        47: (IonPart(key: "Ag", formula: "Ag", name: "Silver", charge: 1, elementCounts: [47: 1]), 0),
+        78: (IonPart(key: "Pt", formula: "Pt", name: "Platinum(II)", charge: 2, elementCounts: [78: 1]), -1),
+        79: (IonPart(key: "Au", formula: "Au", name: "Gold(III)", charge: 3, elementCounts: [79: 1]), -2)
     ]
 
-    private static func rankForIonKey(_ key: String) -> Int? {
+    private static func rankForIonKey(_ key: String) -> Double? {
         switch key {
+        case "Fr": return 14
+        case "Cs": return 13
+        case "Rb": return 12
         case "K": return 11
         case "Na": return 10
         case "Li": return 9
-        case "Ca", "Ba": return 8
+        case "Ra": return 8.5
+        case "Ba", "Sr", "Ca": return 8
         case "Mg": return 7
+        case "Be": return 6.5
         case "Al": return 6
+        case "Mn": return 5.5
         case "Zn": return 5
+        case "Cr": return 4.5
         case "Fe": return 4
+        case "Co": return 3.6
+        case "Ni": return 3.4
+        case "Sn": return 3.2
         case "Pb": return 3
         case "H": return 2
         case "Cu": return 1
+        case "Hg": return 0.5
         case "Ag": return 0
+        case "Pt": return -1
+        case "Au": return -2
         default: return nil
         }
     }
@@ -3313,7 +3503,7 @@ enum ReactionEngine {
                   let entryM = metalActivityRank[zM], entryM.rank >= 6,
                   oxide.elementCounts.count == 2, let q = oxide.elementCounts[8], q >= 1,
                   let (zE, p) = oxide.elementCounts.first(where: { $0.key != 8 }),
-                  let rankE = targetRanks[zE], entryM.rank > rankE else {
+                  let rankE = targetRanks[zE], entryM.rank > Double(rankE) else {
                 return nil
             }
             let vM = entryM.ion.charge
