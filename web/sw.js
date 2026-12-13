@@ -1,7 +1,8 @@
-const CACHE_NAME = "elements-lab-v14";
+const CACHE_NAME = "elements-lab-v15";
 const ASSETS = [
   "./",
   "./index.html",
+  "./logo.svg",
   "./styles.css",
   "./data.js",
   "./ib_tables.js",

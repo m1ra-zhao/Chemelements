@@ -6,12 +6,14 @@ private func graphik(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
 
 struct MoleculeBuilderView: View {
     @ObservedObject var store: MoleculeBuilderStore
+    @ObservedObject var atomicStore: AtomicStructureStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var displayModeNamespace
+    @Namespace private var atomicModeNamespace
 
     var body: some View {
         HStack(spacing: 14) {
-            periodicPalettePanel
+            leftColumnPanel
                 .frame(minWidth: 590, idealWidth: 592, maxWidth: 596, maxHeight: .infinity)
 
             moleculeWindowPanel
@@ -20,12 +22,33 @@ struct MoleculeBuilderView: View {
         .padding(.horizontal, 16)
         .padding(.top, 6)
         .padding(.bottom, 16)
+        .onChange(of: store.selectedAtomID) { _, newID in
+            if let id = newID, let atom = store.atoms.first(where: { $0.id == id }) {
+                if atomicStore.selectedAtomicNumber != atom.atomicNumber {
+                    atomicStore.selectElement(atom.atomicNumber)
+                }
+            }
+        }
+        .onChange(of: store.cameraResetCounter) { _, _ in
+            if store.selectedAtomID == nil, let heaviestZ = store.atoms.map(\.atomicNumber).max() {
+                if atomicStore.selectedAtomicNumber != heaviestZ {
+                    atomicStore.selectElement(heaviestZ)
+                }
+            }
+        }
     }
 
-    // MARK: - Left Pane: Draggable Liquid Glass Periodic Table Palette
+    // MARK: - Left Pane: Periodic Table Palette + Embedded Atomic Structure
+
+    private var leftColumnPanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            periodicPalettePanel
+            atomicStructurePanel
+        }
+    }
 
     private var periodicPalettePanel: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Periodic Table Palette")
                     .font(graphik(15, weight: .bold))
@@ -39,13 +62,211 @@ struct MoleculeBuilderView: View {
             ScrollView([.horizontal, .vertical]) {
                 CompactPeriodicPalette(
                     onQuickAdd: { element in
+                        atomicStore.selectElement(element.atomicNumber)
                         store.addAtomWithVSEPR(atomicNumber: element.atomicNumber)
                     }
                 )
-                .padding(10)
+                .padding(8)
             }
+            .frame(height: 306)
             .modifier(LiquidGlassTileModifier(tint: Color.black.opacity(0.025), shape: RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: false))
         }
+    }
+
+    private var atomicStructurePanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // Header: Title + Element Pill + Mode Switcher + Pause/Play
+            HStack(spacing: 6) {
+                Text("Atomic Structure")
+                    .font(graphik(13.5, weight: .bold))
+                    .foregroundStyle(Color.black.opacity(0.88))
+
+                HStack(spacing: 1) {
+                    Text("\(atomicStore.massNumber)")
+                        .font(graphik(8.5, weight: .bold))
+                        .baselineOffset(4)
+                    Text(atomicStore.element.symbol)
+                        .font(graphik(11.5, weight: .bold))
+                    if atomicStore.chargeOffset != 0 {
+                        Text(atomicStore.chargeLabel)
+                            .font(graphik(8.5, weight: .bold))
+                            .baselineOffset(4)
+                    }
+                    Text(" • \(atomicStore.element.name)")
+                        .font(graphik(11, weight: .semibold))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(Color(red: 0.0, green: 0.42, blue: 0.68))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 3.5)
+                .modifier(LiquidGlassTileModifier(tint: atomicStore.element.category.color.opacity(0.16), shape: Capsule(), interactive: false))
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 2) {
+                    ForEach(AtomicViewMode.allCases) { mode in
+                        let isActive = atomicStore.viewMode == mode
+                        let shortTitle: String = {
+                            switch mode {
+                            case .bohrShells: return "Bohr"
+                            case .subshells: return "s/p/d/f"
+                            case .electronCloud: return "Cloud"
+                            }
+                        }()
+                        Button {
+                            withAnimation(reduceMotion ? .easeOut(duration: 0.14) : .smooth(duration: 0.22)) {
+                                atomicStore.viewMode = mode
+                            }
+                        } label: {
+                            Text(shortTitle)
+                                .font(graphik(10.5, weight: isActive ? .semibold : .medium))
+                                .foregroundStyle(isActive ? Color(red: 0.0, green: 0.42, blue: 0.68) : Color.black.opacity(0.66))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background {
+                                    if isActive {
+                                        Capsule()
+                                            .fill(Color.clear)
+                                            .modifier(
+                                                LiquidGlassScrollerPillModifier(
+                                                    tint: Color.cyan.opacity(0.18),
+                                                    id: "embeddedAtomicModePill",
+                                                    namespace: atomicModeNamespace
+                                                )
+                                            )
+                                    }
+                                }
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(2)
+                .background(Capsule().fill(Color.black.opacity(0.045)))
+
+                Button {
+                    atomicStore.isAnimating.toggle()
+                } label: {
+                    Image(systemName: atomicStore.isAnimating ? "pause.fill" : "play.fill")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(atomicStore.isAnimating ? Color(red: 0.0, green: 0.42, blue: 0.68) : Color.black.opacity(0.70))
+                        .padding(5.5)
+                        .contentShape(Circle())
+                        .modifier(LiquidGlassModeButtonModifier(isActive: atomicStore.isAnimating, tint: Color.cyan.opacity(0.20)))
+                }
+                .buttonStyle(.plain)
+                .help(atomicStore.isAnimating ? "Pause Orbiting" : "Resume Orbiting")
+            }
+
+            // Sub-row: p+ / n0 / e- controls + charge/reset
+            HStack(spacing: 10) {
+                HStack(spacing: 4) {
+                    Circle().fill(Color(red: 0.90, green: 0.22, blue: 0.27)).frame(width: 7, height: 7)
+                    Text("p⁺ \(atomicStore.protons)")
+                        .font(graphik(10.5, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(Color.black.opacity(0.75))
+                }
+
+                HStack(spacing: 3) {
+                    Circle().fill(Color(red: 0.44, green: 0.51, blue: 0.60)).frame(width: 7, height: 7)
+                    Text("n⁰")
+                        .font(graphik(10.5, weight: .medium))
+                        .foregroundStyle(Color.black.opacity(0.65))
+                    Button { atomicStore.neutronOffset = max(-atomicStore.defaultNeutrons, atomicStore.neutronOffset - 1) } label: {
+                        Image(systemName: "minus.circle").font(.system(size: 11.5))
+                    }.buttonStyle(.plain)
+                    Text("\(atomicStore.neutrons)")
+                        .font(graphik(10.5, weight: .bold).monospacedDigit())
+                        .frame(minWidth: 18, alignment: .center)
+                    Button { atomicStore.neutronOffset = min(20, atomicStore.neutronOffset + 1) } label: {
+                        Image(systemName: "plus.circle").font(.system(size: 11.5))
+                    }.buttonStyle(.plain)
+                }
+
+                HStack(spacing: 3) {
+                    Circle().fill(Color(red: 0.0, green: 0.72, blue: 0.95)).frame(width: 7, height: 7)
+                    Text("e⁻")
+                        .font(graphik(10.5, weight: .medium))
+                        .foregroundStyle(Color.black.opacity(0.65))
+                    Button { atomicStore.chargeOffset = min(atomicStore.protons, atomicStore.chargeOffset + 1) } label: {
+                        Image(systemName: "minus.circle").font(.system(size: 11.5))
+                    }.buttonStyle(.plain)
+                    Text("\(atomicStore.electrons)")
+                        .font(graphik(10.5, weight: .bold).monospacedDigit())
+                        .frame(minWidth: 18, alignment: .center)
+                    Button { atomicStore.chargeOffset = max(atomicStore.protons - 118, atomicStore.chargeOffset - 1) } label: {
+                        Image(systemName: "plus.circle").font(.system(size: 11.5))
+                    }.buttonStyle(.plain)
+                }
+
+                Spacer()
+
+                if atomicStore.neutronOffset != 0 || atomicStore.chargeOffset != 0 || atomicStore.highlightedSubshell != nil {
+                    Button("Reset") {
+                        atomicStore.resetIsotopeAndIon()
+                        atomicStore.highlightedSubshell = nil
+                    }
+                    .font(graphik(10.5, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.0, green: 0.42, blue: 0.68))
+                    .buttonStyle(.plain)
+                } else {
+                    Text(atomicStore.chargeLabel)
+                        .font(graphik(10.5, weight: .medium))
+                        .foregroundStyle(Color.black.opacity(0.55))
+                }
+            }
+
+            // 3D Atomic Scene
+            AtomicScene3DView(store: atomicStore)
+                .frame(minHeight: 170, maxHeight: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(Color.black.opacity(0.06), lineWidth: 1)
+                )
+
+            // Footer: Subshell pills + Shell breakdown + Valence e-
+            HStack(spacing: 6) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(atomicStore.subshells.suffix(6)) { sub in
+                            let isHL = atomicStore.highlightedSubshell == sub.label
+                            Button {
+                                atomicStore.highlightedSubshell = isHL ? nil : sub.label
+                            } label: {
+                                Text(sub.formattedLabel)
+                                    .font(graphik(10, weight: .bold))
+                                    .foregroundStyle(isHL ? .white : Color.black.opacity(0.85))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2.5)
+                                    .background(
+                                        Capsule().fill(isHL ? sub.color : sub.color.opacity(0.16))
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 5) {
+                    Text(atomicStore.shells.map { "\($0.letter):\($0.count)" }.joined(separator: " · "))
+                        .font(graphik(10, weight: .semibold))
+                        .foregroundStyle(Color.black.opacity(0.62))
+                        .lineLimit(1)
+                    Text("•")
+                        .foregroundStyle(Color.black.opacity(0.35))
+                    Text("Val e⁻: \(atomicStore.valenceElectrons)")
+                        .font(graphik(10, weight: .bold))
+                        .foregroundStyle(Color(red: 0.0, green: 0.42, blue: 0.68))
+                }
+                .fixedSize(horizontal: true, vertical: false)
+            }
+        }
+        .padding(11)
+        .frame(maxHeight: .infinity)
+        .modifier(LiquidGlassTileModifier(tint: Color.black.opacity(0.025), shape: RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: false))
     }
 
     // MARK: - Right Pane: 3D Molecule Construction Window

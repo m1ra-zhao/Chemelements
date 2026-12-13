@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Elementable Logo">
+  <defs>
+    <!-- Deep ocean-slate glass base -->
+    <linearGradient id="bgGrad" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e4d6b"/>
+      <stop offset="52%" stop-color="#153750"/>
+      <stop offset="100%" stop-color="#0b2236"/>
+    </linearGradient>
+    <!-- Specular rim highlight -->
+    <linearGradient id="rimGrad" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+      <stop offset="38%" stop-color="#7dd3fc" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.45"/>
+    </linearGradient>
+    <!-- Featured amber element tile -->
+    <linearGradient id="amberTile" x1="20" y1="20" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#ea7b1c"/>
+    </linearGradient>
+    <!-- Frosted glass tiles -->
+    <linearGradient id="glassTileTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8fafc" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#dbeafe" stop-opacity="0.86"/>
+    </linearGradient>
+    <linearGradient id="glassTileMid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.84"/>
+      <stop offset="100%" stop-color="#bae6fd" stop-opacity="0.72"/>
+    </linearGradient>
+    <linearGradient id="glassTileBot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.68"/>
+      <stop offset="100%" stop-color="#7dd3fc" stop-opacity="0.54"/>
+    </linearGradient>
+    <filter id="tileShadow" x="-12%" y="-12%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#04111d" flood-opacity="0.32"/>
+    </filter>
+  </defs>
+
+  <!-- Squircle container -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bgGrad)"/>
+  <!-- Subtle top glass sheen -->
+  <path d="M32 6h64c14.4 0 26 11.6 26 26v14C96 58 32 58 6 46V32C6 17.6 17.6 6 32 6z" fill="#ffffff" fill-opacity="0.09"/>
+  <!-- Outer specular border -->
+  <rect x="4.75" y="4.75" width="118.5" height="118.5" rx="27.25" fill="none" stroke="url(#rimGrad)" stroke-width="1.5"/>
+
+  <!-- 3x3 Periodic Table Grid -->
+  <g filter="url(#tileShadow)">
+    <!-- Row 1: Featured "El" tile + 2 frosted tiles -->
+    <rect x="20" y="20" width="25" height="25" rx="6.5" fill="url(#amberTile)"/>
+    <rect x="20.6" y="20.6" width="23.8" height="23.8" rx="6" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1"/>
+    <text x="32.5" y="37.5" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif" font-weight="800" font-size="15.5" fill="#ffffff" letter-spacing="-0.4">E</text>
+
+    <rect x="51.5" y="20" width="25" height="25" rx="6.5" fill="url(#glassTileTop)"/>
+    <rect x="83" y="20" width="25" height="25" rx="6.5" fill="url(#glassTileTop)"/>
+
+    <!-- Row 2 -->
+    <rect x="20" y="51.5" width="25" height="25" rx="6.5" fill="url(#glassTileMid)"/>
+    <rect x="51.5" y="51.5" width="25" height="25" rx="6.5" fill="url(#glassTileMid)"/>
+    <rect x="83" y="51.5" width="25" height="25" rx="6.5" fill="url(#glassTileMid)"/>
+
+    <!-- Row 3 -->
+    <rect x="20" y="83" width="25" height="25" rx="6.5" fill="url(#glassTileBot)"/>
+    <rect x="51.5" y="83" width="25" height="25" rx="6.5" fill="url(#glassTileBot)"/>
+    <rect x="83" y="83" width="25" height="25" rx="6.5" fill="url(#glassTileBot)"/>
+  </g>
+</svg>

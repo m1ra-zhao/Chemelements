@@ -1,0 +1,24 @@
+{
+  "features": ["refractivity"],
+  "fill": {
+    "automatic-gradient": "extended-srgb:0.169,0.290,0.361,1.000"
+  },
+  "groups": [
+    {
+      "lighting": "individual",
+      "specular": true,
+      "blur-material": 0.5,
+      "translucency": { "enabled": true, "value": 0.55 },
+      "refractivity": { "enabled": true, "strength": 0.45, "depth": 0.5 },
+      "shadow": { "kind": "neutral", "opacity": 0.4 },
+      "layers": [
+        {
+          "name": "periodic-grid",
+          "image-name": "glyph.png",
+          "glass": true
+        }
+      ]
+    }
+  ],
+  "supported-platforms": { "squares": "shared" }
+}
