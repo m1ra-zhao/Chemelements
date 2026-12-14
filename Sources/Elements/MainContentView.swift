@@ -33,6 +33,8 @@ struct MainContentView: View {
                     PeriodicTableView(store: tableStore)
                 case .formulasConstants:
                     FormulasConstantsView(store: formulasConstantsStore)
+                case .calculators:
+                    CalculatorsView()
                 case .moleculeBuilder:
                     MoleculeBuilderView(store: moleculeStore, atomicStore: atomicStructureStore)
                 case .reactions:

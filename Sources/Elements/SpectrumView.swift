@@ -301,6 +301,10 @@ struct SpectrumView: View {
                 }
             }
 
+            Divider()
+
+            IRPeakMatcherSection()
+
             Spacer(minLength: 0)
         }
         .padding(18)

@@ -161,6 +161,7 @@ struct ChemicalElement: Identifiable, Hashable {
 enum AppSection: String, CaseIterable, Identifiable {
     case dataTables
     case formulasConstants
+    case calculators
     case moleculeBuilder
     case reactions
     case spectrum
@@ -173,6 +174,8 @@ enum AppSection: String, CaseIterable, Identifiable {
             return "Data Tables"
         case .formulasConstants:
             return "Formulas & Constants"
+        case .calculators:
+            return "Calculators"
         case .moleculeBuilder:
             return "Molecule Builder"
         case .reactions:
@@ -188,6 +191,8 @@ enum AppSection: String, CaseIterable, Identifiable {
             return "tablecells"
         case .formulasConstants:
             return "function"
+        case .calculators:
+            return "plus.forwardslash.minus"
         case .moleculeBuilder:
             return "atom"
         case .reactions:

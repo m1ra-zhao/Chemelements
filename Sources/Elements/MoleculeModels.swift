@@ -70,19 +70,36 @@ enum MoleculePreset: String, CaseIterable, Identifiable {
     case methane = "CH₄ (Methane)"
     case ammonia = "NH₃ (Ammonia)"
     case ethene = "C₂H₄ (Ethene)"
+    case ethanol = "C₂H₅OH (Ethanol)"
     case benzene = "C₆H₆ (Benzene)"
+    case glucose = "C₆H₁₂O₆ (Glucose)"
     case xenonHexafluoride = "XeF₆ (Xenon Hexafluoride)"
     case phosphorusPentoxide = "P₄O₁₀ (Phosphorus Pentoxide)"
+    case copperSulfatePentahydrate = "CuSO₄·5H₂O (Blue Vitriol)"
+    case gypsum = "CaSO₄·2H₂O (Gypsum)"
+    case epsomSalt = "MgSO₄·7H₂O (Epsom Salt)"
+    case washingSoda = "Na₂CO₃·10H₂O (Washing Soda)"
+    case cobaltChlorideHexahydrate = "CoCl₂·6H₂O (Cobalt(II) Chloride Hexahydrate)"
 
     var id: String { rawValue }
 }
 
+@MainActor
 final class MoleculeBuilderStore: ObservableObject {
+    private struct Snapshot {
+        let atoms: [MoleculeAtom]
+        let bonds: [MoleculeBond]
+        let activeIsomerName: String?
+    }
+
     @Published var atoms: [MoleculeAtom] = []
     @Published var bonds: [MoleculeBond] = []
     @Published var selectedAtomID: UUID?
     @Published var bondSourceAtomID: UUID?
     @Published var isBondingMode: Bool = false
+    @Published var isMeasuringMode: Bool = false
+    @Published var measuredAtomIDs: [UUID] = []
+    @Published var showDipole: Bool = false
     @Published var displayMode: MoleculeDisplayMode = .ballAndStick
     @Published var canvasSize: CGSize = CGSize(width: 680, height: 540)
     @Published var isDropTargeted: Bool = false
@@ -91,6 +108,179 @@ final class MoleculeBuilderStore: ObservableObject {
     @Published var validationMessage: String?
     @Published var activeIsomerName: String?
     @Published var searchQuery: String = ""
+    @Published var isExportingXYZ: Bool = false
+    @Published private(set) var canUndo: Bool = false
+    @Published private(set) var canRedo: Bool = false
+
+    private var undoStack: [Snapshot] = []
+    private var redoStack: [Snapshot] = []
+
+    func pushUndoSnapshot() {
+        undoStack.append(Snapshot(atoms: atoms, bonds: bonds, activeIsomerName: activeIsomerName))
+        if undoStack.count > 40 { undoStack.removeFirst() }
+        redoStack.removeAll()
+        canUndo = !undoStack.isEmpty
+        canRedo = false
+    }
+
+    func undo() {
+        guard let prev = undoStack.popLast() else { return }
+        redoStack.append(Snapshot(atoms: atoms, bonds: bonds, activeIsomerName: activeIsomerName))
+        atoms = prev.atoms
+        bonds = prev.bonds
+        activeIsomerName = prev.activeIsomerName
+        selectedAtomID = nil
+        bondSourceAtomID = nil
+        measuredAtomIDs.removeAll()
+        canUndo = !undoStack.isEmpty
+        canRedo = !redoStack.isEmpty
+    }
+
+    func redo() {
+        guard let next = redoStack.popLast() else { return }
+        undoStack.append(Snapshot(atoms: atoms, bonds: bonds, activeIsomerName: activeIsomerName))
+        atoms = next.atoms
+        bonds = next.bonds
+        activeIsomerName = next.activeIsomerName
+        selectedAtomID = nil
+        bondSourceAtomID = nil
+        measuredAtomIDs.removeAll()
+        canUndo = !undoStack.isEmpty
+        canRedo = !redoStack.isEmpty
+    }
+
+    var molarMass: Double {
+        atoms.reduce(0.0) { $0 + ($1.element?.atomicMass ?? 0.0) }
+    }
+
+    var elementMassBreakdown: [(symbol: String, percent: Double)] {
+        let total = molarMass
+        guard total > 0 else { return [] }
+        var masses: [Int: Double] = [:]
+        for a in atoms {
+            masses[a.atomicNumber, default: 0.0] += (a.element?.atomicMass ?? 0.0)
+        }
+        return masses.sorted { $0.value > $1.value }.compactMap { z, m in
+            guard let sym = ElementData.all.first(where: { $0.atomicNumber == z })?.symbol else { return nil }
+            return (sym, (m / total) * 100.0)
+        }
+    }
+
+    var molecularPropertiesSummary: (vsepr: String?, hybridization: String?, polarity: String, dipoleDebye: Double) {
+        guard !atoms.isEmpty else { return (nil, nil, "Nonpolar", 0.0) }
+        var netDipole = SIMD3<Double>(0, 0, 0)
+        for b in bonds {
+            guard let a1 = atoms.first(where: { $0.id == b.fromAtomID }),
+                  let a2 = atoms.first(where: { $0.id == b.toAtomID }) else { continue }
+            let en1 = a1.element?.properties?.electronegativity ?? 2.2
+            let en2 = a2.element?.properties?.electronegativity ?? 2.2
+            let diff = en2 - en1
+            let v = SIMD3<Double>(Double(a2.position.x - a1.position.x), Double(a2.position.y - a1.position.y), Double(a2.z - a1.z))
+            let len = simd_length(v)
+            if len > 1e-4 {
+                netDipole += (v / len) * diff
+            }
+        }
+        let dipoleD = simd_length(netDipole) * 1.45
+        let polarity = dipoleD > 0.25 ? String(format: "Polar (μ ≈ %.2f D)", dipoleD) : "Nonpolar (μ ≈ 0.00 D)"
+
+        var bestAtom: MoleculeAtom?
+        var bestDeg = 0
+        for a in atoms where a.atomicNumber != 1 {
+            let deg = bonds.filter { $0.fromAtomID == a.id || $0.toAtomID == a.id }.count
+            if deg > bestDeg {
+                bestDeg = deg
+                bestAtom = a
+            }
+        }
+        guard let center = bestAtom, bestDeg >= 1 else {
+            return (nil, nil, polarity, dipoleD)
+        }
+        let totalOrder = bondOrderSum(for: center.id)
+        let ve = center.element?.valenceElectrons ?? 4
+        let lp = max(0, (ve - totalOrder) / 2)
+        let steric = bestDeg + lp
+        let hyb: String? = {
+            switch steric {
+            case 2: return "sp"
+            case 3: return "sp²"
+            case 4: return "sp³"
+            case 5: return "sp³d"
+            case 6: return "sp³d²"
+            default: return nil
+            }
+        }()
+        let vsepr: String? = {
+            switch (bestDeg, lp) {
+            case (2, 0), (2, 3): return "AX₂ • Linear (180°)"
+            case (2, 1): return "AX₂E • Bent (~119°)"
+            case (2, 2): return "AX₂E₂ • Bent (104.5°)"
+            case (3, 0): return "AX₃ • Trigonal Planar (120°)"
+            case (3, 1): return "AX₃E • Trigonal Pyramidal (107°)"
+            case (3, 2): return "AX₃E₂ • T-shaped (90°)"
+            case (4, 0): return "AX₄ • Tetrahedral (109.5°)"
+            case (4, 1): return "AX₄E • Seesaw"
+            case (4, 2): return "AX₄E₂ • Square Planar (90°)"
+            case (5, 0): return "AX₅ • Trigonal Bipyramidal"
+            case (5, 1): return "AX₅E • Square Pyramidal"
+            case (6, 0): return "AX₆ • Octahedral (90°)"
+            case (6, _): return "AX₆E • Distorted Octahedral"
+            default: return nil
+            }
+        }()
+        return (vsepr, hyb, polarity, dipoleD)
+    }
+
+    var measurementReadout: String? {
+        guard isMeasuringMode else { return nil }
+        if measuredAtomIDs.isEmpty {
+            return "Measure: Click 2 atoms for bond length (Å) or 3 atoms for angle (°)"
+        }
+        if measuredAtomIDs.count == 1 {
+            let sym = atoms.first(where: { $0.id == measuredAtomIDs[0] })?.element?.symbol ?? "?"
+            return "Measure: Selected \(sym) — click 2nd atom for distance"
+        }
+        if measuredAtomIDs.count == 2,
+           let a = atoms.first(where: { $0.id == measuredAtomIDs[0] }),
+           let b = atoms.first(where: { $0.id == measuredAtomIDs[1] }) {
+            let dx = Double(b.position.x - a.position.x)
+            let dy = Double(b.position.y - a.position.y)
+            let dz = Double(b.z - a.z)
+            let distA = sqrt(dx*dx + dy*dy + dz*dz) / 72.0 * 1.54
+            let sA = a.element?.symbol ?? "?"
+            let sB = b.element?.symbol ?? "?"
+            return String(format: "Distance %@–%@ = %.2f Å (click 3rd atom for angle)", sA, sB, distA)
+        }
+        if measuredAtomIDs.count >= 3,
+           let a = atoms.first(where: { $0.id == measuredAtomIDs[0] }),
+           let b = atoms.first(where: { $0.id == measuredAtomIDs[1] }),
+           let c = atoms.first(where: { $0.id == measuredAtomIDs[2] }) {
+            let v1 = SIMD3<Double>(Double(a.position.x - b.position.x), Double(a.position.y - b.position.y), Double(a.z - b.z))
+            let v2 = SIMD3<Double>(Double(c.position.x - b.position.x), Double(c.position.y - b.position.y), Double(c.z - b.z))
+            let l1 = simd_length(v1), l2 = simd_length(v2)
+            guard l1 > 1e-4 && l2 > 1e-4 else { return nil }
+            let cosT = min(max(simd_dot(v1, v2) / (l1 * l2), -1.0), 1.0)
+            let deg = acos(cosT) * 180.0 / .pi
+            return String(format: "Angle ∠(%@–%@–%@) = %.1f°", a.element?.symbol ?? "?", b.element?.symbol ?? "?", c.element?.symbol ?? "?", deg)
+        }
+        return nil
+    }
+
+    var xyzString: String {
+        var lines: [String] = ["\(atoms.count)", activeIsomerName ?? molecularFormula]
+        let scale = 1.54 / 72.0
+        let cx = atoms.map { Double($0.position.x) }.reduce(0, +) / Double(max(atoms.count, 1))
+        let cy = atoms.map { Double($0.position.y) }.reduce(0, +) / Double(max(atoms.count, 1))
+        let cz = atoms.map { Double($0.z) }.reduce(0, +) / Double(max(atoms.count, 1))
+        for a in atoms {
+            let sym = a.element?.symbol ?? "X"
+            let x = (Double(a.position.x) - cx) * scale
+            let y = (Double(a.position.y) - cy) * scale
+            let z = (Double(a.z) - cz) * scale
+            lines.append(String(format: "%-3s %10.5f %10.5f %10.5f", (sym as NSString).utf8String!, x, y, z))
+        }
+        return lines.joined(separator: "\n")
+    }
 
     init() {
         loadPreset(.methane, in: CGSize(width: 680, height: 520))
@@ -246,6 +436,7 @@ final class MoleculeBuilderStore: ObservableObject {
 
     /// Adds an atom from the Periodic Table Palette and automatically arranges the molecule into its 3D VSEPR geometry
     func addAtomWithVSEPR(atomicNumber: Int) {
+        pushUndoSnapshot()
         validationMessage = nil
         activeIsomerName = nil
         let cx = max(canvasSize.width * 0.5, 260)
@@ -1196,6 +1387,15 @@ final class MoleculeBuilderStore: ObservableObject {
     }
 
     func handleAtomTap(_ atom: MoleculeAtom) {
+        if isMeasuringMode {
+            if measuredAtomIDs.count >= 3 {
+                measuredAtomIDs = [atom.id]
+            } else if !measuredAtomIDs.contains(atom.id) {
+                measuredAtomIDs.append(atom.id)
+            }
+            selectedAtomID = atom.id
+            return
+        }
         if isBondingMode {
             if let sourceID = bondSourceAtomID {
                 if sourceID == atom.id {
@@ -1346,6 +1546,7 @@ final class MoleculeBuilderStore: ObservableObject {
     }
 
     func addBondedAtom(_ atomicNumber: Int, to targetID: UUID) {
+        pushUndoSnapshot()
         validationMessage = nil
         activeIsomerName = nil
         guard let target = atoms.first(where: { $0.id == targetID }) else { return }
@@ -1510,6 +1711,7 @@ final class MoleculeBuilderStore: ObservableObject {
     }
 
     func removeAtom(_ atomID: UUID) {
+        pushUndoSnapshot()
         validationMessage = nil
         activeIsomerName = nil
         atoms.removeAll { $0.id == atomID }
@@ -1518,11 +1720,15 @@ final class MoleculeBuilderStore: ObservableObject {
         if bondSourceAtomID == atomID { bondSourceAtomID = nil }
     }
 
-    func clear() {
+    func clear(recordUndo: Bool = false) {
+        if recordUndo && !atoms.isEmpty {
+            pushUndoSnapshot()
+        }
         atoms.removeAll()
         bonds.removeAll()
         selectedAtomID = nil
         bondSourceAtomID = nil
+        measuredAtomIDs.removeAll()
         validationMessage = nil
         activeIsomerName = nil
     }
@@ -1790,6 +1996,27 @@ final class MoleculeBuilderStore: ObservableObject {
                 atoms.append(MoleculeAtom(atomicNumber: 8, position: CGPoint(x: cx, y: cy), z: 0))
             }
             arrangeVSEPR()
+        case .ethanol:
+            if let sp = ChemicalSpeciesCatalog.resolve("ethanol") { loadSpecies(sp) }
+            return
+        case .glucose:
+            if let sp = ChemicalSpeciesCatalog.resolve("glucose") { loadSpecies(sp) }
+            return
+        case .copperSulfatePentahydrate:
+            if let sp = ChemicalSpeciesCatalog.resolve("CuSO4·5H2O") { loadSpecies(sp) }
+            return
+        case .gypsum:
+            if let sp = ChemicalSpeciesCatalog.resolve("CaSO4·2H2O") { loadSpecies(sp) }
+            return
+        case .epsomSalt:
+            if let sp = ChemicalSpeciesCatalog.resolve("MgSO4·7H2O") { loadSpecies(sp) }
+            return
+        case .washingSoda:
+            if let sp = ChemicalSpeciesCatalog.resolve("Na2CO3·10H2O") { loadSpecies(sp) }
+            return
+        case .cobaltChlorideHexahydrate:
+            if let sp = ChemicalSpeciesCatalog.resolve("CoCl2·6H2O") { loadSpecies(sp) }
+            return
         }
         selectedAtomID = nil
         bondSourceAtomID = nil

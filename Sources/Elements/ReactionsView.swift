@@ -162,6 +162,22 @@ struct ReactionsView: View {
 
             ScrollView {
                 VStack(spacing: 12) {
+                    if store.showBalancer {
+                        ReactionBalancerCard {
+                            withAnimation(reduceMotion ? .easeOut(duration: 0.14) : .smooth(duration: 0.22)) {
+                                store.showBalancer = false
+                            }
+                        }
+                    }
+
+                    if store.showTitration {
+                        TitrationSimulatorCard {
+                            withAnimation(reduceMotion ? .easeOut(duration: 0.14) : .smooth(duration: 0.22)) {
+                                store.showTitration = false
+                            }
+                        }
+                    }
+
                     reactantsSection
 
                     if let outcome = store.lastOutcome {
@@ -350,6 +366,36 @@ struct ReactionsView: View {
                 .help("Toggle 3D Auto-Rotation")
 
                 Spacer()
+
+                Button {
+                    withAnimation(reduceMotion ? .easeOut(duration: 0.14) : .smooth(duration: 0.22)) {
+                        store.showBalancer.toggle()
+                    }
+                } label: {
+                    Label("Balancer", systemImage: "scalemass")
+                        .font(graphik(11.5, weight: store.showBalancer ? .semibold : .medium))
+                        .foregroundStyle(store.showBalancer ? Color(red: 0.0, green: 0.42, blue: 0.68) : Color.black.opacity(0.78))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .contentShape(Capsule())
+                        .modifier(LiquidGlassTileModifier(tint: store.showBalancer ? Color.cyan.opacity(0.18) : Color.black.opacity(0.03), shape: Capsule(), interactive: true))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    withAnimation(reduceMotion ? .easeOut(duration: 0.14) : .smooth(duration: 0.22)) {
+                        store.showTitration.toggle()
+                    }
+                } label: {
+                    Label("Titration", systemImage: "chart.xyaxis.line")
+                        .font(graphik(11.5, weight: store.showTitration ? .semibold : .medium))
+                        .foregroundStyle(store.showTitration ? Color(red: 0.0, green: 0.42, blue: 0.68) : Color.black.opacity(0.78))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .contentShape(Capsule())
+                        .modifier(LiquidGlassTileModifier(tint: store.showTitration ? Color.cyan.opacity(0.18) : Color.black.opacity(0.03), shape: Capsule(), interactive: true))
+                }
+                .buttonStyle(.plain)
 
                 Menu {
                     ForEach(store.presets) { preset in

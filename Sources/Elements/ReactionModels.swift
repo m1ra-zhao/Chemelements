@@ -3566,6 +3566,8 @@ final class ReactionStore: ObservableObject {
     @Published var statusMessage: String?
     @Published var isDropTargeted: Bool = false
     @Published var isPaletteCollapsed: Bool = false
+    @Published var showBalancer: Bool = false
+    @Published var showTitration: Bool = false
     @Published var simulationStartTime: Date = Date()
 
     struct ReactionPreset: Identifiable {

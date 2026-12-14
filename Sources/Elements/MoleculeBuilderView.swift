@@ -1,7 +1,20 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 private func graphik(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
     Font.system(size: size, weight: weight)
+}
+
+private struct XYZFileDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.plainText] }
+    var text: String
+    init(text: String) { self.text = text }
+    init(configuration: ReadConfiguration) throws {
+        text = configuration.file.regularFileContents.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: Data(text.utf8))
+    }
 }
 
 struct MoleculeBuilderView: View {
@@ -279,8 +292,15 @@ struct MoleculeBuilderView: View {
         VStack(spacing: 8) {
             compoundSearchBar
             moleculeToolbar
+            moleculePropsBar
             moleculeCanvasArea
         }
+        .fileExporter(
+            isPresented: $store.isExportingXYZ,
+            document: XYZFileDocument(text: store.xyzString),
+            contentType: .plainText,
+            defaultFilename: "\(store.molecularFormula).xyz"
+        ) { _ in }
     }
 
     private var compoundSearchBar: some View {
@@ -422,6 +442,70 @@ struct MoleculeBuilderView: View {
 
                 Spacer(minLength: 4)
 
+                Button { store.undo() } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(store.canUndo ? Color.black.opacity(0.75) : Color.black.opacity(0.25))
+                        .padding(6.5)
+                        .contentShape(Circle())
+                        .modifier(LiquidGlassTileModifier(tint: Color.black.opacity(0.03), shape: Circle(), interactive: store.canUndo))
+                }
+                .buttonStyle(.plain)
+                .disabled(!store.canUndo)
+                .keyboardShortcut("z", modifiers: .command)
+                .help("Undo (⌘Z)")
+
+                Button { store.redo() } label: {
+                    Image(systemName: "arrow.uturn.forward")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(store.canRedo ? Color.black.opacity(0.75) : Color.black.opacity(0.25))
+                        .padding(6.5)
+                        .contentShape(Circle())
+                        .modifier(LiquidGlassTileModifier(tint: Color.black.opacity(0.03), shape: Circle(), interactive: store.canRedo))
+                }
+                .buttonStyle(.plain)
+                .disabled(!store.canRedo)
+                .keyboardShortcut("z", modifiers: [.command, .shift])
+                .help("Redo (⌘⇧Z)")
+
+                Button {
+                    store.isMeasuringMode.toggle()
+                    if store.isMeasuringMode {
+                        store.isBondingMode = false
+                        store.bondSourceAtomID = nil
+                    } else {
+                        store.measuredAtomIDs.removeAll()
+                    }
+                } label: {
+                    Label("Measure", systemImage: "ruler")
+                        .font(graphik(11, weight: store.isMeasuringMode ? .semibold : .medium))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .foregroundStyle(store.isMeasuringMode ? Color(red: 0.0, green: 0.42, blue: 0.68) : Color.black.opacity(0.75))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 6)
+                        .contentShape(Capsule())
+                        .modifier(LiquidGlassModeButtonModifier(isActive: store.isMeasuringMode, tint: Color.cyan.opacity(0.22)))
+                }
+                .buttonStyle(.plain)
+                .help("Click 2 atoms for bond length (Å) or 3 atoms for bond angle (°)")
+
+                Button {
+                    store.showDipole.toggle()
+                } label: {
+                    Label("Dipole", systemImage: "arrow.left.and.right")
+                        .font(graphik(11, weight: store.showDipole ? .semibold : .medium))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .foregroundStyle(store.showDipole ? Color(red: 0.0, green: 0.42, blue: 0.68) : Color.black.opacity(0.75))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 6)
+                        .contentShape(Capsule())
+                        .modifier(LiquidGlassModeButtonModifier(isActive: store.showDipole, tint: Color.cyan.opacity(0.22)))
+                }
+                .buttonStyle(.plain)
+                .help("Show polarity & net dipole moment estimate")
+
                 // Connect Bond toggle
                 Button {
                     store.isBondingMode.toggle()
@@ -527,9 +611,23 @@ struct MoleculeBuilderView: View {
                     .help("Remove Selected Atom")
                 }
 
+                Button {
+                    store.isExportingXYZ = true
+                } label: {
+                    Image(systemName: "square.and.arrow.down")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Color.black.opacity(0.72))
+                        .padding(7)
+                        .contentShape(Circle())
+                        .modifier(LiquidGlassTileModifier(tint: Color.black.opacity(0.03), shape: Circle(), interactive: true))
+                }
+                .buttonStyle(.plain)
+                .disabled(store.atoms.isEmpty)
+                .help("Export 3D XYZ Coordinates")
+
                 // Clear button
                 Button {
-                    store.clear()
+                    store.clear(recordUndo: true)
                 } label: {
                     Image(systemName: "trash")
                         .font(.system(size: 12, weight: .medium))
@@ -708,11 +806,67 @@ struct MoleculeBuilderView: View {
         .allowsHitTesting(false)
     }
 
+    @ViewBuilder
+    private var moleculePropsBar: some View {
+        if !store.atoms.isEmpty {
+            let summary = store.molecularPropertiesSummary
+            let massStr = String(format: "M = %.2f g/mol", store.molarMass)
+            let breakdown = store.elementMassBreakdown.prefix(4).map { String(format: "%@ %.1f%%", $0.symbol, $0.percent) }.joined(separator: " · ")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    HStack(spacing: 5) {
+                        Text(massStr)
+                            .font(graphik(11, weight: .bold).monospacedDigit())
+                            .foregroundStyle(Color(red: 0.0, green: 0.42, blue: 0.68))
+                        if !breakdown.isEmpty {
+                            Text(breakdown)
+                                .font(graphik(10.5, weight: .medium))
+                                .foregroundStyle(Color.black.opacity(0.60))
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4.5)
+                    .background(Capsule().fill(Color.cyan.opacity(0.10)))
+
+                    if let vsepr = summary.vsepr {
+                        Text("VSEPR: \(vsepr)")
+                            .font(graphik(10.5, weight: .semibold))
+                            .foregroundStyle(Color(red: 0.35, green: 0.25, blue: 0.72))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4.5)
+                            .background(Capsule().fill(Color.purple.opacity(0.10)))
+                    }
+
+                    if let hyb = summary.hybridization {
+                        Text("Hybrid: \(hyb)")
+                            .font(graphik(10.5, weight: .semibold))
+                            .foregroundStyle(Color(red: 0.0, green: 0.42, blue: 0.68))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4.5)
+                            .background(Capsule().fill(Color.cyan.opacity(0.10)))
+                    }
+
+                    if store.showDipole || summary.dipoleDebye > 0.25 {
+                        Text(summary.polarity)
+                            .font(graphik(10.5, weight: .semibold))
+                            .foregroundStyle(summary.dipoleDebye > 0.25 ? Color(red: 0.0, green: 0.42, blue: 0.68) : Color.black.opacity(0.62))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4.5)
+                            .background(Capsule().fill(Color.blue.opacity(0.08)))
+                    }
+                }
+            }
+        }
+    }
+
     private var canvasStatusPill: some View {
         let isWarning = store.validationMessage != nil
         let message: String = {
             if let warning = store.validationMessage {
                 return warning
+            }
+            if let measurement = store.measurementReadout {
+                return measurement
             }
             if store.isBondingMode {
                 return store.bondSourceAtomID == nil
