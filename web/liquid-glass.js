@@ -11,14 +11,15 @@
 
   const supported = (() => {
     const ua = navigator.userAgent;
-    const isSafari = /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua);
-    const isFirefox = /Firefox/.test(ua);
-    if (isSafari || isFirefox) return false;
-    if (!CSS.supports("backdrop-filter", "url(#lg)")) return false;
+    // WebKit and Firefox can parse url() without refracting the backdrop.
+    if (!/Chrome\/|Chromium\//.test(ua)) return false;
+    if (!global.CSS?.supports("backdrop-filter", "url(#lg)") || !global.ResizeObserver) return false;
     try {
       const c = document.createElement("canvas");
       c.width = c.height = 4;
-      c.getContext("2d").getImageData(0, 0, 1, 1);
+      const ctx = c.getContext("2d");
+      if (!ctx?.roundRect) return false;
+      ctx.getImageData(0, 0, 1, 1);
       return true;
     } catch (_) {
       return false;
@@ -92,7 +93,7 @@
       "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0",
     ];
     const channels = [];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < scales.length; i++) {
       const disp = document.createElementNS(SVG_NS, "feDisplacementMap");
       disp.setAttribute("in", "SourceGraphic");
       disp.setAttribute("in2", "map");
@@ -101,6 +102,10 @@
       disp.setAttribute("yChannelSelector", "B");
       disp.setAttribute("result", "d" + i);
       filter.appendChild(disp);
+      if (scales.length === 1) {
+        ensureDefs().appendChild(filter);
+        return { filter, feImage };
+      }
 
       const cm = document.createElementNS(SVG_NS, "feColorMatrix");
       cm.setAttribute("in", "d" + i);
@@ -135,6 +140,36 @@
     return raw.trim().endsWith("%") ? (v / 100) * Math.min(w, h) : v;
   }
 
+  // Identical tiles share one SVG and one map.
+  const filters = new Map();
+  function acquireFilter(key, w, h, radius, o) {
+    let entry = filters.get(key);
+    if (!entry) {
+      // Bound map generation by area. A wide, shallow toolbar is inexpensive.
+      const ratio = Math.min(1, 2048 / Math.max(w, h), Math.sqrt(256000 / (w * h)));
+      const map = makeMap(Math.max(1, Math.round(w * ratio)), Math.max(1, Math.round(h * ratio)),
+                          radius * ratio, o.border, o.mapBlur * ratio);
+      const id = "lg-filter-" + (++uid);
+      const scales = !o.chroma || w * h > 256000
+        ? [o.scale] : [o.scale, o.scale + o.chroma, o.scale + 2 * o.chroma];
+      const { filter, feImage } = buildFilter(id, scales);
+      feImage.setAttribute("href", map);
+      feImage.setAttribute("width", w);
+      feImage.setAttribute("height", h);
+      entry = { key, id, filter, users: 0 };
+      filters.set(key, entry);
+    }
+    entry.users++;
+    return entry;
+  }
+
+  function releaseFilter(entry) {
+    if (entry && --entry.users === 0) {
+      entry.filter.remove();
+      filters.delete(entry.key);
+    }
+  }
+
   function liquidGlass(el, opts) {
     const o = Object.assign(
       { scale: -112, chroma: 6, border: 0.07, mapBlur: 12,
@@ -142,64 +177,59 @@
       opts
     );
 
-    if (!supported) {
+    function frost() {
       const frosted = "blur(" + o.fallbackBlur + "px) saturate(" + o.saturate + ")";
       el.style.backdropFilter = frosted;
       el.style.webkitBackdropFilter = frosted;
       el.classList.add("lg-fallback");
-      return { supported: false, refresh: function () {}, destroy: function () {
-        el.style.backdropFilter = "";
-        el.style.webkitBackdropFilter = "";
-        el.classList.remove("lg-fallback");
-      } };
     }
 
-    const id = "lg-filter-" + (++uid);
-    const scales = [o.scale, o.scale + o.chroma, o.scale + 2 * o.chroma];
-    const parts = buildFilter(id, scales);
-
-    let lastW = 0;
+    let entry = null;
+    let timer = null;
+    let ro = null;
     function refresh() {
+      if (!supported) return frost();
       const w = el.offsetWidth;
       const h = el.offsetHeight;
       if (!w || !h) return;
-      lastW = w;
-      if (w > 800 || h > 800) {
-        const frosted = "blur(" + o.fallbackBlur + "px) saturate(" + o.saturate + ")";
-        el.style.backdropFilter = frosted;
-        el.style.webkitBackdropFilter = frosted;
-        return;
+      const radius = Math.min(resolveRadius(el, w, h, o.radius), w / 2, h / 2);
+      const key = [w, h, radius, o.scale, o.chroma, o.border, o.mapBlur].join("/");
+      if (entry?.key === key) return;
+      releaseFilter(entry);
+      entry = null;
+      try {
+        entry = acquireFilter(key, w, h, radius, o);
+      } catch (_) {
+        // A browser may block canvas export even when getImageData works.
+        return frost();
       }
-      const radius = resolveRadius(el, w, h, o.radius);
-      parts.feImage.setAttribute("href", makeMap(w, h, radius, o.border, o.mapBlur));
-      parts.feImage.setAttribute("width", w);
-      parts.feImage.setAttribute("height", h);
+      el.classList.remove("lg-fallback");
+      el.style.webkitBackdropFilter = "";
       el.style.backdropFilter =
-        "url(#" + id + ") blur(" + o.blur + "px) saturate(" + o.saturate + ")";
+        "url(#" + entry.id + ") blur(" + o.blur + "px) saturate(" + o.saturate + ")";
     }
 
     refresh();
-
-    let timer = null;
-    const ro = new ResizeObserver(function () {
-      clearTimeout(timer);
-      if (lastW === 0 && el.offsetWidth > 0) {
-        requestAnimationFrame(refresh);
-      } else {
-        timer = setTimeout(refresh, 120);
-      }
-    });
-    ro.observe(el);
+    if (supported) {
+      ro = new ResizeObserver(function () {
+        clearTimeout(timer);
+        if (!entry) refresh();
+        else timer = setTimeout(refresh, 120);
+      });
+      ro.observe(el);
+    }
 
     return {
-      supported: true,
+      supported,
       refresh: refresh,
       destroy: function () {
-        ro.disconnect();
+        ro?.disconnect();
         clearTimeout(timer);
-        parts.filter.remove();
+        releaseFilter(entry);
+        entry = null;
         el.style.backdropFilter = "";
         el.style.webkitBackdropFilter = "";
+        el.classList.remove("lg-fallback");
       },
     };
   }
@@ -208,6 +238,7 @@
 
   // Selector for standalone interactive buttons & glass pills (exclude .nav-tab inside .pill-bar to avoid nested backdrop-filter artifacts)
   const BUTTON_SELECTOR = [
+    ".brand-pill",
     ".glass-btn",
     ".fc-tab-pill",
     ".legend-pill",
@@ -231,27 +262,27 @@
     ".viewport-hint"
   ].join(", ");
 
-  const instances = new Set();
+  const GLASS_SELECTOR = ".pill-bar, .pt-tile, " + BUTTON_SELECTOR + ", " + PANEL_SELECTOR;
+  const btnOpts = { scale: -34, chroma: 2, border: 0.14, mapBlur: 2.5, blur: 1.5, saturate: 1.24, fallbackBlur: 8 };
+  const tileOpts = { scale: -28, chroma: 0, border: 0.12, mapBlur: 3, blur: 2, saturate: 1.12, fallbackBlur: 6 };
+  const panelOpts = { scale: -60, chroma: 2, border: 0.065, mapBlur: 8, blur: 5, saturate: 1.22, fallbackBlur: 14 };
+  const barOpts = { scale: -44, chroma: 2, border: 0.16, mapBlur: 4, blur: 2, saturate: 1.35, fallbackBlur: 9 };
 
   function attachGlass(el, opts) {
     if (!el || el._lgInstance) return;
-    const inst = liquidGlass(el, opts);
-    el._lgInstance = inst;
-    instances.add(inst);
+    el._lgInstance = liquidGlass(el, opts);
   }
 
   function detachTree(node) {
     if (!node || node.nodeType !== 1) return;
     if (node._lgInstance) {
       node._lgInstance.destroy();
-      instances.delete(node._lgInstance);
       delete node._lgInstance;
     }
     if (node.querySelectorAll) {
       node.querySelectorAll("*").forEach(function (child) {
         if (child._lgInstance) {
           child._lgInstance.destroy();
-          instances.delete(child._lgInstance);
           delete child._lgInstance;
         }
       });
@@ -261,14 +292,12 @@
   function wireAll(root) {
     if (!root || root.nodeType !== 1) return;
 
-    const btnOpts = { scale: -44, chroma: 2, border: 0.14, mapBlur: 2.5, blur: 2, saturate: 1.05, fallbackBlur: 10 };
-    const panelOpts = { scale: -52, chroma: 2, border: 0.11, mapBlur: 8, blur: 5, saturate: 1.05, fallbackBlur: 10 };
-    const barOpts = { scale: -40, chroma: 2, border: 0.15, mapBlur: 4, blur: 2, saturate: 1.05, fallbackBlur: 10 };
-
     function processEl(el) {
       if (!el || el.nodeType !== 1 || el._lgInstance) return;
       if (el.matches(".pill-bar")) {
         attachGlass(el, barOpts);
+      } else if (el.matches(".pt-tile")) {
+        attachGlass(el, tileOpts);
       } else if (el.matches(BUTTON_SELECTOR)) {
         attachGlass(el, btnOpts);
       } else if (el.matches(PANEL_SELECTOR)) {
@@ -278,15 +307,17 @@
 
     processEl(root);
     if (root.querySelectorAll) {
-      root.querySelectorAll(".pill-bar, " + BUTTON_SELECTOR + ", " + PANEL_SELECTOR).forEach(processEl);
+      root.querySelectorAll(GLASS_SELECTOR).forEach(processEl);
     }
   }
 
   // Auto-wire Elements UI glass chrome + all buttons + pointer-reactive sheen
   global.addEventListener("DOMContentLoaded", function () {
+    const reducedMotion = global.matchMedia("(prefers-reduced-motion: reduce)");
     document.addEventListener("pointermove", function (e) {
+      if (reducedMotion.matches) return;
       const target = e.target && e.target.closest
-        ? e.target.closest(".pill-bar, " + BUTTON_SELECTOR + ", " + PANEL_SELECTOR)
+        ? e.target.closest(GLASS_SELECTOR)
         : null;
       if (!target) return;
       const rect = target.getBoundingClientRect();
@@ -307,12 +338,14 @@
     });
     mo.observe(document.body, { childList: true, subtree: true });
 
-    document.addEventListener("click", function (e) {
-      if (e.target && e.target.closest && e.target.closest("#mainNav .nav-tab")) {
-        requestAnimationFrame(function () {
-          instances.forEach(function (g) { g.refresh(); });
-        });
-      }
+    // Populate the newly visible section immediately, even if resize delivery
+    // is throttled while the chart or 3D canvas starts up.
+    document.getElementById("mainNav")?.addEventListener("click", function (event) {
+      if (!supported || !event.target.closest(".nav-tab")) return;
+      const active = document.querySelector(".section-view.active");
+      active?.querySelectorAll(GLASS_SELECTOR).forEach(el => {
+        if (!el.style.backdropFilter) el._lgInstance?.refresh();
+      });
     });
   });
 })(window);

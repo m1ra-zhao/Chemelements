@@ -1,5 +1,6 @@
 .DS_Store
 .build/
+dist/
 .swiftpm/
 Elements.app/
 Elements-macOS.zip

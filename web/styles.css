@@ -36,10 +36,16 @@ html, body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
-  /* Clean Apple-style neutral cool-silver studio backdrop */
+}
+body {
+  /* Soft contours give the lenses light and colour to bend, even above the grid. */
   background:
-    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(220, 232, 248, 0.55) 0%, transparent 70%),
-    linear-gradient(180deg, #f4f7fb 0%, #eaedf3 100%);
+    radial-gradient(ellipse 64% 82% at 7% -29%, transparent 69%, #ffffff80 75%, #fff9 76%, #92bfed38 76.6%, transparent 87%),
+    radial-gradient(ellipse 80% 94% at 106% 71%, transparent 73%, #ffffff9c 81%, #b4dff557 82%, transparent 93%),
+    radial-gradient(ellipse 52% 64% at 10% 5%, #bfdff7, transparent 88%),
+    radial-gradient(ellipse 42% 58% at 90% 9%, #c5d2f6, transparent 90%),
+    radial-gradient(ellipse 70% 60% at 42% 104%, #ccebe9, transparent 90%),
+    linear-gradient(155deg, #e1eaf8, #f5f8fc 51%, #e4eafa);
   background-attachment: fixed;
 }
 
@@ -62,6 +68,7 @@ html, body {
 /* Specular Rim Catchlight strictly on the 1.5px glass bevel (leaves interior crystal-clear) */
 .glass-panel::before,
 .glass-btn::before,
+.pt-tile::before,
 .pill-bar::before,
 .brand-pill::before,
 .legend-pill::before,
@@ -85,18 +92,37 @@ html, body {
   padding: 1px;
   border-radius: inherit;
   background:
-    radial-gradient(120% 90% at var(--lg-mx, 22%) var(--lg-my, 0%), rgba(255, 255, 255, 0.72), transparent 55%),
+    radial-gradient(100% 90% at var(--lg-mx, 22%) var(--lg-my, 0%), white, transparent 62%),
     linear-gradient(
       135deg,
-      rgba(255, 255, 255, 0.56) 0%,
+      rgba(255, 255, 255, 0.90) 0%,
       rgba(255, 255, 255, 0.12) 32%,
-      rgba(15, 23, 42, 0.05) 60%,
-      rgba(255, 255, 255, 0.32) 100%
+      rgba(49, 99, 145, 0.20) 60%,
+      rgba(255, 255, 255, 0.85) 100%
     );
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
+}
+/* Keep the curved reflection independent of SVG backdrop support. */
+:is(.pill-bar, .brand-pill, .pt-tile, .glass-btn, .glass-panel, .pt-key-box, .modal-card)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(95px 45px at var(--lg-mx, 22%) var(--lg-my, 0%), #fff8, transparent 78%);
+  box-shadow: inset 0 2px 2px #fffc, inset 0 -2px 3px #ffffff8f, inset 0 -4px 7px #3c6e9c1f;
+  /* Confine reflections to the rim so labels retain their contrast. */
+  padding: 4px;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.lg-fallback::after {
+  box-shadow: inset 0 2px 3px #fff, inset 0 -2px 2px #fffc, inset 0 -4px 6px #4473a342,
+              inset 2px 0 4px #ffffffb3, inset -2px 0 4px #6193bb38;
 }
 .glass-btn.primary::before {
   background: linear-gradient(
@@ -239,7 +265,7 @@ html, body {
   left: 0;
   height: calc(100% - 8px);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
+  background: linear-gradient(175deg, #ffffffb5, #b4e9ff66 58%, #f4fdffb3);
   box-shadow:
     0 5px 14px -3px rgba(10, 20, 38, 0.18),
     0 1px 4px rgba(10, 20, 38, 0.08),
@@ -272,8 +298,8 @@ html, body {
 .nav-tab:active { transform: scale(0.955); }
 .nav-tab.active {
   font-weight: 700;
-  color: var(--accent);
-  background: rgba(255, 255, 255, 0.88);
+  color: #00578e;
+  background: linear-gradient(175deg, #ffffffb5, #b4e9ff66 58%, #f4fdffb3);
   box-shadow:
     0 3px 10px -2px rgba(0, 119, 194, 0.15),
     inset 0 1px 0.5px rgba(255, 255, 255, 1);
@@ -315,16 +341,16 @@ html, body {
   grid-template-rows: repeat(7, 58px) 10px repeat(2, 58px);
   gap: 5px;
 }
-/* Content-layer tiles: crisp translucent cards without glass-on-glass clutter */
 .pt-tile {
   position: relative;
   width: 58px; height: 58px; border-radius: 12px; padding: 4px 3px;
   display: flex; flex-direction: column; justify-content: space-between; align-items: center;
   cursor: pointer; border: none; text-align: center;
+  background-image: linear-gradient(155deg, #ffffff59, #ffffff08 42%, transparent 64%, #ffffff47);
   backdrop-filter: blur(8px) saturate(102%);
   -webkit-backdrop-filter: blur(8px) saturate(102%);
   box-shadow:
-    0 4px 12px -3px rgba(10, 20, 38, 0.12),
+    0 5px 10px -4px rgba(23, 53, 89, 0.25),
     0 1px 2px rgba(10, 20, 38, 0.05),
     inset 0 1px 1px rgba(255, 255, 255, 0.78),
     inset 0 -3px 8px rgba(255, 255, 255, 0.14),
@@ -542,14 +568,22 @@ html, body {
 
 /* Modal */
 .modal-backdrop {
-  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.24); backdrop-filter: blur(8px);
+  position: fixed; inset: 0;
   display: none; align-items: center; justify-content: center; z-index: 100;
+}
+/* Keep the dimmer behind the lens so the card can sample the actual table. */
+.modal-backdrop::before {
+  content: "";
+  position: absolute; inset: 0;
+  background: rgba(15, 23, 42, 0.20);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
 }
 .modal-backdrop.open { display: flex; }
 .modal-card {
   position: relative;
   width: 390px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.62));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.66), rgba(255, 255, 255, 0.78));
   backdrop-filter: blur(32px) saturate(200%);
   -webkit-backdrop-filter: blur(32px) saturate(200%);
   border-radius: 24px; padding: 24px;

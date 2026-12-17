@@ -28,19 +28,19 @@ Interactive Chemistry Reference & 3D Lab — available on the **Web** and as a n
 ## Build & Run Locally
 
 ### macOS App
-Requires macOS 14+ and Swift 6.0+ (Xcode Command Line Tools):
+Build with Xcode 26 or newer and the macOS 26+ SDK. The minimum runtime is still macOS 14. SwiftUI uses native Liquid Glass on macOS 26+ and alternate materials on older versions.
 
 ```bash
 swift build -c release
 ```
 
-To package `Elements.app` and `Elements.dmg` locally:
+To generate a universal, ad-hoc signed test image at `dist/Elements.dmg`, pass the release version to the packaging script.
 
 ```bash
-cp .build/release/Elements Elements.app/Contents/MacOS/Elements
-rm -f Elements.dmg
-hdiutil create -volname "Elements" -srcfolder Elements.app -ov -format UDZO Elements.dmg
+./scripts/package-macos.sh 1.3.1
 ```
+
+The script passes the SDK path to Clang at link time and checks the linked SDK of both architectures before packaging. Check `xcrun vtool -show-build /Applications/Elements.app/Contents/MacOS/Elements` on an installed copy. Expect `minos 14.0` and `sdk 26.0` or later. When comparing Macs, check Liquid Glass in Appearance and Reduce Transparency in Accessibility → Display.
 
 ### Web App
 Open **[https://m1ra-zhao.github.io/Chemelements/](https://m1ra-zhao.github.io/Chemelements/)**, or serve `web/` locally:
@@ -48,6 +48,8 @@ Open **[https://m1ra-zhao.github.io/Chemelements/](https://m1ra-zhao.github.io/C
 ```bash
 python3 -m http.server 8080 --directory web
 ```
+
+The site loads `web/liquid-glass.js` directly. Chromium uses SVG displacement on the backdrop. Safari and Firefox use translucent blur and CSS highlights. The browser effects are independent of SwiftUI. Reload once after the updated service worker activates to use the new cached assets.
 
 ## Project Structure
 

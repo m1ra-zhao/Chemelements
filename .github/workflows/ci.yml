@@ -19,6 +19,7 @@ jobs:
         run: |
           node --check web/chem_3d.js
           node --check web/chem_engine.js
+          node --check web/liquid-glass.js
           node --check web/app.js
           node --check web/sw.js
       - name: Run Chemistry Engine Regression Tests
