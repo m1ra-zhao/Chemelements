@@ -1760,7 +1760,9 @@
 
   // ---------- 6. Spectrum ----------
   let spElement = BY_Z.get(1) || ELEMENTS[0];
-  let spLineIdx = 0;
+  let spLines = window.Spectrum.linesFor(spElement.sym);
+  let spLineIdx = window.Spectrum.strongest(spLines);
+  let spAbsorbing = false, spStart = performance.now(), spFrozen = 0;
   let spPlaying = true;
 
   function nmToRGB(w) {
@@ -1789,59 +1791,110 @@
       return `<button class="glass-btn ${active ? "primary" : ""}" data-spz="${e.z}" style="padding:4px 10px;font-size:11px;">${e.z} <strong>${e.sym}</strong></button>`;
     }).join("");
     document.querySelectorAll("[data-spz]").forEach(b => b.addEventListener("click", () => {
-      spElement = BY_Z.get(Number(b.dataset.spz)); spLineIdx = 0; renderSpectrumUI();
+      selectSpectrum(BY_Z.get(Number(b.dataset.spz)));
     }));
 
-    const lines = spElement.spec || [];
-    spLineIdx = Math.min(spLineIdx, Math.max(0, lines.length - 1));
-    document.getElementById("spLineCount").textContent = `${lines.length} lines`;
-
+    const lines = spLines;
+    const active = lines[spLineIdx];
     const emBar = document.getElementById("spEmissionBar");
     const abBar = document.getElementById("spAbsorptionBar");
-    const stops = [];
-    for (let nm = 380; nm <= 750; nm += 15) stops.push(`${nmToRGB(nm)} ${((nm - 380) / 370 * 100).toFixed(1)}%`);
-    abBar.style.background = `linear-gradient(90deg, ${stops.join(",")})`;
-
-    emBar.innerHTML = lines.map((l, idx) => {
-      const pct = ((l.nm - 380) / 370 * 100).toFixed(2);
-      const c = nmToRGB(l.nm);
-      return `<div class="sp-line" data-lidx="${idx}" style="left:${pct}%;background:${c};box-shadow:0 0 ${idx === spLineIdx ? 10 : 5}px ${c};width:${idx === spLineIdx ? 4 : 2.5}px"></div>`;
-    }).join("");
-    abBar.innerHTML = lines.map((l, idx) => {
-      const pct = ((l.nm - 380) / 370 * 100).toFixed(2);
-      return `<div class="sp-line" data-lidx="${idx}" style="left:${pct}%;background:rgba(0,0,0,0.88);width:${idx === spLineIdx ? 4 : 2.5}px"></div>`;
-    }).join("");
-    document.querySelectorAll("[data-lidx]").forEach(el => el.addEventListener("click", () => {
-      spLineIdx = Number(el.dataset.lidx); renderSpectrumUI();
-    }));
-
+    const summary = document.getElementById("spActiveSummary");
+    const pills = document.getElementById("spLinePills");
+    const play = document.getElementById("spPlayBtn");
+    const phase = document.getElementById("spPhasePill");
+    document.getElementById("spLineCount").textContent = lines.length + (lines.length === 1 ? " line" : " lines");
+    document.getElementById("spSource").href = spElement.z <= 99
+      ? "https://physics.nist.gov/PhysRefData/Handbook/Tables/" + spElement.name.toLowerCase() + "table2.htm"
+      : "https://physics.nist.gov/PhysRefData/Handbook/periodictable.htm";
+    play.disabled = !active;
+    for (const el of [emBar, abBar, pills, phase]) el.replaceChildren();
     document.getElementById("spRuler").innerHTML = [380, 450, 520, 590, 660, 750].map(nm =>
-      `<span style="position:absolute;left:${((nm - 380) / 370 * 100).toFixed(1)}%;top:4px;transform:translateX(-50%)">${nm} nm</span>`
+      `<span style="position:absolute;white-space:nowrap;left:${(nm - 380) / 370 * 100}%;top:4px;transform:translateX(${nm === 380 ? 0 : nm === 750 ? -100 : -50}%)">${nm} nm</span>`
     ).join("");
-
-    const active = lines[spLineIdx] || { nm: 656.3, low: "n=2", up: "n=3" };
-    const ev = (1239.84193 / active.nm).toFixed(2);
-    document.getElementById("spActiveSummary").innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${nmToRGB(active.nm)};margin-right:6px;"></span>${active.nm.toFixed(1)} nm • ΔE = ${ev} eV • <span style="color:var(--accent)">${active.up} → ${active.low}</span>`;
-
-    document.getElementById("spLinePills").innerHTML = lines.map((l, idx) => {
-      const c = nmToRGB(l.nm);
-      return `<button class="glass-btn ${idx === spLineIdx ? "cyan" : ""}" data-lidx="${idx}" style="padding:5px 10px;font-size:11px;"><span style="width:4px;height:12px;border-radius:2px;background:${c}"></span>${l.nm.toFixed(1)} nm (${l.up}→${l.low})</button>`;
-    }).join("");
-    document.querySelectorAll("#spLinePills [data-lidx]").forEach(el => el.addEventListener("click", () => {
-      spLineIdx = Number(el.dataset.lidx); renderSpectrumUI();
-    }));
+    if (!active) {
+      summary.textContent = `No neutral ${spElement.sym} lines in this 380–750 nm dataset.`;
+      abBar.style.background = "#182132";
+      phase.textContent = "No transition data available for this selection.";
+      for (const bar of [emBar, abBar]) bar.textContent = "No data";
+      return;
+    }
+    const stops = [];
+    for (let nm = 380; nm <= 750; nm += 5) stops.push(nmToRGB(nm));
+    abBar.style.background = `linear-gradient(90deg, ${stops.join(",")})`;
+    for (const [bar, absorption] of [[emBar, false], [abBar, true]]) {
+      lines.forEach((line, i) => {
+        const mark = document.createElement("div");
+        const color = nmToRGB(line.nm);
+        const selected = i === spLineIdx;
+        mark.className = "sp-line";
+        mark.title = line.nm + " nm";
+        mark.style.left = ((line.nm - 380) / 370 * 100) + "%";
+        mark.style.width = selected ? "2.5px" : "1.25px";
+        mark.style.zIndex = selected ? "1" : "0";
+        mark.style.background = absorption ? "rgba(0,0,0,0.9)" : color;
+        if (!absorption) {
+          mark.style.opacity = selected ? 1 : 0.38 + 0.62 * line.brightness;
+          mark.style.boxShadow = `0 0 ${selected ? 9 : 3}px ${color}`;
+        }
+        if (selected) mark.classList.add("sp-selected");
+        mark.onclick = () => chooseLine(i, absorption);
+        bar.appendChild(mark);
+      });
+    }
+    const direction = spAbsorbing ? [active.low, active.up] : [active.up, active.low];
+    summary.textContent = `${active.nm} nm · ΔE = ${active.energy.toFixed(3)} eV · ${direction.join(" → ")}`;
+    const picker = document.createElement("select");
+    picker.setAttribute("aria-label", "Wavelength in air");
+    lines.forEach((line, i) => {
+      const label = line.nm + " nm" + (line.n ? `  (n = 2 ↔ ${line.n})` : "");
+      picker.add(new Option(label, i));
+    });
+    picker.selectedIndex = spLineIdx;
+    picker.onchange = () => { chooseLine(picker.selectedIndex, spAbsorbing); pills.querySelector("select").focus(); };
+    pills.appendChild(picker);
+    for (const [label, absorption] of [["Emission", false], ["Absorption", true]]) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.className = "glass-btn" + (absorption === spAbsorbing ? " cyan" : "");
+      button.setAttribute("aria-pressed", String(absorption === spAbsorbing));
+      button.onclick = () => chooseLine(spLineIdx, absorption);
+      pills.appendChild(button);
+    }
   }
 
+  function chooseLine(i, absorption) {
+    spLineIdx = i;
+    spAbsorbing = absorption;
+    spStart = performance.now();
+    spFrozen = 0;
+    renderSpectrumUI();
+  }
+  function selectSpectrum(element) {
+    spElement = element;
+    spLines = window.Spectrum.linesFor(element.sym);
+    const input = document.getElementById("spSearch");
+    input.value = "";
+    input.setCustomValidity("");
+    chooseLine(window.Spectrum.strongest(spLines), false);
+  }
   function searchSpectrum() {
-    const q = document.getElementById("spSearch").value.trim().toLowerCase();
-    if (!q) return;
-    const m = ELEMENTS.find(e => String(e.z) === q || e.sym.toLowerCase() === q || e.name.toLowerCase().includes(q));
-    if (m) { spElement = m; spLineIdx = 0; document.getElementById("spSearch").value = ""; renderSpectrumUI(); }
+    const input = document.getElementById("spSearch");
+    const element = window.Spectrum.findElement(ELEMENTS, input.value);
+    if (element) selectSpectrum(element);
+    else {
+      input.setCustomValidity("Enter an element name, symbol or atomic number.");
+      input.reportValidity();
+    }
   }
   document.getElementById("spSelectBtn").addEventListener("click", searchSpectrum);
+  document.getElementById("spSearch").addEventListener("input", e => e.target.setCustomValidity(""));
   document.getElementById("spSearch").addEventListener("keydown", e => { if (e.key === "Enter") searchSpectrum(); });
   document.getElementById("spPlayBtn").addEventListener("click", e => {
-    spPlaying = !spPlaying; e.currentTarget.textContent = spPlaying ? "⏸ Pause" : "▶ Play";
+    const now = performance.now();
+    if (spPlaying) spFrozen = now - spStart;
+    else spStart = now - spFrozen;
+    spPlaying = !spPlaying;
+    e.currentTarget.textContent = spPlaying ? "⏸ Pause" : "▶ Play";
   });
 
   function drawSpectrumFrame(now) {
@@ -1850,72 +1903,51 @@
     const dpr = window.devicePixelRatio || 1;
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    if (canvas.width !== w * dpr || canvas.height !== h * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-
-    const t = spPlaying ? ((now / 1000) % 5.6) / 5.6 : 0.78;
-    const active = (spElement.spec && spElement.spec[spLineIdx]) || { nm: 656.3, low: "n=2", up: "n=3" };
-    const pCol = nmToRGB(active.nm);
-
+    const active = spLines[spLineIdx];
+    if (!active) return;
+    // Two energy levels, not classical orbital radii. The vertical gap scales with ΔE.
+    const t = (Math.max(0, spPlaying ? now - spStart : spFrozen) % 4000) / 4000;
+    const u = Math.max(0, Math.min(1, (t - 0.36) / 0.22));
+    const low = h * .78, high = low - h * .56 * active.energy / 3.27;
+    const before = spAbsorbing ? low : high, after = spAbsorbing ? high : low;
+    const mid = w * .44, ex = w * .32;
+    const col = nmToRGB(active.nm);
     const pill = document.getElementById("spPhasePill");
-    if (t < 0.22) { pill.textContent = `1. Ground State (${active.low}) — Electron orbits in lowest stable level`; pill.style.background = "rgba(38,133,224,0.12)"; }
-    else if (t < 0.44) { pill.textContent = `2. Excitation (Energy Absorbed) — Jumps to ${active.up}`; pill.style.background = "rgba(235,133,36,0.14)"; }
-    else if (t < 0.66) { pill.textContent = `3. Excited State (${active.up}) — Higher-energy orbit (unstable)`; pill.style.background = "rgba(217,82,115,0.14)"; }
-    else { pill.textContent = `4. Relaxation & Light Emission — Releases ${active.nm.toFixed(1)} nm photon`; pill.style.background = "rgba(0,188,224,0.14)"; }
-
-    const cx = w * 0.44, cy = h * 0.48, maxR = Math.min(w * 0.35, h * 0.38);
-    const groundR = maxR * 0.4, excitedR = maxR * 0.95;
-
-    [
-      [groundR, "rgba(0,220,255,0.45)", []],
-      [maxR * 0.68, "rgba(255,255,255,0.14)", [4, 4]],
-      [excitedR, "rgba(255,155,45,0.48)", [5, 5]]
-    ].forEach(([r, col, dash]) => {
-      ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.setLineDash(dash);
-      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-    });
-    ctx.setLineDash([]);
-
-    ctx.fillStyle = "rgba(0,220,255,0.85)"; ctx.font = "600 10px var(--font-sans)"; ctx.textAlign = "center";
-    ctx.fillText(`Ground State (${active.low})`, cx, cy + groundR + 13);
-    ctx.fillStyle = "rgba(255,165,60,0.9)";
-    ctx.fillText(`Excited State (${active.up})`, cx, cy - excitedR - 10);
-
-    ctx.fillStyle = (CAT_COLORS[spElement.cat] || "#478ce0") + "44";
-    ctx.strokeStyle = CAT_COLORS[spElement.cat] || "#478ce0";
-    ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#fff"; ctx.font = "700 13px var(--font-sans)"; ctx.textBaseline = "middle";
-    ctx.fillText(spElement.sym, cx, cy);
-
-    let curR = groundR;
-    if (t >= 0.22 && t < 0.44) curR = groundR + (excitedR - groundR) * (1 - Math.pow(1 - (t - 0.22) / 0.22, 3));
-    else if (t >= 0.44 && t < 0.66) curR = excitedR;
-    else if (t >= 0.66 && t < 0.80) { const u = (t - 0.66) / 0.14; curR = excitedR - (excitedR - groundR) * (u * u * (3 - 2 * u)); }
-
-    const ang = t * Math.PI * 4.5;
-    const ex = cx + Math.cos(ang) * curR, ey = cy + Math.sin(ang) * curR;
-
-    if (t >= 0.72) {
-      const u = (t - 0.72) / 0.28;
-      const ox = cx + groundR * 0.85, oy = cy - groundR * 0.25;
-      const dist = (w - ox - 24) * u;
-      const hx = ox + dist, hy = oy - dist * 0.15;
-      const wLen = Math.min(60, Math.max(16, dist));
-      ctx.strokeStyle = pCol; ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      for (let i = 0; i <= 24; i++) {
-        const f = i / 24;
-        const bx = (hx - wLen) + wLen * f, by = (hy + wLen * 0.15) - wLen * 0.15 * f + Math.sin(f * Math.PI * 5) * 6;
-        if (i === 0) ctx.moveTo(bx, by); else ctx.lineTo(bx, by);
-      }
-      ctx.stroke();
-      ctx.fillStyle = pCol; ctx.beginPath(); ctx.arc(hx, hy, 4.5, 0, Math.PI * 2); ctx.fill();
-      ctx.font = "700 10.5px var(--font-sans)"; ctx.fillText(`hν (${active.nm.toFixed(1)} nm)`, hx, hy - 14);
+    const message = `${spAbsorbing ? "Absorption" : "Emission"} · ${spElement.sym} I · ${active.nm} nm · ${active.energy.toFixed(3)} eV`;
+    if (pill.textContent !== message) pill.textContent = message;
+    ctx.textAlign = "left";
+    ctx.font = "600 13px system-ui";
+    for (const [y, name, color, offset] of [[low, active.low, "#7ce6ff", 21], [high, active.up, "#ffc172", -10]]) {
+      ctx.fillStyle = color;
+      ctx.fillRect(w * .08, y, w * .52, 2);
+      ctx.fillText(name, w * .08, y + offset, w * .55);
     }
-
-    ctx.fillStyle = "rgba(0,225,255,0.28)"; ctx.beginPath(); ctx.arc(ex, ey, 11, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#00e1ff"; ctx.beginPath(); ctx.arc(ex, ey, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#a7bacc";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(ex, before); ctx.lineTo(ex, after); ctx.stroke();
+    const sign = spAbsorbing ? 1 : -1;
+    ctx.beginPath(); ctx.moveTo(ex - 5, after + sign * 9); ctx.lineTo(ex, after);
+    ctx.lineTo(ex + 5, after + sign * 9); ctx.stroke();
+    const y = before + (after - before) * u * u * (3 - 2 * u);
+    ctx.fillStyle = "#66eaff"; ctx.beginPath(); ctx.arc(ex, y, 7, 0, 2 * Math.PI); ctx.fill();
+    ctx.textAlign = "center"; ctx.fillStyle = "#e4ecf9";
+    ctx.fillText(active.energy.toFixed(3) + " eV", mid + .03*w, (low + high) / 2 + 4, .23*w);
+    const f = spAbsorbing ? 1 - t / .40 : (t - .55) / .45;
+    if (f >= 0 && f <= 1) {
+      const start = w * (.33 + .46 * f), py = low - 9;
+      ctx.save();
+      ctx.shadowColor = col; ctx.shadowBlur = 7; ctx.strokeStyle = col; ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let i = 0; i <= 64; i++) ctx.lineTo(start + w * .15 * i / 64, py + 6 * Math.sin(i * Math.PI / 10 * 550 / active.nm));
+      ctx.stroke(); ctx.restore();
+    }
+    ctx.fillStyle = "#cad9ee"; ctx.font = "12px system-ui";
+    ctx.fillText(spAbsorbing ? "← Photon in" : "Photon out →", w * .79, low + 18, .35*w);
   }
 
   // ---------- 7. Atomic Structure (3D Nucleus, Bohr Shells, s/p/d/f Orbitals & Cloud) ----------
@@ -2599,6 +2631,8 @@
     spLastIrPeaks = peaks || [];
     const canvas = document.getElementById("spIrCanvas");
     if (!canvas) return;
+    canvas.style.display = spLastIrPeaks.length ? "block" : "none";
+    if (!spLastIrPeaks.length) return;
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     const ctx = canvas.getContext("2d");
@@ -2696,16 +2730,16 @@
       const out = document.getElementById("spIrResults");
       const msOut = document.getElementById("spMsResults");
       if (!out) return;
-      const sp = Chem.resolve(q);
+      const sp = Chem.resolveSpectra(q);
       if (!sp) {
-        out.innerHTML = `<span style="font-size:11.5px;color:#c7381e;">Unrecognized molecule: "${q}"</span>`;
+        out.textContent = "Unrecognized molecule. Try ethanol or acetone.";
         if (msOut) msOut.innerHTML = "";
         drawSimulatedIR([]);
         return;
       }
       const peaks = Chem.matchIRPeaks(sp);
       if (!peaks.length) {
-        out.innerHTML = `<span style="font-size:11.5px;color:rgba(0,0,0,0.55);">${sp.formula}: No organic IR functional-group bands detected</span>`;
+        out.textContent = "No supported organic IR bands for this structure.";
       } else {
         out.innerHTML = peaks.map(p =>
           `<span class="ir-peak-pill"><span style="width:8px;height:8px;border-radius:50%;background:${p.color};"></span><span>${p.bond}</span><strong style="color:var(--accent);">${p.range}</strong><small style="color:rgba(0,0,0,0.5);">${p.intensity}</small></span>`
@@ -2715,7 +2749,7 @@
       if (msOut && Chem.analyzeMassSpec) {
         const ms = Chem.analyzeMassSpec(sp);
         msOut.innerHTML = ms && ms.fragments.length
-          ? `<span style="font:700 11px var(--font-sans);color:rgba(0,0,0,0.62);align-self:center;">MS Peaks:</span>` + ms.fragments.map(f => `<span class="ms-frag-pill"><strong>m/z ${f.mz}</strong> ${f.label} <small style="color:rgba(0,0,0,0.5)">${f.note}</small></span>`).join("")
+          ? `<span style="font:700 11px var(--font-sans);color:rgba(0,0,0,0.62);align-self:center;">Possible MS ions (nominal m/z)</span>` + ms.fragments.map(f => `<span class="ms-frag-pill"><strong>m/z ${f.mz}</strong> ${f.label} <small style="color:rgba(0,0,0,0.5)">${f.note}</small></span>`).join("")
           : "";
       }
     };

@@ -864,3 +864,24 @@ body {
   .sp-top { flex-direction: column; align-items: stretch; }
   .const-row { grid-template-columns: 1fr 48px 1fr; }
 }
+
+/* Keep closely spaced components individually selectable, even on small screens. */
+.sp-wrap .split-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sp-wrap .panel-col { min-width: 0; }
+.sp-bar { display: grid; place-items: center; color: #bfcfea; font-size: 12px; }
+.sp-line::after { content: ""; position: absolute; inset: 0 -2px; }
+.sp-line.sp-selected::before {
+  content: ""; position: absolute; left: 50%; top: 1px; transform: translateX(-50%);
+  border: 5px solid transparent; border-top: 7px solid white; filter: drop-shadow(0 1px 1px #112);
+}
+.sp-note { font-size: 11.5px; line-height: 1.4; color: #455870; }
+#spSource { color: #0066a6; text-decoration: underline; }
+#spLinePills select { border: 1px solid #97b8d5; border-radius: 8px; padding: 4px; font: inherit; font-size: 12px; }
+#spPhasePill { background: #cce4fa; }
+@media (max-width: 900px) {
+  .sp-wrap .split-2 { grid-template-columns: minmax(0, 1fr); flex: none; }
+  .sp-wrap .panel-col:last-child { min-height: 350px; }
+  .sp-wrap .panel-col:first-child { overflow: visible; }
+  #spIrInput { min-width: 70px; }
+  #spIrInput, #spQuickPills { max-width: 100%; }
+}

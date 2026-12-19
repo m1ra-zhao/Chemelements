@@ -3015,81 +3015,180 @@
       return { ok: true, equation: `${fmtSide(reactants)} → ${fmtSide(products)}`, reactants, products };
     }
 
-    // ---------- IR Characteristic Absorption Peak Matcher ----------
-    function matchIRPeaks(sp) {
-      if (!sp || !sp.atoms || !sp.bonds) return [];
-      const atoms = sp.atoms, bonds = sp.bonds;
-      const zAt = i => Array.isArray(atoms[i]) ? atoms[i][0] : (atoms[i].z ?? atoms[i].atomicNumber);
-      const adj = Array.from({ length: atoms.length }, () => []);
-      bonds.forEach(([u, v, o]) => { if (u < atoms.length && v < atoms.length) { adj[u].push([v, o]); adj[v].push([u, o]); } });
-
-      let hasOH = false, hasCOOH = false, hasNH = false, hasCN = false, hasCC3 = false, hasCO2 = false, hasCC2 = false, hasCO1 = false, hasCH = false, hasCX = false;
-      bonds.forEach(([u, v, o]) => {
-        const zu = zAt(u), zv = zAt(v);
-        if ((zu === 8 && zv === 1) || (zu === 1 && zv === 8)) {
-          hasOH = true;
-          const oIdx = zu === 8 ? u : v;
-          adj[oIdx].forEach(([cIdx]) => {
-            if (zAt(cIdx) === 6 && adj[cIdx].some(([nb, ord]) => zAt(nb) === 8 && ord === 2)) hasCOOH = true;
-          });
+    // Only inspect a dynamic graph when the IUPAC parser supplied its connectivity.
+    function parsedIRGroups(sp) {
+      if (!sp.id?.startsWith("iupac_") || !sp.atoms || !sp.bonds) return new Set();
+      const z = sp.atoms.map(a => Array.isArray(a) ? a[0] : a.z ?? a.atomicNumber);
+      const adj = z.map(() => []);
+      for (const [u, v, order] of sp.bonds) {
+        if (!adj[u] || !adj[v]) return new Set();
+        adj[u].push([v, order]);
+        adj[v].push([u, order]);
+      }
+      const has = (i, element, order = 1) => adj[i].some(([k, o]) => z[k] === element && o === order);
+      const groups = new Set();
+      z.forEach((element, i) => {
+        if (element !== 6) return;
+        const carbonyl = has(i, 8, 2);
+        if (has(i, 1)) {
+          if (has(i, 6, 3)) groups.add("alkyneH");
+          else if (has(i, 6, 2) || has(i, 7, 2)) groups.add("vinylH");
+          else if (carbonyl) groups.add("aldehydeH");
+          else groups.add("alkylH");
         }
-        if ((zu === 7 && zv === 1) || (zu === 1 && zv === 7)) hasNH = true;
-        if (o === 3 && ((zu === 6 && zv === 7) || (zu === 7 && zv === 6))) hasCN = true;
-        if (o === 3 && zu === 6 && zv === 6) hasCC3 = true;
-        if (o === 2 && ((zu === 6 && zv === 8) || (zu === 8 && zv === 6))) hasCO2 = true;
-        if (o === 2 && zu === 6 && zv === 6) hasCC2 = true;
-        if (o === 1 && ((zu === 6 && zv === 8) || (zu === 8 && zv === 6))) hasCO1 = true;
-        if ((zu === 6 && zv === 1) || (zu === 1 && zv === 6)) hasCH = true;
-        if ((zu === 6 && [17, 35, 53].includes(zv)) || (zv === 6 && [17, 35, 53].includes(zu))) hasCX = true;
+        if (has(i, 7, 3)) groups.add("nitrile");
+        // Symmetric stretches of acetylene and ethylene are IR inactive.
+        if (has(i, 6, 3) && sp.id !== "C2H2") groups.add("alkyne");
+        if (has(i, 6, 2) && sp.id !== "C2H4") groups.add("alkene");
+        if (has(i, 17)) groups.add("chloro");
+        if (has(i, 35)) groups.add("bromo");
+        for (const [k, order] of adj[i]) {
+          if (order !== 1) continue;
+          if (z[k] === 7 && has(k, 1)) groups.add("nh");
+          if (z[k] !== 8) continue;
+          groups.add("co");
+          if (has(k, 1)) groups.add(carbonyl ? "acid" : "alcohol");
+        }
+        if (carbonyl) {
+          if (has(i, 7)) groups.add("amide");
+          else if (has(i, 17)) groups.add("acylChloride");
+          else if (has(i, 8) && adj[i].some(([k, o]) => o === 1 && z[k] === 8 && !has(k, 1))) groups.add("ester");
+          else groups.add("carbonyl");
+        }
       });
+      return groups;
+    }
 
+    // Identify the named catalog compounds explicitly. Some 3D structures are
+    // drawn by a formula-based layout heuristic which cannot determine isomers.
+    // Sugars are shown in cyclic form, amino acids in the neutral drawing.
+    const irGroups = {
+      CH4: "alkylH", C2H6: "alkylH", C3H8: "alkylH", C4H10: "alkylH",
+      C5H12: "alkylH", C6H14: "alkylH", C2H4: "vinylH", C2H2: "alkyneH",
+      C4H6: "vinylH alkene", C6H10: "alkylH vinylH alkene",
+      C6H6: "vinylH ring", C7H8: "vinylH alkylH ring", C5H5N: "vinylH ring",
+      C8H8: "vinylH ring alkene", C6H5NH2: "vinylH ring nh", C6H5NO2: "vinylH ring nitro",
+      C6H5Cl: "vinylH ring chloro", C6H5Br: "vinylH ring bromo",
+      CH3Cl: "alkylH chloro", CHCl3: "alkylH chloro", CCl4: "chloro",
+      C2H4Cl2: "alkylH chloro", C2H5Br: "alkylH bromo", CH3CN: "alkylH nitrile",
+      CH3OH: "alkylH alcohol co", C2H5OH: "alkylH alcohol co", C6H5OH: "vinylH ring alcohol co",
+      C2H6O2: "alkylH alcohol co", C3H8O3: "alkylH alcohol co", C4H10O: "alkylH co",
+      HCHO: "aldehydeH carbonyl", CH3CHO: "alkylH aldehydeH carbonyl",
+      C6H5CHO: "vinylH ring aldehydeH carbonyl", C4H6O: "vinylH alkylH alkene aldehydeH carbonyl",
+      CH3COCH3: "alkylH carbonyl", C8H8O: "vinylH ring alkylH carbonyl",
+      HCOOH: "acid carbonyl co", CH3COOH: "alkylH acid carbonyl co", H2C2O4: "acid carbonyl co",
+      C6H5COOH: "vinylH ring acid carbonyl co", C7H6O3: "vinylH ring acid alcohol carbonyl co",
+      C9H8O4: "vinylH ring alkylH acid carbonyl ester co", CH3COOC2H5: "alkylH ester co",
+      C4H6O3: "alkylH anhydride co", CH3COCl: "alkylH acylChloride chloro",
+      "CO(NH2)2": "nh amide", C2H5NO2: "alkylH nh acid carbonyl co", C8H10N4O2: "alkylH vinylH amide",
+      C3H6O3: "alkylH acid alcohol carbonyl co", C6H8O7: "alkylH acid alcohol carbonyl co",
+      C6H8O6: "alkylH alcohol alkene ester co", C6H12O6: "alkylH alcohol co", Fructose: "alkylH alcohol co",
+      C12H22O11: "alkylH alcohol co", Lactose: "alkylH alcohol co", Maltose: "alkylH alcohol co"
+    };
+
+    // Never accept substring search suggestions (e.g. "acetate" → ethyl
+    // acetate) as identifications. Resolve isomers by their full name.
+    const irKey = name => normSub(name).toLowerCase().replace(/\s+/g, "").replace(/–/g, "-");
+    const irExamples = {
+      C2H5OH: ["propanol", "propan-1-ol", "1-propanol", "2-propanol", "propan-2-ol", "isopropanol",
+        "butanol", "butan-1-ol", "butan-2-ol", "1-butanol", "2-butanol"],
+      C4H10O: ["dimethyl ether", "methoxymethane", "methoxyethane"],
+      CH3CHO: ["propanal", "butanal"],
+      CH3COCH3: ["butanone", "butan-2-one"],
+      CH3COOC2H5: ["methyl ethanoate", "methyl acetate", "methyl propanoate", "ethyl propanoate"],
+      CH3COOH: ["propanoic acid", "butanoic acid"],
+      C6H10: ["propene", "but-1-ene", "1-butene"]
+    };
+    const irByName = new Map();
+    for (const sp of speciesList) {
+      if (!irGroups[sp.id]) continue;
+      for (const name of [sp.id, sp.name, ...sp.aliases, ...(irExamples[sp.id] || [])]) {
+        irByName.set(irKey(name), sp.id);
+      }
+    }
+    function resolveSpectra(q) {
+      const sp = resolve(q);
+      if (!sp) return null;
+      const key = irKey(q);
+      const bandID = irByName.get(key);
+      if (!bandID && !sp.id.startsWith("custom_") && !sp.id.startsWith("iupac_") &&
+          ![sp.id, sp.name, ...sp.aliases].some(name => irKey(name) === key)) return null;
+      return { ...sp, bandID };
+    }
+
+    function matchIRPeaks(sp) {
+      if (!sp?.elementCounts?.[6]) return [];
+      const names = irGroups[sp.bandID || sp.id];
+      const groups = names ? new Set(names.split(" ")) : parsedIRGroups(sp);
       const peaks = [];
-      if (hasCOOH) peaks.push({ bond: "O–H (Carboxylic Acid)", range: "2500–3300 cm⁻¹", intensity: "Very Broad", color: "#0d9ee0", center: 2950, width: 320, depth: 0.72 });
-      else if (hasOH) peaks.push({ bond: "O–H (Alcohol / Phenol)", range: "3200–3550 cm⁻¹", intensity: "Broad, Strong", color: "#0d9ee0", center: 3380, width: 160, depth: 0.75 });
-      if (hasNH) peaks.push({ bond: "N–H (Amine / Amide)", range: "3300–3500 cm⁻¹", intensity: "Medium", color: "#576beb", center: 3400, width: 85, depth: 0.45 });
-      if (hasCH) peaks.push({ bond: "C–H (Alkane / Alkene)", range: "2850–3100 cm⁻¹", intensity: "Medium–Strong", color: "#64748b", center: 2960, width: 70, depth: 0.60 });
-      if (hasCN) peaks.push({ bond: "C≡N (Nitrile)", range: "2210–2260 cm⁻¹", intensity: "Sharp, Medium", color: "#8b5cf6", center: 2240, width: 30, depth: 0.50 });
-      if (hasCC3) peaks.push({ bond: "C≡C (Alkyne)", range: "2100–2260 cm⁻¹", intensity: "Weak–Medium", color: "#ec4899", center: 2150, width: 35, depth: 0.35 });
-      if (hasCO2) peaks.push({ bond: "C=O (Carbonyl)", range: "1680–1750 cm⁻¹", intensity: "Very Strong", color: "#ef4444", center: 1715, width: 35, depth: 0.88 });
-      if (hasCC2) peaks.push({ bond: "C=C (Alkene / Aromatic)", range: "1580–1680 cm⁻¹", intensity: "Medium", color: "#f59e0b", center: 1630, width: 40, depth: 0.48 });
-      if (hasCO1) peaks.push({ bond: "C–O (Alcohol / Ester / Ether)", range: "1050–1300 cm⁻¹", intensity: "Strong", color: "#10b981", center: 1180, width: 65, depth: 0.72 });
-      if (hasCX) peaks.push({ bond: "C–Cl / C–Br (Halide)", range: "550–850 cm⁻¹", intensity: "Strong", color: "#06b6d4", center: 720, width: 55, depth: 0.68 });
+      function add(group, bond, range, intensity, color, center, width, depth) {
+        if (groups.has(group)) peaks.push({ bond, range: range + " cm⁻¹", intensity, color, center, width, depth });
+      }
+      add("acid", "O–H (Carboxylic Acid)", "2500–3300", "Very Broad", "#0d9ee0", 2950, 320, 0.72);
+      add("alcohol", "O–H (Alcohol / Phenol)", "3200–3600", "Broad, Strong", "#0d9ee0", 3380, 160, 0.75);
+      add("nh", "N–H (Amine / Amide)", "3300–3500", "Medium", "#576beb", 3400, 85, 0.45);
+      add("alkyneH", "≡C–H", "3260–3330", "Sharp", "#64748b", 3300, 32, 0.58);
+      add("vinylH", "C–H (sp²)", "3000–3100", "Medium", "#64748b", 3060, 42, 0.5);
+      add("alkylH", "C–H (sp³)", "2850–3000", "Medium–Strong", "#64748b", 2940, 70, 0.6);
+      add("aldehydeH", "C–H (Aldehyde)", "2695–2830", "Variable", "#64748b", 2720, 35, 0.39);
+      add("nitrile", "C≡N (Nitrile)", "2210–2260", "Sharp, Medium", "#8b5cf6", 2240, 30, 0.5);
+      add("alkyne", "C≡C (Alkyne)", "2100–2260", "Weak / Variable", "#ec4899", 2150, 35, 0.3);
+      add("anhydride", "C=O (Anhydride)", "1800–1850", "Strong", "#ef4444", 1820, 25, 0.81);
+      add("anhydride", "C=O (Anhydride)", "1740–1790", "Strong", "#ef4444", 1760, 25, 0.81);
+      add("acylChloride", "C=O (Acyl Chloride)", "1780–1815", "Strong", "#ef4444", 1800, 35, 0.81);
+      add("ester", "C=O (Ester)", "1715–1760", "Strong", "#ef4444", 1740, 30, 0.84);
+      add("carbonyl", "C=O (Carbonyl)", "1680–1750", "Very Strong", "#ef4444", 1715, 35, 0.88);
+      add("amide", "C=O (Amide)", "1630–1690", "Strong", "#ef4444", 1665, 35, 0.83);
+      add("alkene", "C=C (Alkene)", "1620–1680", "Variable", "#f59e0b", 1650, 35, 0.48);
+      add("ring", "Aromatic ring", "1450–1600", "Variable", "#f59e0b", 1580, 35, 0.48);
+      add("nitro", "NO₂ (Asymmetric)", "1500–1570", "Strong", "#8b5cf6", 1530, 25, 0.72);
+      add("nitro", "NO₂ (Symmetric)", "1300–1370", "Strong", "#8b5cf6", 1350, 25, 0.72);
+      add("co", "C–O", "1000–1320", "Strong", "#10b981", 1180, 65, 0.72);
+      add("chloro", "C–Cl", "600–850", "Strong", "#06b6d4", 720, 55, 0.68);
+      add("bromo", "C–Br", "500–690", "Strong", "#06b6d4", 590, 48, 0.68);
       return peaks;
     }
 
     // ---------- Mass Spectrometry (M+ & Common Neutral-Loss Fragments) ----------
     function analyzeMassSpec(sp) {
       if (!sp || !sp.elementCounts) return null;
-      let exactMass = 0;
-      Object.entries(sp.elementCounts).forEach(([zStr, cnt]) => {
-        const el = byZ.get(Number(zStr));
-        exactMass += (el?.mass || 0) * cnt;
+      // Nominal singly charged mass uses the major isotope, not rounded atomic weights.
+      const isotope = {1:1, 6:12, 7:14, 8:16, 9:19, 14:28, 15:31, 16:32, 17:35, 35:79, 53:127};
+      if (!sp.elementCounts[6] || sp.charge || sp.id === "C") return null;
+      let averageMass = 0, mPlus = 0;
+      for (const [z, count] of Object.entries(sp.elementCounts)) {
+        if (!isotope[z]) return null;
+        averageMass += byZ.get(+z).mass * count;
+        mPlus += isotope[z] * count;
+      }
+      const {1:h = 0, 6:c, 17:cl = 0, 35:br = 0} = sp.elementCounts;
+      const fragments = [{ mz: mPlus, label: "M⁺• (Molecular Ion)", note: "major isotopes" }];
+      if (cl + br === 1) fragments.push({
+        mz: mPlus + 2, label: cl ? "M+2 (³⁷Cl)" : "M+2 (⁸¹Br)",
+        note: cl ? "M/M+2 ≈ 3:1" : "M/M+2 ≈ 1:1"
       });
-      const mPlus = Math.round(exactMass);
-      const c = sp.elementCounts[6] || 0;
-      const h = sp.elementCounts[1] || 0;
-      const o = sp.elementCounts[8] || 0;
-      const n = sp.elementCounts[7] || 0;
-      const cl = sp.elementCounts[17] || 0;
-      const br = sp.elementCounts[35] || 0;
-      const fragments = [{ mz: mPlus, label: "M⁺ (Molecular Ion)", note: `${sp.formula}•⁺` }];
-      if (cl > 0) fragments.push({ mz: mPlus + 2, label: "M+2 (³⁷Cl Isotope)", note: "~3:1 intensity ratio" });
-      if (br > 0) fragments.push({ mz: mPlus + 2, label: "M+2 (⁸¹Br Isotope)", note: "~1:1 intensity ratio" });
+      if (cl + br > 1) {
+        for (let i = 1; i <= cl + br && i <= 7; i++) {
+          fragments.push({ mz: mPlus + 2*i, label: "M+" + 2*i, note: "halogen isotopes" });
+        }
+      }
       const ir = matchIRPeaks(sp);
       const hasCOOH = ir.some(p => p.bond.includes("Carboxylic"));
       const hasOH = ir.some(p => p.bond.includes("O–H"));
       const hasCO = ir.some(p => p.bond.includes("C=O"));
-      if (c >= 1 && h >= 3 && mPlus > 15) fragments.push({ mz: mPlus - 15, label: "[M−15]⁺", note: "Loss of •CH₃" });
+      const methyl = ["C2H6", "C3H8", "C4H10", "C5H12", "C6H14", "C7H8", "CH3OH", "C2H5OH",
+        "CH3COOH", "CH3COOC2H5", "CH3CHO", "CH3COCH3", "CH3CN", "C8H8O", "C2H5Br", "C4H10O"].includes(sp.id);
+      if (methyl && mPlus > 15) fragments.push({ mz: mPlus - 15, label: "[M−15]⁺", note: "Loss of •CH₃" });
       if (hasOH && mPlus > 17) fragments.push({ mz: mPlus - 17, label: "[M−17]⁺", note: "Loss of •OH" });
-      if ((hasOH || o >= 1) && h >= 2 && mPlus > 18) fragments.push({ mz: mPlus - 18, label: "[M−18]⁺", note: "Loss of H₂O" });
+      if (hasOH && c >= 2 && h >= 2 && mPlus > 18) fragments.push({ mz: mPlus - 18, label: "[M−18]⁺", note: "Loss of H₂O" });
       if (hasCO && mPlus > 28) fragments.push({ mz: mPlus - 28, label: "[M−28]⁺", note: "Loss of CO" });
-      if (c >= 2 && h >= 5 && mPlus > 29) fragments.push({ mz: mPlus - 29, label: "[M−29]⁺", note: "Loss of •C₂H₅ or •CHO" });
+      if (["C2H5OH", "C2H5Br", "CH3COOC2H5"].includes(sp.id)) fragments.push({ mz: mPlus - 29, label: "[M−29]⁺", note: "Loss of •C₂H₅" });
       if (cl > 0 && mPlus > 35) fragments.push({ mz: mPlus - 35, label: "[M−35]⁺", note: "Loss of •Cl" });
       if (hasCOOH && mPlus > 45) fragments.push({ mz: mPlus - 45, label: "[M−45]⁺", note: "Loss of •COOH" });
       if (br > 0 && mPlus > 79) fragments.push({ mz: mPlus - 79, label: "[M−79]⁺", note: "Loss of •Br" });
-      if (c >= 6 && h >= 5 && mPlus >= 77) fragments.push({ mz: 77, label: "m/z 77", note: "C₆H₅⁺ (Phenyl cation)" });
-      if (n > 0 && mPlus >= 30) fragments.push({ mz: 30, label: "m/z 30", note: "CH₂=NH₂⁺ (Amine α-cleavage)" });
-      return { molarMass: +exactMass.toFixed(2), molecularIon: mPlus, fragments: fragments.slice(0, 8) };
+      if (sp.id?.startsWith("C6H5") && h >= 5) fragments.push({ mz: 77, label: "m/z 77", note: "C₆H₅⁺ (Phenyl cation)" });
+      if (sp.id === "C2H5NO2") fragments.push({ mz: 30, label: "m/z 30", note: "CH₂=NH₂⁺ (Amine α-cleavage)" });
+      return { molarMass: +averageMass.toFixed(2), molecularIon: mPlus, fragments: fragments.slice(0, 8) };
     }
 
     // ---------- VSEPR Geometry & Lone-Pair Analyzer ----------
@@ -3216,7 +3315,7 @@
 
     return {
       resolve, suggestions, predictReaction, analyzePhenomenon, layout3D, buildFromAtoms, formatFormula, parseFormulaCounts,
-      analyzeMolecule, analyzeVSEPR, balanceEquation, matchIRPeaks, analyzeMassSpec,
+      analyzeMolecule, analyzeVSEPR, balanceEquation, matchIRPeaks, analyzeMassSpec, resolveSpectra, irByName,
       atomic: { getSubshells, getShells, getIsotopes, toSup }
     };
   }

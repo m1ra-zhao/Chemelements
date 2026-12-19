@@ -16,6 +16,16 @@ Interactive Chemistry Reference & 3D Lab — available on the **Web** and as a n
 - **Reactions & Beaker Simulation:** Multi-reactant reaction predictor (combustion, redox, thermite, precipitation, neutralization, 26-metal activity series displacement, and hydrate reactions) with a live Beaker Simulation (phase, color, precipitate, gas, and flame color), built-in **Equation Balancer & Limiting Reagent** calculator, and **Acid–Base Titration Curve Simulator**.
 - **Spectrum:** Visible-range (380–750 nm) atomic emission & absorption line spectra with animated quantum electron transitions and photon release, plus an IR functional group peak matcher.
 
+## Spectrum data and limits
+
+Both clients use the [NIST Handbook of Basic Atomic Spectroscopic Data](https://physics.nist.gov/PhysRefData/Handbook/periodictable.htm). The catalog selects neutral atoms (stage I) in the **Strong Lines** tables, within 380–750 nm in standard air. Wavelengths are converted from Å to nm by dividing by ten. This selection has 2,831 entries across 93 elements. An empty result for another element means no entry in this selection. It says nothing about lines outside the selection.
+
+- [Hydrogen](https://physics.nist.gov/PhysRefData/Handbook/Tables/hydrogentable2.htm) shows Balmer transitions between n = 2 and n = 3…9. Fine-structure components remain individually selectable in the wavelength list. For 491 entries with a matching neutral **Persistent Lines** record, the catalog includes lower and upper term values in cm⁻¹, checked against the photon wavenumber within 0.35 cm⁻¹. See the [sodium doublet](https://physics.nist.gov/PhysRefData/Handbook/Tables/sodiumtable3.htm). Unassigned levels have generic labels.
+- The energy calculation converts air wavelengths to vacuum using the Peck–Reeder refractive index before applying E = hc/λ. See [NIST wavelength and intensity conventions](https://physics.nist.gov/PhysRefData/ASD/Html/lineshelp.html). Colours and brightness are illustrative. Relative emission intensities depend on the source. Absorption markers indicate possible reverse transitions with occupied lower states. They do not predict absorption strengths or the spectrum of a specific sample.
+- The organic IR view illustrates [characteristic group ranges](https://chem.libretexts.org/Ancillary_Materials/Laboratory_Experiments/Wet_Lab_Experiments/Organic_Chemistry_Labs/Lab_I/10%253A_Infrared_Spectroscopy/10.07%253A_Functional_Groups_and_IR_Tables). It uses named examples and idealized dips in transmittance. Use a specific compound name to distinguish isomers. The web MS hints are candidate ions at nominal mass for singly charged ions. Neither panel displays measured data.
+
+After editing `web/spectral_lines.js` or the organic band definitions and aliases, run `node scripts/sync-spectra.js` to update the embedded Swift catalog. Run `node tests/run_ci_tests.js` to check consistency, reference lines and molecular examples.
+
 ## Download & Install (macOS 14+)
 
 1. Download **`Elements.dmg`** from the [Releases](https://github.com/m1ra-zhao/Chemelements/releases) page.

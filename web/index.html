@@ -451,30 +451,31 @@
             <div class="panel-head">
               <div>
                 <h2 class="panel-title">Atomic Line Spectra</h2>
-                <div style="font:400 11.5px var(--font-sans);color:rgba(0,0,0,0.5);">Visible range 380 – 750 nm • Click any spectral line</div>
+                <div style="font:400 11.5px var(--font-sans);color:rgba(0,0,0,0.5);"><a id="spSource" target="_blank" rel="noopener">NIST strong lines</a> · Neutral atoms · 380–750 nm in air</div>
               </div>
-              <span class="badge-cyan" id="spLineCount">4 lines</span>
+              <span class="badge-cyan" id="spLineCount"></span>
             </div>
             <div>
               <div style="display:flex;justify-content:space-between;font:600 12px var(--font-sans);margin-bottom:5px;">
                 <span>✨ Emission Spectrum (Light Released)</span>
-                <span style="color:rgba(0,0,0,0.45);font-size:10.5px;">Excited → Ground State</span>
+                <span style="color:rgba(0,0,0,0.45);font-size:10.5px;">Upper → Lower</span>
               </div>
               <div class="sp-bar" id="spEmissionBar" style="background:#0a0d14;"></div>
             </div>
             <div>
               <div style="display:flex;justify-content:space-between;font:600 12px var(--font-sans);margin-bottom:5px;">
                 <span>Absorption Spectrum</span>
-                <span style="color:rgba(0,0,0,0.45);font-size:10.5px;">Ground → Excited State</span>
+                <span style="color:rgba(0,0,0,0.45);font-size:10.5px;">Lower → Upper</span>
               </div>
               <div class="sp-bar" id="spAbsorptionBar"></div>
             </div>
             <div class="sp-ruler" id="spRuler"></div>
-            <div id="spActiveSummary" style="font:600 13px var(--font-sans);"></div>
+            <div aria-live="polite" id="spActiveSummary" style="font:600 13px var(--font-sans);"></div>
+            <div class="sp-note">Emission brightness is qualitative. Absorption marks possible reverse transitions when the lower level is populated. Use the list for overlapping lines.</div>
             <div id="spLinePills" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
             <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,0,0,0.08);">
               <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
-                <strong style="font:700 12px var(--font-sans);">IR Functional Group Peak Matcher</strong>
+                <strong style="font:700 12px var(--font-sans);">Organic IR · illustrative bands (cm⁻¹)</strong>
                 <input id="spIrInput" type="text" value="acetic acid" placeholder="e.g. ethanol, acetone, acetonitrile" style="flex:1;padding:4px 8px;border-radius:8px;border:1px solid rgba(0,0,0,0.14);font:500 11.5px var(--font-sans);" />
                 <button class="glass-btn cyan" id="spIrBtn" style="padding:4px 10px;font-size:11px;">Match IR</button>
               </div>
@@ -487,8 +488,8 @@
           <div class="glass-panel panel-col">
             <div class="panel-head">
               <div>
-                <h2 class="panel-title">Electron Transition &amp; Photon Release</h2>
-                <div style="font:400 11.5px var(--font-sans);color:rgba(0,0,0,0.5);">Quantum jump between Ground State and Excited State</div>
+                <h2 class="panel-title">Energy Levels &amp; Photons</h2>
+                <div style="font:400 11.5px var(--font-sans);color:rgba(0,0,0,0.5);">Two-level schematic · Energy from vacuum wavelength</div>
               </div>
               <button class="glass-btn" id="spPlayBtn">⏸ Pause</button>
             </div>
@@ -522,6 +523,8 @@
   <script src="chem_3d.js"></script>
   <script src="chem_engine.js"></script>
   <script src="liquid-glass.js"></script>
+  <script src="spectral_lines.js"></script>
+  <script src="spectrum.js"></script>
   <script src="app.js"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol !== "file:") {

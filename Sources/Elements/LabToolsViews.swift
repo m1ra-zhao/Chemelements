@@ -509,71 +509,47 @@ struct TitrationSimulatorCard: View {
     }
 }
 
-// MARK: - 3. IR Functional Group Peak Matcher Card (for SpectrumView)
+// MARK: - 3. Organic IR · illustrative bands (cm⁻¹) Card (for SpectrumView)
+
+struct IRBand: Decodable, Identifiable {
+    let bond: String
+    let range: String
+    let intensity: String
+    let center: Double
+    let width: Double
+    let depth: Double
+    var id: String { bond + range }
+
+    @MainActor static func matches(_ query: String) -> [IRBand] {
+        let key = ChemicalSpeciesCatalog.normalizeForAlias(query)
+        guard let id = SpectrumCatalog.irByName[key] else { return [] }
+        return SpectrumCatalog.bands[id] ?? []
+    }
+}
 
 struct IRPeakMatcherSection: View {
-    struct IRPeak: Identifiable {
-        let id = UUID()
-        let group: String
-        let wavenumber: Double
-        let intensity: String
-        let note: String
-    }
-
-    private final class IRState: ObservableObject {
-        @Published var query: String = "acetic acid"
-    }
-
-    @StateObject private var state = IRState()
-
-    private var matchedPeaks: [IRPeak] {
-        let q = state.query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        var peaks: [IRPeak] = []
-        if q.contains("acetic") || q.contains("ethanoic") || q.contains("carboxylic") || q.contains("cooh") || q.contains("benzoic") {
-            peaks.append(IRPeak(group: "O–H (Acid)", wavenumber: 3000, intensity: "broad", note: "2500–3300 cm⁻¹"))
-            peaks.append(IRPeak(group: "C=O", wavenumber: 1715, intensity: "strong", note: "1700–1750 cm⁻¹"))
-            peaks.append(IRPeak(group: "C–O", wavenumber: 1280, intensity: "strong", note: "1210–1320 cm⁻¹"))
-        } else if q.contains("ethanol") || q.contains("alcohol") || q.contains("methanol") || q.contains("propanol") || q.contains("phenol") || q.contains("oh") {
-            peaks.append(IRPeak(group: "O–H (Alcohol)", wavenumber: 3350, intensity: "broad", note: "3200–3600 cm⁻¹"))
-            peaks.append(IRPeak(group: "C–H", wavenumber: 2940, intensity: "medium", note: "2850–3000 cm⁻¹"))
-            peaks.append(IRPeak(group: "C–O", wavenumber: 1050, intensity: "strong", note: "1050–1150 cm⁻¹"))
-        } else if q.contains("acetone") || q.contains("ketone") || q.contains("propanone") || q.contains("aldehyde") || q.contains("ester") || q.contains("acetate") {
-            peaks.append(IRPeak(group: "C–H", wavenumber: 2960, intensity: "medium", note: "2850–3000 cm⁻¹"))
-            peaks.append(IRPeak(group: "C=O", wavenumber: 1718, intensity: "strong", note: "1705–1750 cm⁻¹"))
-        } else if q.contains("acetonitrile") || q.contains("nitrile") || q.contains("cyanide") || q.contains("cn") {
-            peaks.append(IRPeak(group: "C–H", wavenumber: 2940, intensity: "weak", note: "2850–3000 cm⁻¹"))
-            peaks.append(IRPeak(group: "C≡N", wavenumber: 2252, intensity: "medium", note: "2210–2260 cm⁻¹"))
-        } else if q.contains("amine") || q.contains("amide") || q.contains("nh") || q.contains("ammonia") {
-            peaks.append(IRPeak(group: "N–H", wavenumber: 3360, intensity: "medium", note: "3300–3500 cm⁻¹"))
-            if q.contains("amide") {
-                peaks.append(IRPeak(group: "C=O (Amide)", wavenumber: 1665, intensity: "strong", note: "1630–1690 cm⁻¹"))
-            }
-        } else if q.contains("alkene") || q.contains("ethene") || q.contains("benzene") || q.contains("aromatic") {
-            peaks.append(IRPeak(group: "=C–H", wavenumber: 3060, intensity: "medium", note: "3000–3100 cm⁻¹"))
-            peaks.append(IRPeak(group: "C=C", wavenumber: 1640, intensity: "medium", note: "1600–1680 cm⁻¹"))
-        } else if !q.isEmpty {
-            peaks.append(IRPeak(group: "C–H", wavenumber: 2930, intensity: "medium", note: "2850–3000 cm⁻¹"))
-            peaks.append(IRPeak(group: "Fingerprint", wavenumber: 1450, intensity: "medium", note: "1350–1500 cm⁻¹"))
-        }
-        return peaks
-    }
+    @State private var query = "acetic acid"
 
     var body: some View {
+        let matchedPeaks = IRBand.matches(query)
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text("IR Functional Group Peak Matcher")
+                Text("Organic IR · illustrative bands (cm⁻¹)")
                     .font(graphik(12.5, weight: .bold))
                     .foregroundStyle(Color.black.opacity(0.84))
-                TextField("e.g. acetic acid, ethanol, acetone, acetonitrile", text: $state.query)
+                TextField("e.g. acetic acid, ethanol, acetone, acetonitrile", text: $query)
                     .textFieldStyle(.roundedBorder)
                     .font(graphik(11.5))
             }
 
-            if !matchedPeaks.isEmpty {
+            if matchedPeaks.isEmpty {
+                Text("No supported organic IR bands. Try ethanol or acetone.")
+                    .font(graphik(11)).foregroundStyle(.secondary)
+            } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(matchedPeaks) { p in
-                            Text("\(p.group) • \(p.note) (\(p.intensity))")
+                            Text("\(p.bond) • \(p.range) (\(p.intensity))")
                                 .font(graphik(10.5, weight: .semibold))
                                 .foregroundStyle(Color(red: 0.0, green: 0.42, blue: 0.68))
                                 .padding(.horizontal, 8)
@@ -582,39 +558,38 @@ struct IRPeakMatcherSection: View {
                         }
                     }
                 }
-            }
 
-            Canvas { ctx, size in
-                let padL: CGFloat = 10, padR: CGFloat = 10, padT: CGFloat = 8, padB: CGFloat = 18
-                let w = size.width - padL - padR
-                let h = size.height - padT - padB
+                Canvas { ctx, size in
+                    let padL: CGFloat = 28, padR: CGFloat = 12, padT: CGFloat = 8, padB: CGFloat = 18
+                    let w = size.width - padL - padR
+                    let h = size.height - padT - padB
 
-                var path = Path()
-                let steps = 180
-                for i in 0...steps {
-                    let wn = 4000.0 - (3500.0 * Double(i) / Double(steps))
-                    var transmittance = 0.94
-                    for p in matchedPeaks {
-                        let width = p.intensity == "broad" ? 210.0 : 55.0
-                        let depth = p.intensity == "strong" ? 0.76 : (p.intensity == "broad" ? 0.58 : 0.48)
-                        let d = (wn - p.wavenumber) / width
-                        transmittance -= depth * exp(-d * d)
+                    ctx.draw(Text("%T").font(graphik(9)).foregroundColor(.secondary), at: CGPoint(x: 13, y: 12))
+                    var path = Path()
+                    let steps = 500
+                    for i in 0...steps {
+                        let wn = 4000.0 - (3500.0 * Double(i) / Double(steps))
+                        var transmittance = 0.94
+                        for p in matchedPeaks {
+                            let d = (wn - p.center) / p.width
+                            transmittance -= p.depth * exp(-d * d)
+                        }
+                        transmittance = max(0.06, min(0.96, transmittance))
+                        let x = padL + w * CGFloat(i) / CGFloat(steps)
+                        let y = padT + h * CGFloat(1.0 - transmittance)
+                        if i == 0 { path.move(to: CGPoint(x: x, y: y)) }
+                        else { path.addLine(to: CGPoint(x: x, y: y)) }
                     }
-                    transmittance = max(0.08, min(0.96, transmittance))
-                    let x = padL + w * CGFloat(i) / CGFloat(steps)
-                    let y = padT + h * CGFloat(1.0 - transmittance)
-                    if i == 0 { path.move(to: CGPoint(x: x, y: y)) }
-                    else { path.addLine(to: CGPoint(x: x, y: y)) }
-                }
-                ctx.stroke(path, with: .color(Color(red: 0.04, green: 0.48, blue: 0.78)), lineWidth: 1.8)
+                    ctx.stroke(path, with: .color(Color(red: 0.04, green: 0.48, blue: 0.78)), lineWidth: 1.8)
 
-                for wn in [4000, 3000, 2000, 1500, 1000, 500] {
-                    let x = padL + w * CGFloat((4000.0 - Double(wn)) / 3500.0)
-                    ctx.draw(Text("\(wn)").font(graphik(8.5)).foregroundColor(.secondary), at: CGPoint(x: x, y: padT + h + 9))
+                    for wn in [4000, 3000, 2000, 1500, 1000, 500] {
+                        let x = padL + w * CGFloat((4000.0 - Double(wn)) / 3500.0)
+                        ctx.draw(Text("\(wn)").font(graphik(8.5)).foregroundColor(.secondary), at: CGPoint(x: x, y: padT + h + 9))
+                    }
                 }
+                .frame(height: 92)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.80)))
             }
-            .frame(height: 92)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.80)))
         }
         .padding(.top, 4)
     }
