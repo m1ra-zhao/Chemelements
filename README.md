@@ -5,6 +5,14 @@ Interactive Chemistry Reference & 3D Lab — available on the **Web** and as a n
 🌐 **Live Web App:** **[https://m1ra-zhao.github.io/Chemelements/](https://m1ra-zhao.github.io/Chemelements/)** *(supports offline PWA installation)*  
 💻 **macOS Download:** **[Latest Release (.dmg)](https://github.com/m1ra-zhao/Chemelements/releases)** *(macOS 14+)*
 
+[Send feedback via Wenjuanxing](https://v.wjx.cn/vm/PpDDBSx.aspx#) from the Feedback button on the web or in the Mac app.
+
+## Mac updates
+
+Starting with the packaged 1.3.3 app, use **Elements → Check for Updates…** to check GitHub Releases. Automatic checks run at most once per day while the app is active and can be disabled in the Elements menu. You can defer or skip a release. A manual check also shows skipped versions.
+
+Publish stable releases with a tag like `v1.3.4`, a matching bundle version and an asset named `Elements.dmg`. The app verifies the downloaded file against the size and SHA-256 digest provided by GitHub. When there is no compatible asset or digest, it offers the releases page. Finish installing in Finder after saving work and quitting Elements. Existing older installations need a one-time manual upgrade.
+
 ## Features
 
 - **Data Tables:** Interactive 118-element Periodic Table alongside IB Chemistry Data Booklet (First assessment 2025, v1.1) property tables (Electronegativity; Melting & Boiling Points at 101.325 kPa; First Ionization Energy, Electron Affinity & Electronegativity; Atomic & Ionic Radii).
@@ -47,7 +55,7 @@ swift build -c release
 To generate a universal, ad-hoc signed test image at `dist/Elements.dmg`, pass the release version to the packaging script.
 
 ```bash
-./scripts/package-macos.sh 1.3.1
+./scripts/package-macos.sh 1.3.3
 ```
 
 The script passes the SDK path to Clang at link time and checks the linked SDK of both architectures before packaging. Check `xcrun vtool -show-build /Applications/Elements.app/Contents/MacOS/Elements` on an installed copy. Expect `minos 14.0` and `sdk 26.0` or later. When comparing Macs, check Liquid Glass in Appearance and Reduce Transparency in Accessibility → Display.

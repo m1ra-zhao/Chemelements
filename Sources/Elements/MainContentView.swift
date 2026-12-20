@@ -80,6 +80,8 @@ struct MainContentView: View {
         navStore.activeSection = .moleculeBuilder
     }
 
+    private let feedbackURL = "https://v.wjx.cn/vm/PpDDBSx.aspx#"
+
     private var sectionSwitcherBar: some View {
         HStack {
             Spacer()
@@ -119,6 +121,19 @@ struct MainContentView: View {
                 Capsule().fill(Color.black.opacity(0.045))
             }
             Spacer()
+            if let url = URL(string: feedbackURL) {
+                Link(destination: url) {
+                    Label("Feedback", systemImage: "bubble.left")
+                        .font(graphik(12.5, weight: .semibold))
+                        .foregroundStyle(Color(red: 0, green: 0.42, blue: 0.68))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(Color.cyan.opacity(0.10)))
+                }
+                .buttonStyle(.plain)
+                .help("Open the feedback survey on Wenjuanxing")
+                .padding(.trailing, 16)
+            }
         }
         .padding(.top, 10)
         .padding(.bottom, 4)

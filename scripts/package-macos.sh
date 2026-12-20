@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-version=${1:-1.3.1}
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected a version such as 1.3.1" >&2; exit 1; }
+version=${1:-1.3.3}
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected a version such as 1.3.3" >&2; exit 1; }
 sdk=$(xcrun --sdk macosx --show-sdk-path)
 sdkVersion=$(xcrun --sdk macosx --show-sdk-version)
 if (( ${sdkVersion%%.*} < 26 )); then

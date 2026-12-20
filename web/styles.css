@@ -885,3 +885,12 @@ body {
   #spIrInput { min-width: 70px; }
   #spIrInput, #spQuickPills { max-width: 100%; }
 }
+
+#feedbackLink {
+  grid-column: 3; justify-self: end; pointer-events: auto;
+  display: inline-flex; align-items: center; gap: 6px;
+  text-decoration: none; padding: 8px 13px; border-radius: 999px;
+}
+@media (max-width: 1180px) {
+  .top-nav-wrap #mainNav { order: 3; }
+}

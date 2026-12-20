@@ -7,6 +7,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        AppUpdates.shared.check()
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
     }
@@ -36,5 +40,6 @@ struct ElementsApp: App {
             )
         }
         .windowStyle(.hiddenTitleBar)
+        .commands { UpdateCommands() }
     }
 }
