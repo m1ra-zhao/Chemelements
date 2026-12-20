@@ -535,5 +535,18 @@
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
   </script>
+  <!-- Cloudflare Web Analytics -->
+  <script>
+    // Count public page loads only. Embedded lessons and offline copies stay local.
+    if (window.top === window.self && location.origin === 'https://m1ra-zhao.github.io'
+        && location.pathname.startsWith('/Chemelements/')) {
+      const beacon = document.createElement('script');
+      beacon.type = 'module';
+      beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+      beacon.setAttribute('data-cf-beacon', '{"token":"139b00a523ff4ed89f8fa799800ac704","spa":false}');
+      document.head.appendChild(beacon);
+    }
+  </script>
+  <!-- End Cloudflare Web Analytics -->
 </body>
 </html>
